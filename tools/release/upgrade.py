@@ -8,8 +8,11 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 import threading
+import time
 import unicodedata
 import zipfile
 
@@ -47,21 +50,64 @@ def store(base):
     return vault.config_dir() / "studio-versions" / key
 
 
+def _download_error(stage, reason, status):
+    if reason == "http":
+        if status in (401, 403, 404):
+            return f"{stage} 요청에 GitHub가 응답했어요({status}). Aside의 GitHub 계정으로 비공개 저장소와 배포 파일을 열 수 있는지 확인해 주세요."
+        if status == 429:
+            return "GitHub의 요청 한도에 도달했어요(429). 잠시 뒤 다시 확인해 주세요."
+        return f"{stage} 요청에 GitHub가 오류를 보냈어요({status}). 잠시 뒤 다시 확인해 주세요."
+    return {
+        "login": "Aside에서 저장소에 접근할 수 있는 GitHub 계정으로 로그인해 주세요.",
+        "timeout": f"{stage} 요청 시간이 초과됐어요. 연결을 확인하고 잠시 뒤 다시 시도해 주세요.",
+        "network": f"{stage} 전송 중 연결이 끊겼어요. 인터넷 연결을 확인해 주세요.",
+        "origin": f"{stage} 다운로드 주소가 예상과 달라 중단했어요.",
+        "size": f"{stage} 파일 크기가 허용 범위를 벗어났어요.",
+        "corrupt": f"{stage} 응답이 손상됐어요. 기존 판은 그대로예요.",
+        "tag": "GitHub에서 최신 배포의 버전 정보 파일을 찾지 못했어요.",
+    }.get(reason, f"{stage} 요청을 실행하지 못했어요. Aside가 실행 중인지 확인해 주세요.")
+
+
 def _bytes(asset, limit):
     from aside import run
     if not run.find_aside():
         raise UpdateError("업데이트하려면 Aside를 설치하고 GitHub에 로그인해 주세요.")
-    try:
-        data = run.run_js(str(ROOT / "tools/release/update.js"), {
-            "url": "https://github.com/" + REPO + "/releases/" + asset, "limit": limit,
-        }, timeout=90)
-        if data.get("ok"):
-            raw = base64.b64decode(data["data"], validate=True)
-            if 0 < len(raw) <= limit:
-                return raw
-    except (Exception, SystemExit):
-        pass
-    raise UpdateError("배포 파일을 받지 못했어요. Aside의 GitHub 로그인과 저장소 접근 권한을 확인해 주세요.")
+    metadata = asset == "latest/download/studio.json"
+    stage = "버전 정보" if metadata else "프로그램 파일"
+    for attempt in range(2):
+        try:
+            data = run.run_js(str(ROOT / "tools/release/update.js"), {
+                "url": "https://github.com/" + REPO + "/releases/" + asset, "limit": limit,
+                "resolveTag": metadata and attempt == 1,
+            }, timeout=75)
+        except (subprocess.TimeoutExpired, TimeoutError):
+            data = {"error": "timeout"}
+        except (RuntimeError, OSError, ValueError, SystemExit):
+            # Aside의 원시 오류에는 일회용 URL이 포함될 수 있다.
+            data = {"error": "aside"}
+        if not isinstance(data, dict):
+            data = {"error": "corrupt"}
+        if data.get("ok") is True:
+            try:
+                raw = base64.b64decode(data["data"], validate=True)
+            except (KeyError, TypeError, ValueError):
+                raise UpdateError(_download_error(stage, "corrupt", None)) from None
+            if not 0 < len(raw) <= limit:
+                raise UpdateError(_download_error(stage, "size", None))
+            return raw
+        reason = data.get("error")
+        if reason not in ("timeout", "network", "http", "login", "origin", "tag", "size", "corrupt"):
+            reason = "aside"
+        status = data.get("status")
+        if type(status) is not int or not 100 <= status <= 599:
+            status = 0
+        transient = reason in ("timeout", "network") or (
+            reason == "http" and status in (408, 500, 502, 503, 504))
+        # 실패 시 단계와 정해진 분류만 남긴다. 본문, 계정, 주소는 남기지 않는다.
+        print(f"[업데이트] {stage} 시도 {attempt + 1} {reason} {status or '-'}", file=sys.stderr)
+        if attempt or not transient:
+            raise UpdateError(_download_error(stage, reason, status))
+        time.sleep(1)
 
 
 def _metadata(v):
@@ -170,7 +216,7 @@ def request(action, expected=None, root=ROOT, base=None):
         try:
             meta = _metadata(json.loads(_bytes("latest/download/studio.json", 4096)))
         except (KeyError, UnicodeError, json.JSONDecodeError):
-            raise UpdateError("배포 정보를 읽을 수 없어요. 저장소 접근 권한을 확인해 주세요.")
+            raise UpdateError("받은 버전 정보의 형식이 올바르지 않아요. 기존 판은 그대로예요.")
         ver = meta["version"]
         result["latest"] = ver
         if version(ver) <= version(result.get("pending", current)):
