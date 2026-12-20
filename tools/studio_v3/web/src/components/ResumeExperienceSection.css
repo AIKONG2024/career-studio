@@ -1,0 +1,223 @@
+.res-exp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.res-exp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.res-exp-title {
+  font-size: max(12px, 0.82rem);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.res-exp-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.res-exp-action-btn,
+.res-exp-head-actions .btn.sm {
+  min-height: 28px;
+  font-size: max(12px, 0.8rem);
+}
+
+.res-exp-empty {
+  padding: 14px 14px;
+  border: 1.5px dashed var(--rule-strong);
+  background: var(--soft-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: max(12px, 0.86rem);
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.res-exp-empty span {
+  font-size: max(12px, 0.82rem);
+  color: var(--soft);
+}
+
+.res-exp-card {
+  gap: 7px;
+}
+
+.res-exp-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.res-exp-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.res-exp-card-name {
+  font-size: 0.9rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.res-exp-card-sub {
+  font-size: max(12px, 0.8rem);
+  color: var(--soft);
+}
+
+.res-exp-card-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex: none;
+}
+
+.res-exp-ctrl-btn {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.res-exp-ctrl-btn:hover:not(:disabled) {
+  background: var(--soft-bg);
+  border-color: var(--ink);
+}
+
+.res-exp-ctrl-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.res-exp-ctrl-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.res-exp-sr-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.res-exp-excluded {
+  border: 1px dashed var(--rule-strong);
+  background: var(--soft-bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.res-exp-excluded-head {
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--soft);
+}
+
+.res-exp-excluded-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.res-exp-excluded-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: max(12px, 0.82rem);
+  color: var(--ink);
+}
+
+.res-exp-excluded-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resume-skill-chip {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: max(12px, 0.82rem);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.resume-skill-chip:hover {
+  border-color: var(--ink);
+  background: var(--bg);
+}
+
+.resume-skill-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.left-highlight-hint {
+  font-size: max(12px, 0.8rem);
+  line-height: 1.45;
+  color: var(--soft);
+  padding: 2px 0 4px;
+}
+
+.left-highlight-btn {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+
+.left-highlight-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.left-highlight-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,243 @@
+.src-nums {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.src-nums-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.src-nums-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.src-nums-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.src-nums-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--mute);
+}
+
+.src-nums-empty {
+  padding: 12px 14px;
+  border: 1px dashed var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--mute);
+  font-size: 12.5px;
+}
+
+.src-nums-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.src-num-card {
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.src-num-card.is-unverified {
+  border-left: 3px solid var(--warn);
+}
+
+.src-num-card.is-verified {
+  border-left: 3px solid var(--ok);
+}
+
+.src-num-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.src-num-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.src-num-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.src-num-meaning {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.src-num-basis {
+  font-size: 12.5px;
+  color: var(--mute);
+  line-height: 1.5;
+}
+
+.src-num-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.src-num-check-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.src-num-check-btn.verified {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.src-num-check-btn.unverified {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.src-num-check-btn:focus-visible,
+.src-num-action-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.src-num-action-btn {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.src-num-action-btn:hover {
+  background: var(--soft-bg);
+}
+
+.src-num-action-btn.danger:hover {
+  background: var(--bad-soft);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.src-num-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.src-num-public {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.src-num-form {
+  border: 1.5px solid var(--line);
+  background: var(--soft-bg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.src-num-form-grid {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(180px, 1.5fr);
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .src-num-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.src-num-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.src-num-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.src-num-form .input,
+.src-num-form .select {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 6px 9px;
+}
+
+.src-num-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.src-num-err {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bad);
+}

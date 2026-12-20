@@ -1,0 +1,944 @@
+/* fix4a: 소스 화면 사용성 · 접근성 · 주인 결정 사항 스타일
+ * - 글자 12px 이상, 따로 서 있는 누르는 자리 24px 이상 (주로 28px+)
+ * - 밝은 화면(종이) · 어두운 화면(등불) 모두 대비 4.5:1 이상 (--faint 글자 금지)
+ * - 자판 초점(:focus-visible) 분명하게 표시
+ */
+
+/* LiveBlockEditor 접근성 · 긴 글 접기 (L-021, L-112) */
+.fix4a-detail-shell .story-block-label,
+.fix4a-detail-shell .chip,
+.fix4a-detail-shell .btn.sm {
+  font-size: 12px;
+}
+
+.story-block-action {
+  font-size: 12px !important;
+  color: var(--mute) !important;
+}
+
+.morph-placeholder {
+  font-size: 13px;
+  color: var(--mute) !important;
+}
+
+.fix4a-block-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fix4a-block-body-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 2px;
+  padding: 2px 0;
+}
+
+.fix4a-block-body-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.fix4a-block-body-collapsed {
+  max-height: 150px;
+  overflow: hidden;
+  position: relative;
+}
+
+.fix4a-block-body-collapsed::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36px;
+  background: linear-gradient(to bottom, transparent, var(--bg));
+  pointer-events: none;
+}
+
+.fix4a-collapse-btn {
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fix4a-collapse-btn:hover {
+  background: var(--deep-bg);
+  border-color: var(--line);
+}
+
+.fix4a-collapse-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fix4a-block-edit-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* 바뀐 모습(글) + 숫자와 근거 통합 구역 (L-160) */
+.fix4a-result-group {
+  border: 1.5px solid var(--rule-strong);
+  background: var(--soft-bg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fix4a-result-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fix4a-result-group-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fix4a-result-group-desc {
+  font-size: 12px;
+  color: var(--mute);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.fix4a-result-group .story-block {
+  background: var(--bg);
+}
+
+.fix4a-result-group .src-nums {
+  border-top: 1px dashed var(--rule-strong);
+  padding-top: 12px;
+}
+
+.fix4a-num-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.fix4a-num-candidates-title {
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.fix4a-num-candidates-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fix4a-num-add-chip {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--accent);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fix4a-num-add-chip:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.fix4a-num-add-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fix4a-num-add-chip:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* 숫자 표 상태 배지 · 동작 단추 · '써도 되나' 뜻풀이 (L-049) */
+.fix4a-public-help {
+  margin: 4px 0 0;
+  padding: 7px 9px;
+  border-left: 2px solid var(--rule-strong);
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.5;
+}
+
+.fix4a-public-help strong {
+  color: var(--ink);
+}
+
+.fix4a-num-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--rule-strong);
+}
+
+.fix4a-num-status-pill.verified {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.fix4a-num-status-pill.unverified {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.fix4a-num-toggle-btn {
+  min-height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  border: 1.5px solid var(--line);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.fix4a-num-toggle-btn:hover {
+  background: var(--ink-hover);
+}
+
+.fix4a-num-toggle-btn.is-revert {
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.fix4a-num-toggle-btn.is-revert:hover {
+  background: var(--soft-bg);
+}
+
+.fix4a-num-toggle-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 종류 선택 · 변경 및 보존 블록 (L-142) */
+.fix4a-kind-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fix4a-kind-select {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fix4a-kind-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+
+.fix4a-preserved-blocks {
+  border: 1px dashed var(--rule-strong);
+  background: var(--soft-bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fix4a-preserved-toggle {
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+
+.fix4a-preserved-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fix4a-preserved-item {
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--soft);
+  white-space: pre-wrap;
+}
+
+.fix4a-preserved-item-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+/* 새 소스 종류 고르기 창 (L-142) */
+.fix4a-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 90;
+}
+
+.fix4a-kind-dialog {
+  width: min(520px, 100%);
+  background: var(--bg);
+  border: 1.5px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fix4a-kind-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fix4a-kind-dialog-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fix4a-kind-dialog-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--mute);
+  line-height: 1.5;
+}
+
+.fix4a-kind-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fix4a-kind-option-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fix4a-kind-option-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.fix4a-kind-option-btn.is-current {
+  border: 1.5px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.fix4a-kind-option-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fix4a-kind-option-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fix4a-kind-option-desc {
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.45;
+}
+
+/* 확정 분리 구역 · 빈 카드 경고 (L-143) */
+.fix4a-confirm-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1.5px solid var(--line);
+}
+
+.fix4a-confirm-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fix4a-confirm-explain {
+  font-size: 12.5px;
+  color: var(--soft);
+  line-height: 1.5;
+  margin: 0;
+  flex: 1;
+  min-width: 220px;
+}
+
+.fix4a-confirm-alert {
+  padding: 8px 11px;
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+/* 여러 파일 한 번에 가져오기 · 끌어 놓기 (L-141, L-050, L-009) */
+.fix4a-drop-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+  background: var(--accent-soft) !important;
+}
+
+.fix4a-drop-banner {
+  padding: 10px 14px;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fix4a-import-panel {
+  border: 1.5px solid var(--line);
+  background: var(--soft-bg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fix4a-import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fix4a-import-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fix4a-import-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.5;
+}
+
+.fix4a-import-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fix4a-import-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+}
+
+.fix4a-import-item.is-error {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+
+.fix4a-import-item.is-done {
+  border-color: var(--ok);
+}
+
+.fix4a-import-file-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fix4a-import-file-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fix4a-import-file-status {
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.45;
+}
+
+.fix4a-import-item.is-error .fix4a-import-file-status {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.fix4a-raw-card {
+  border: 1.5px solid var(--accent);
+  background: var(--soft-bg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fix4a-raw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fix4a-raw-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fix4a-raw-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.5;
+}
+
+/* 첨부 업로드 드롭존 · 경고 · 버튼 24px 이상 (L-050, L-021) */
+.fix4a-att-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--rule-strong);
+  background: var(--soft-bg);
+}
+
+.fix4a-att-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fix4a-att-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  padding: 3px 6px 3px 8px;
+  max-width: 280px;
+  min-height: 30px;
+}
+
+.fix4a-att-link {
+  font-size: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 0;
+}
+
+.fix4a-att-link:hover {
+  text-decoration: underline;
+}
+
+.fix4a-att-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fix4a-att-del {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fix4a-att-del:hover {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.fix4a-att-del:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.fix4a-att-warning {
+  padding: 8px 10px;
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fix4a-tag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fix4a-tag-btn:hover {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.fix4a-tag-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 대기 중인 AI 초안 정렬 · 차수 · 이전 초안 접기 (L-051) */
+.fix4a-prop-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fix4a-prop-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-bottom: 0;
+  background: var(--accent-soft);
+  font-size: 12px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.fix4a-prop-older-drawer {
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fix4a-prop-older-toggle {
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+
+.fix4a-prop-older-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 왼쪽 좁은 소스 목록 레일 (L-052) */
+.fix4a-detail-shell {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  width: 100%;
+}
+
+.fix4a-detail-shell > .split-view {
+  flex: 1;
+  min-width: 0;
+}
+
+.source-card-pane {
+  scroll-padding-top: 40px;
+}
+.source-save-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  max-width: 680px;
+  margin: 0 auto 8px;
+  padding: 4px 0;
+  background: var(--soft-bg);
+}
+
+.fix4a-quick-rail {
+  width: 210px;
+  flex: 0 0 210px;
+  border-right: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fix4a-quick-rail-head {
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: none;
+}
+
+.fix4a-quick-rail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fix4a-quick-rail-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fix4a-quick-rail-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fix4a-rail-item {
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fix4a-rail-item:hover {
+  background: var(--bg);
+  border-color: var(--rule-strong);
+}
+
+.fix4a-rail-item.is-active {
+  background: var(--bg);
+  border-color: var(--accent);
+  border-left: 3px solid var(--accent);
+}
+
+.fix4a-rail-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.fix4a-rail-item-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fix4a-rail-item-meta {
+  font-size: 12px;
+  color: var(--mute);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+@media (max-width: 980px) {
+  .fix4a-quick-rail {
+    display: none;
+  }
+}
+
+/* 포커스 링 & 최소 버튼 크기 보강 */
+.fix4a-focus-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fix4a-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fix4a-nav-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.fix4a-nav-btn:hover:not(:disabled) {
+  background: var(--soft-bg);
+}
+
+.fix4a-nav-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.fix4a-nav-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 빈 상태 드롭존 (L-048, L-050) */
+.fix4a-empty-dropzone {
+  border: 1.5px dashed var(--rule-strong);
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.fix4a-empty-dropzone-sub {
+  font-size: 12.5px;
+  color: var(--mute);
+  margin: 0;
+  max-width: 520px;
+  line-height: 1.55;
+}

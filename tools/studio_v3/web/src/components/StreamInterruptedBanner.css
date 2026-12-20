@@ -1,0 +1,111 @@
+.str-abort-box {
+  border: 1.5px solid var(--warn);
+  background: var(--warn-soft);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.str-abort-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.str-abort-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: max(12px, 0.82rem);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.str-abort-close {
+  min-width: 26px;
+  min-height: 26px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.str-abort-close:hover {
+  background: var(--deep-bg);
+}
+
+.str-abort-close:focus-visible,
+.str-abort-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.str-abort-desc {
+  font-size: max(12px, 0.8rem);
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.str-abort-preview {
+  padding: 6px 8px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.82rem);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.str-abort-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.str-abort-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.str-abort-btn:hover:not(:disabled) {
+  background: var(--deep-bg);
+  border-color: var(--line);
+}
+
+.str-abort-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.str-abort-btn.primary:hover:not(:disabled) {
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
+}
+
+.str-abort-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
