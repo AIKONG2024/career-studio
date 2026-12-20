@@ -20,6 +20,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check release history without logging addresses
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          records = subprocess.check_output(["git", "log", "--all", "--format=%ae%x00%ce"]).splitlines()
+          hidden = re.compile(rb"(?:[^@\s]+@users\.noreply\.github\.com|noreply@github\.com)", re.I)
+          count = sum(not hidden.fullmatch(addr) for row in records for addr in row.split(b"\0"))
+          print(f"Release history commits={len(records)} unexpected_addresses={count}")
+          if not records or count:
+              raise SystemExit("Review commit identity privacy before releasing")
+          PY
       - name: Source inventory
         run: |
           git rev-parse 'HEAD^{tree}'
