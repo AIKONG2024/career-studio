@@ -1,0 +1,244 @@
+/* L-013: 1280x720 작은 화면에서도 왼쪽 자소서 대화 영역이 넉넉히 보이도록 상단 서랍 높이를 조절 */
+.cover-brief-drawer {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--soft-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: clamp(120px, 34%, 250px);
+  overflow-y: auto;
+}
+
+@media (max-height: 760px) {
+  .cover-brief-drawer {
+    padding: 8px 12px;
+    gap: 6px;
+    max-height: clamp(104px, 30%, 195px);
+  }
+}
+
+/* L-146: 핵심만 앞에 두고 보조 도구를 '더 보기' 한 곳 뒤에 정리 */
+.more-tools-wrap {
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.more-tools-toggle {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: max(12px, 0.86rem);
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  flex-wrap: wrap;
+}
+
+.more-tools-toggle:hover {
+  background: var(--deep-bg);
+}
+
+.more-tools-toggle:focus-visible,
+.more-tools-btn:focus-visible,
+.more-appeal-tick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.more-tools-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.more-tools-sub {
+  font-size: max(12px, 0.8rem);
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.more-tools-body {
+  border-top: 1px solid var(--rule);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--bg);
+}
+
+.more-section {
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.more-sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.more-sec-title {
+  margin: 0;
+  font-size: max(12px, 0.86rem);
+  font-weight: 800;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.more-sec-desc {
+  font-size: max(12px, 0.8rem);
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.more-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.more-compare-card {
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.more-compare-title {
+  font-size: max(12px, 0.82rem);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.more-compare-hint {
+  font-size: max(12px, 0.8rem);
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.more-tools-btn {
+  min-height: 28px;
+  padding: 4px 11px;
+  border: 1.5px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  align-self: flex-start;
+}
+
+.more-tools-btn.is-active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.more-tools-btn:hover:not(:disabled):not(.is-active) {
+  background: var(--deep-bg);
+}
+
+.more-tools-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.more-appeal-range {
+  width: 100%;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.more-appeal-ticks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.more-appeal-tick {
+  min-height: 28px;
+  padding: 2px 4px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.more-appeal-tick.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.more-appeal-tick:hover:not(:disabled):not(.is-active) {
+  background: var(--deep-bg);
+}
+
+.more-rhythm-axes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: max(12px, 0.8rem);
+  color: var(--ink);
+  padding: 7px 9px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+}
+
+.more-rhythm-gaps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: max(12px, 0.8rem);
+  line-height: 1.5;
+  color: var(--warn);
+}
+
+.more-tools-wrap .pill {
+  font-size: max(12px, 0.8rem);
+}
+
+.more-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 다른 경험을 펼치면 검색과 첫 결과가 함께 보이도록 서랍 높이를 확보한다. */
+.cover-brief-drawer.is-expanded {
+  max-height: min(65%, 480px);
+}

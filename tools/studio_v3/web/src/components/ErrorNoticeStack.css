@@ -1,0 +1,104 @@
+.notice-stack {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(460px, calc(100vw - 36px));
+}
+
+.notice-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1.5px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+}
+
+.notice-card.is-err {
+  border-color: var(--bad);
+  background: var(--bg);
+}
+
+.notice-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notice-ico {
+  flex: none;
+  margin-top: 2px;
+}
+
+.notice-ico.is-err {
+  color: var(--bad);
+}
+
+.notice-ico.is-ok {
+  color: var(--ok);
+}
+
+.notice-msg {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.notice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.notice-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.notice-btn.is-retry {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.notice-btn.is-close {
+  padding: 0 8px;
+}
+
+.notice-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.notice-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,87 @@
+.font-size-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.font-size-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.font-size-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.font-size-hint {
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.font-size-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 540px) {
+  .font-size-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.font-size-opt {
+  min-height: 58px;
+  padding: 9px 11px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.font-size-opt:hover {
+  border-color: var(--accent);
+}
+
+.font-size-opt.is-active {
+  border: 1.5px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.font-size-opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.font-size-opt-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.font-size-px {
+  color: var(--accent);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.font-size-opt-desc {
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.4;
+}

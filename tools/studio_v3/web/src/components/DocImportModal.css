@@ -1,0 +1,300 @@
+.dim-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.dim-modal {
+  width: 100%;
+  max-width: 780px;
+  max-height: min(86vh, 760px);
+  background: var(--bg);
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dim-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--soft-bg);
+}
+
+.dim-title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dim-sub {
+  margin: 4px 0 0;
+  font-size: max(12px, 0.82rem);
+  color: var(--soft);
+  line-height: 1.5;
+}
+
+.dim-close-btn {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.dim-close-btn:hover {
+  background: var(--soft-bg);
+}
+
+.dim-close-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dim-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dim-state,
+.dim-empty {
+  padding: 20px 16px;
+  border: 1.5px dashed var(--rule-strong);
+  background: var(--soft-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: max(12px, 0.86rem);
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.dim-state {
+  flex-direction: row;
+  align-items: center;
+}
+
+.dim-empty span {
+  font-size: max(12px, 0.82rem);
+  color: var(--soft);
+}
+
+.dim-error {
+  padding: 12px 14px;
+  border: 1.5px solid var(--bad);
+  background: var(--bad-soft);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: max(12px, 0.86rem);
+}
+
+.dim-section-label {
+  flex: none;
+  font-size: max(12px, 0.86rem);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.dim-cand-list {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.dim-cand-item {
+  flex: none;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1.5px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dim-cand-item.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dim-cand-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dim-cand-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dim-cand-company {
+  font-size: 0.9rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.dim-cand-role {
+  font-size: max(12px, 0.82rem);
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.dim-cand-meta {
+  margin-left: auto;
+  font-size: max(12px, 0.8rem);
+  color: var(--soft);
+}
+
+.dim-cand-summary {
+  font-size: max(12px, 0.82rem);
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.dim-preview-box {
+  flex: none;
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dim-diff-empty {
+  font-size: max(12px, 0.82rem);
+  color: var(--soft);
+  padding: 6px 2px;
+}
+
+.dim-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dim-diff-row {
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dim-diff-label {
+  font-size: max(12px, 0.82rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dim-diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .dim-diff-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dim-diff-col {
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dim-diff-col.is-new {
+  border-color: var(--accent);
+}
+
+.dim-diff-tag {
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--soft);
+}
+
+.dim-diff-tag.is-new {
+  color: var(--accent);
+}
+
+.dim-diff-val {
+  font-size: max(12px, 0.82rem);
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dim-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--rule);
+  background: var(--soft-bg);
+}
+
+.dim-foot-note {
+  font-size: max(12px, 0.8rem);
+  color: var(--soft);
+  flex: 1;
+  min-width: 220px;
+  line-height: 1.45;
+}
+
+.dim-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.dim-foot-actions .btn.sm,
+.dim-error .btn.sm {
+  font-size: max(12px, 0.8rem);
+  min-height: 28px;
+}
