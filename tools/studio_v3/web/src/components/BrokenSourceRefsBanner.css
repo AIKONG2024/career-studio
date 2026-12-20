@@ -1,0 +1,95 @@
+.broken-ref-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.broken-ref-card {
+  padding: 9px 10px;
+  border: 1.5px solid var(--bad);
+  background: var(--bad-soft);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: max(12px, 0.82rem);
+}
+
+.broken-ref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.broken-ref-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--bad);
+  font-size: max(12px, 0.82rem);
+}
+
+.broken-ref-desc {
+  margin: 0;
+  font-size: max(12px, 0.8rem);
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.broken-ref-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.broken-ref-select-label {
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.broken-ref-select {
+  min-height: 28px;
+  max-width: 100%;
+  flex: 1;
+  min-width: 120px;
+  padding: 3px 7px;
+  font-size: max(12px, 0.8rem);
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.broken-ref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.broken-ref-btn:hover:not(:disabled) {
+  background: var(--deep-bg);
+}
+
+.broken-ref-btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.broken-ref-btn:focus-visible,
+.broken-ref-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

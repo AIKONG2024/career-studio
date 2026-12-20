@@ -1,0 +1,117 @@
+.bg-toast-stack {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 18px;
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(500px, calc(100vw - 36px));
+}
+
+.bg-toast-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1.5px solid var(--ok);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+}
+
+.bg-toast-card.is-err {
+  border-color: var(--bad);
+}
+
+.bg-toast-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bg-toast-ico {
+  flex: none;
+  margin-top: 2px;
+}
+
+.bg-toast-ico.is-ok {
+  color: var(--ok);
+}
+
+.bg-toast-ico.is-err {
+  color: var(--bad);
+}
+
+.bg-toast-text-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bg-toast-msg {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.bg-toast-sub {
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.4;
+}
+
+.bg-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.bg-toast-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bg-toast-go:hover {
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+}
+
+.bg-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bg-toast-close:hover {
+  border-color: var(--accent);
+}
+
+.bg-toast-go:focus-visible,
+.bg-toast-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
