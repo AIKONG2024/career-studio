@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>커리어 스튜디오</title>
+    <style>
+      html[data-theme="tomoshibi"] { background-color: #121110; color: #EFE9DD; color-scheme: dark; }
+      html[data-theme="paper"] { background-color: #FFFFFF; color: #141312; color-scheme: light; }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme]) { background-color: #121110; color: #EFE9DD; color-scheme: dark; }
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var pref = window.localStorage.getItem('jaso_studio_v3_theme_pref') || 'system';
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = pref === 'paper' ? 'paper' : pref === 'tomoshibi' ? 'tomoshibi' : (dark ? 'tomoshibi' : 'paper');
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.style.backgroundColor = resolved === 'tomoshibi' ? '#121110' : '#FFFFFF';
+          var rawFs = Number(window.localStorage.getItem('jaso_studio_v3_font_size'));
+          var fs = rawFs === 13 ? 13 : rawFs === 17 ? 17 : 15;
+          document.documentElement.dataset.fontSize = String(fs);
+          document.documentElement.style.setProperty('--font-base', fs + 'px');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
