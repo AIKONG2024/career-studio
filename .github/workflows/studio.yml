@@ -1,0 +1,70 @@
+name: Studio release
+on:
+  push:
+    branches: [main]
+    paths: [tools/release/channel/version.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: studio-release
+  cancel-in-progress: false
+
+jobs:
+  test-and-build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Source inventory
+        run: |
+          git rev-parse 'HEAD^{tree}'
+          git -c core.quotepath=false ls-tree -r -t HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile and test
+        run: |
+          npm --prefix tools/studio_v3/web ci
+          npm --prefix tools/studio_v3/web run build
+          python -m unittest discover -s tools/release/tests
+          python tools/release/make_update.py --out dist/publish
+      - name: Build clean installation packages
+        run: |
+          python tools/release/build.py --target all --out dist/install
+          cp "dist/install/커리어 스튜디오 (Mac).zip" dist/publish/Studio-Mac.zip
+          cp "dist/install/커리어 스튜디오 (Windows).zip" dist/publish/Studio-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio
+          path: dist/publish/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+
+  release:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio
+      - name: Publish tested version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' studio.json)
+          test "$(sha256sum studio-engine.zip | cut -d' ' -f1)" = "$(jq -r '.sha256' studio.json)"
+          gh release create "v$version" --target "$GITHUB_SHA" --title "커리어 스튜디오 $version" \
+            --notes '처음 설치할 때는 Mac 또는 Windows 파일을 받으세요. 기존 사용자는 설정에서 업데이트를 확인해 주세요. 개인 금고와 문체 예시는 포함하지 않아요.' \
+            studio.json studio-engine.zip Studio-Mac.zip Studio-Windows.zip
