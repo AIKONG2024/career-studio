@@ -1,6 +1,6 @@
 """설치본 전용. 사용자가 요청한 때만 정해진 GitHub 저장소에서 프로그램을 받는다."""
-import base64
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -8,12 +8,15 @@ from pathlib import Path
 import re
 import shutil
 import stat
-import subprocess
+import ssl
 import sys
 import tempfile
 import threading
 import time
 import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
 import zipfile
 
 import vault
@@ -50,63 +53,77 @@ def store(base):
     return vault.config_dir() / "studio-versions" / key
 
 
-def _download_error(stage, reason, status):
-    if reason == "http":
-        if status in (401, 403, 404):
-            return f"{stage} 요청에 GitHub가 응답했어요({status}). Aside의 GitHub 계정으로 비공개 저장소와 배포 파일을 열 수 있는지 확인해 주세요."
-        if status == 429:
-            return "GitHub의 요청 한도에 도달했어요(429). 잠시 뒤 다시 확인해 주세요."
-        return f"{stage} 요청에 GitHub가 오류를 보냈어요({status}). 잠시 뒤 다시 확인해 주세요."
-    return {
-        "login": "Aside에서 저장소에 접근할 수 있는 GitHub 계정으로 로그인해 주세요.",
-        "timeout": f"{stage} 요청 시간이 초과됐어요. 연결을 확인하고 잠시 뒤 다시 시도해 주세요.",
-        "network": f"{stage} 전송 중 연결이 끊겼어요. 인터넷 연결을 확인해 주세요.",
-        "origin": f"{stage} 다운로드 주소가 예상과 달라 중단했어요.",
-        "size": f"{stage} 파일 크기가 허용 범위를 벗어났어요.",
-        "corrupt": f"{stage} 응답이 손상됐어요. 기존 판은 그대로예요.",
-        "tag": "GitHub에서 최신 배포의 버전 정보 파일을 찾지 못했어요.",
-    }.get(reason, f"{stage} 요청을 실행하지 못했어요. Aside가 실행 중인지 확인해 주세요.")
+_RELEASES = "https://github.com/" + REPO + "/releases/"
+_ASSET_HOSTS = {"release-assets.githubusercontent.com", "objects.githubusercontent.com",
+                "github-releases.githubusercontent.com"}
+
+
+class _ReleaseRedirect(urllib.request.HTTPRedirectHandler):
+    """GitHub의 같은 저장소와 배포 파일 전용 HTTPS 주소만 허용한다."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        dest = urllib.parse.urlsplit(newurl)
+        if dest.scheme != "https" or not (
+                dest.netloc in _ASSET_HOSTS
+                or (dest.netloc == "github.com" and re.fullmatch(
+                    "/" + re.escape(REPO) + r"/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/studio\.json", dest.path))):
+            raise UpdateError("업데이트 파일의 다운로드 주소가 예상과 달라 중단했어요.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _read_release(asset, limit):
+    # 브라우저 프로필, GitHub 인증, 로컬 작업 자료 없이 공개된 두 파일만 읽는다.
+    context = ssl.create_default_context()
+    if sys.platform == "darwin" and not context.get_ca_certs() and Path("/etc/ssl/cert.pem").is_file():
+        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
+    client = urllib.request.build_opener(
+        _ReleaseRedirect(), urllib.request.HTTPSHandler(context=context))
+    req = urllib.request.Request(_RELEASES + asset, headers={"User-Agent": "Career-Studio-Updater",
+                                                           "Accept": "application/octet-stream"})
+    with client.open(req, timeout=30) as response:
+        if response.status != 200 or response.headers.get_content_type() == "text/html":
+            raise UpdateError("업데이트 파일 대신 다른 응답이 왔어요. 잠시 뒤 다시 확인해 주세요.")
+        length = response.headers.get("Content-Length")
+        if length is not None and (not length.isdecimal() or int(length) > limit):
+            raise UpdateError("업데이트 파일 크기가 허용 범위를 벗어났어요.")
+        raw = response.read(limit + 1)
+        if len(raw) > limit:
+            raise UpdateError("업데이트 파일이 허용 크기를 넘었어요.")
+        if not raw or (length is not None and len(raw) != int(length)):
+            raise http.client.IncompleteRead(b"")
+        return raw
 
 
 def _bytes(asset, limit):
-    from aside import run
-    if not run.find_aside():
-        raise UpdateError("업데이트하려면 Aside를 설치하고 GitHub에 로그인해 주세요.")
-    metadata = asset == "latest/download/studio.json"
-    stage = "버전 정보" if metadata else "프로그램 파일"
+    if asset == "latest/download/studio.json":
+        stage = "버전 정보"
+    elif re.fullmatch(r"download/v[0-9]+\.[0-9]+\.[0-9]+/studio-engine\.zip", asset):
+        stage = "프로그램 파일"
+    else:
+        raise UpdateError("지정된 업데이트 파일만 요청할 수 있어요.")
     for attempt in range(2):
         try:
-            data = run.run_js(str(ROOT / "tools/release/update.js"), {
-                "url": "https://github.com/" + REPO + "/releases/" + asset, "limit": limit,
-                "resolveTag": metadata and attempt == 1,
-            }, timeout=75)
-        except (subprocess.TimeoutExpired, TimeoutError):
-            data = {"error": "timeout"}
-        except (RuntimeError, OSError, ValueError, SystemExit):
-            # Aside의 원시 오류에는 일회용 URL이 포함될 수 있다.
-            data = {"error": "aside"}
-        if not isinstance(data, dict):
-            data = {"error": "corrupt"}
-        if data.get("ok") is True:
-            try:
-                raw = base64.b64decode(data["data"], validate=True)
-            except (KeyError, TypeError, ValueError):
-                raise UpdateError(_download_error(stage, "corrupt", None)) from None
-            if not 0 < len(raw) <= limit:
-                raise UpdateError(_download_error(stage, "size", None))
-            return raw
-        reason = data.get("error")
-        if reason not in ("timeout", "network", "http", "login", "origin", "tag", "size", "corrupt"):
-            reason = "aside"
-        status = data.get("status")
-        if type(status) is not int or not 100 <= status <= 599:
-            status = 0
-        transient = reason in ("timeout", "network") or (
-            reason == "http" and status in (408, 500, 502, 503, 504))
-        # 실패 시 단계와 정해진 분류만 남긴다. 본문, 계정, 주소는 남기지 않는다.
-        print(f"[업데이트] {stage} 시도 {attempt + 1} {reason} {status or '-'}", file=sys.stderr)
-        if attempt or not transient:
-            raise UpdateError(_download_error(stage, reason, status))
+            return _read_release(asset, limit)
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            status = exc.code
+            if status == 429:
+                raise UpdateError("GitHub 요청이 많아요(429). 잠시 뒤 다시 확인해 주세요.") from None
+            message = f"{stage} 요청에 GitHub가 오류를 보냈어요({status}). 배포 페이지를 확인해 주세요."
+            retry = status in (408, 500, 502, 503, 504)
+            reason = str(status)
+        except (OSError, http.client.HTTPException) as exc:
+            failed = getattr(exc, "reason", exc)
+            if isinstance(failed, ssl.SSLError):
+                raise UpdateError(f"{stage} 연결의 보안 인증서를 확인할 수 없어요. 기존 판을 유지해요.") from None
+            timed_out = isinstance(failed, TimeoutError)
+            reason = "timeout" if timed_out else "network"
+            message = (f"{stage} 요청 시간이 초과됐어요. 잠시 뒤 다시 확인해 주세요." if timed_out
+                       else f"{stage} 전송 중 연결이 끊겼어요. 인터넷 연결을 확인해 주세요.")
+            retry = True
+        # 서명된 임시 주소나 응답 본문은 기록하지 않는다.
+        print(f"[업데이트] {stage} 시도 {attempt + 1} {reason}", file=sys.stderr)
+        if attempt or not retry:
+            raise UpdateError(message)
         time.sleep(1)
 
 

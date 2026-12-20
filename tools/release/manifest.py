@@ -15,7 +15,6 @@ ENGINE_INCLUDE_FILES = (
     "tools/release/__init__.py",
     "tools/release/launch.py",
     "tools/release/upgrade.py",
-    "tools/release/update.js",
     "tools/release/channel/version.json",
     # 스튜디오 v3 가 부르는 공통 헬퍼 (v2 서버 · 화면 · Mac 앱 만들기 도구는 제외)
     "tools/studio/__init__.py",
@@ -406,9 +405,9 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
 
   <section class="card">
     <h2>업데이트하기</h2>
-    <p>설정에서 ‘업데이트 확인’을 누르세요. 비공개 저장소에 접근할 수 있는 GitHub 계정으로 Aside에 로그인해야 해요. ‘업데이트 준비’를 누르고 작업을 저장한 뒤, ‘커리어 스튜디오 끄기’와 ‘커리어 스튜디오 열기’를 차례로 실행해 주세요. 처음 받은 폴더는 그대로 두세요. 문체 예시도 이 폴더에서 계속 읽어요.</p>
-    <p>연결이 잠시 끊기면 한 번 더 시도해요. 버전 정보를 다시 확인할 때는 Aside에서 GitHub 배포 화면을 열었다가 닫아요.</p>
-    <p>저장소에 접근할 수 없을 때는 보낸 분에게 같은 운영체제용 새 ZIP을 받으세요. 문체 예시를 쓰고 있다면 ‘문체 고르기 포함’ 묶음을 받아 주세요. 작업을 저장하고 스튜디오를 끈 뒤 새 폴더에 압축을 풀어 열어 주세요. 기존 폴더는 글과 문체 예시가 보이는지 확인할 때까지 보관해 주세요.</p>
+    <p>설정에서 ‘업데이트 확인’을 누르세요. 공개 배포 페이지에서 새 판을 확인해요. 업데이트에는 로그인이나 Aside 설치가 필요 없어요. ‘업데이트 준비’를 누르고 작업을 저장한 뒤, ‘커리어 스튜디오 끄기’와 ‘커리어 스튜디오 열기’를 차례로 실행해 주세요. 처음 받은 폴더는 그대로 두세요. 문체 예시도 이 폴더에서 계속 읽어요.</p>
+    <p>연결이 잠시 끊기면 한 번 더 시도해요. 계속 실패하면 <a href="https://github.com/AIKONG2024/career-studio/releases/latest">최신 배포 페이지</a>에서 운영체제에 맞는 설치 ZIP을 받으세요.</p>
+    <p>문체 예시가 있는 설치본은 앱 안에서 업데이트하면 예시가 유지돼요. 새 ZIP으로 교체할 때는 원래 전달자에게 ‘문체 고르기 포함’ 묶음을 요청해 주세요. 작업을 저장하고 스튜디오를 끈 뒤 새 폴더에 압축을 풀어 열어 주세요. 기존 폴더는 글과 문체 예시가 보이는지 확인할 때까지 보관해 주세요.</p>
   </section>
   <section class="card">
     <h2>4. 내 자료가 쌓이는 자리</h2>
