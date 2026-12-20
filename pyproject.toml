@@ -1,0 +1,151 @@
+# 엔진(도구와 표준)을 한 줄로 띄우게 하는 꾸러미 설명.
+#   uvx --from "<엔진 폴더나 git 주소>" jaso            글 쓰는 프로그램을 띄우고 브라우저로 연다
+#   uvx --from "<엔진 폴더나 git 주소>" jaso vault      그 밖의 명령은 tools/jaso.py 로 그대로 넘긴다
+#
+# 지키는 것:
+#   - 꾸러미에는 엔진(tools/, 방법/)만 넣는다. 내 자료(경험, 작성, 대상, 증빙, 넣는 곳, 휴지통)와 남의 자소서(모범, 분석, index),
+#     조사 원문(sources), 결정, 약속 문서, 금고자리.json, .vendor, 대시보드는 넣지 않는다. 넣지 않는 이름의 목록은
+#     tools/publish/scope.json 의 never 를 모두 품어야 한다(tools/tests/test_install.py 가 견준다).
+#   - 엔진은 site-packages 의 jaso_engine/ 아래에 tools/ 와 방법/ 을 나란히 둔다. 그래서 Path(__file__).parents[...] 로
+#     방법/ 을 찾는 코드가 그대로 돈다. jaso_engine/installed.toml(이 파일의 사본)은 설치본에만 있는 표시다(tools/vault.py).
+#   - 돌릴 때 받는 꾸러미는 없다(파이썬 표준 라이브러리만, 3.9 이상). 꾸러미를 만드는 도구(hatchling)만 uv 가 받아 온다.
+
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jasoseo-system"
+version = "0.1.0"
+description = "경험을 쌓아 두고 자소서를 조립하는, 이 컴퓨터 안에서만 열리는 글 쓰는 프로그램(엔진)"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+jaso = "jaso_engine.tools.jaso:entry"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["tools", "방법"]
+# Git에서 제외한 빌드 결과 중 실행 화면에 필요한 파일만 설치본에 넣는다.
+artifacts = [
+  "/tools/studio_v3/web/dist/index.html",
+  "/tools/studio_v3/web/dist/assets/*.js",
+  "/tools/studio_v3/web/dist/assets/*.css",
+]
+exclude = [
+  "tests/",
+  "__pycache__/",
+  "*.pyc",
+  ".DS_Store",
+  "tools/publish/uploaded.json",
+  "tools/publish/studio_uploaded.json",
+  "tools/studio/web/node_modules/",
+  "tools/studio/web/dist/",
+  "tools/studio_v3/web/node_modules/",
+  "tools/studio/macos/*.app/",
+  "tools/studio_v3/guides/",
+  "node_modules/",
+  "*.app/",
+  ".기록/",
+  ".writer.pid",
+  ".review.pid",
+  ".studio.pid",
+  ".studio_v3.pid",
+  # 아래는 tools/publish/scope.json 의 never 와 같은 이름들이다(엔진 안에 같은 이름의 자리가 생겨도 싣지 않게)
+  "모범/",
+  "분석/",
+  "index/",
+  "경험/",
+  "문항/",
+  "작성/",
+  "대상/",
+  "증빙/",
+  "넣는 곳/",
+  "휴지통/",
+  "금고자리.json",
+  "sources/",
+  "자소서_약속.md",
+  "자소서_약속_사용자발언.md",
+  "스튜디오/",
+  "career_db/",
+  "안내/",
+  "결정/",
+  ".vendor/",
+  "대시보드/",
+]
+
+[tool.hatch.build.targets.wheel.sources]
+"" = "jaso_engine"
+
+# 꾸러미 안의 자리 앞에 jaso_engine/ 를 붙이는 일은 위의 sources 가 한다(hatchling 1.24 이상은 force-include 에도 붙인다)
+[tool.hatch.build.targets.wheel.force-include]
+"pyproject.toml" = "installed.toml"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["pyproject.toml", "tools", "방법"]
+artifacts = [
+  "/tools/studio_v3/web/dist/index.html",
+  "/tools/studio_v3/web/dist/assets/*.js",
+  "/tools/studio_v3/web/dist/assets/*.css",
+]
+exclude = [
+  "tests/",
+  "__pycache__/",
+  "*.pyc",
+  ".DS_Store",
+  "tools/publish/uploaded.json",
+  "tools/publish/studio_uploaded.json",
+  "tools/studio/web/node_modules/",
+  "tools/studio/web/dist/",
+  "tools/studio_v3/web/node_modules/",
+  "tools/studio/macos/*.app/",
+  "tools/studio_v3/guides/",
+  "node_modules/",
+  "*.app/",
+  ".기록/",
+  ".writer.pid",
+  ".review.pid",
+  ".studio.pid",
+  ".studio_v3.pid",
+  "모범/",
+  "분석/",
+  "index/",
+  "경험/",
+  "문항/",
+  "작성/",
+  "대상/",
+  "증빙/",
+  "넣는 곳/",
+  "휴지통/",
+  "금고자리.json",
+  "sources/",
+  "자소서_약속.md",
+  "자소서_약속_사용자발언.md",
+  "스튜디오/",
+  "career_db/",
+  "안내/",
+  "결정/",
+  ".vendor/",
+  "대시보드/",
+]
+
+[tool.uv]
+# 폴더에서 받을 때(uvx --from <폴더>) 엔진의 파일을 고치면 다시 만들게 한다(기본은 pyproject.toml 이 바뀔 때만 다시 만든다).
+# 엔진에 새 종류의 파일을 넣으면 여기에도 더한다(tools/, 방법/ 의 확장자)
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "tools/**/*.py" },
+  { file = "tools/**/*.js" },
+  { file = "tools/**/*.ts" },
+  { file = "tools/**/*.tsx" },
+  { file = "tools/**/*.swift" },
+  { file = "tools/**/*.css" },
+  { file = "tools/**/*.html" },
+  { file = "tools/**/*.json" },
+  { file = "tools/**/*.md" },
+  { file = "tools/**/*.txt" },
+  { file = "tools/**/*.woff2" },
+  { file = "방법/**/*.json" },
+  { file = "방법/**/*.jsonl" },
+  { file = "방법/**/*.md" },
+]
