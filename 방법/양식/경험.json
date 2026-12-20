@@ -1,0 +1,273 @@
+{
+  "version": "0.8",
+  "updated": "2026-11-30",
+  "changes": [
+    {"version": "0.1", "date": "2026-11-23", "what": "손으로 채우는 md 틀(경험카드.md)이었다. 이 파일은 없었다"},
+    {"version": "0.2", "date": "2026-11-24", "what": "json 원본으로 바꿨다. 에피소드마다 내 말, 기록 열한 칸, 숫자와 근거, 더 물어볼 것, 꼬리질문, 조각을 두고 내 생각과 이력의 뼈대를 더했다(결정 S30, S31, S34). 첫 카드를 쓰기 전이라 옮길 글은 없었다"},
+    {"version": "0.3", "date": "2026-11-25", "what": "화면에 보이는 글(물음, 덧말, 뜻, 확정의 기준)을 해요체로 맞추고(결정 Q37), 낯선 낱말의 한 줄 풀이(gloss)를 꼭 · 권장 · 선택과 조각에 더했다(결정 Q38). 칸과 값은 그대로라 옮길 글이 없다. 경험/ 의 파일은 python3 tools/jaso.py exp tidy 로 양식의 판 표시만 올렸다"},
+    {"version": "0.4", "date": "2026-11-25", "what": "다음 판의 경험 쓰기(약속 1-1, 결정 Q52, Q54, Q57)를 위해 에피소드에 세 묶음을 더했다: 물음에 하나씩 답하는 자리(answers, 물음 여섯), 정리 요청과 그 상태(arrange), 정해진 양식의 AI 초안(arranged). 칸마다 to 는 받으면 옮겨 가는 에피소드의 칸이고, piece 는 받으면 생기는 조각의 칸이다. 경험/ 의 파일은 python3 tools/jaso.py exp tidy 로 빈 묶음을 채운다. 앞의 칸은 그대로라 옮길 글이 없다"},
+    {"version": "0.5", "date": "2026-11-25", "what": "화면의 말만 쉽게 바꿨다(결정 Q77): 조각에 화면에서 쓰는 이름(screen: 끼울 문장)을 더하고, 화면에 보이는 글(꼭의 뜻, AI 초안과 조각의 덧말)의 에피소드 · 조각을 일화 · 끼울 문장으로 고쳤다. 칸, 값, 번호와 파일과 도구의 이름(label 포함)은 그대로라 옮길 글이 없다"},
+    {"version": "0.6", "date": "2026-11-25", "what": "이미 써 둔 글은 저장된 것으로 친다(사용자 T39, 결정 Q41 A, Q42 C): 에피소드에 도구만 쓰는 묶음 둘을 더했다. answers_from 은 예전 글(기존 문서에 적힌 것, 내 말)의 문장을 글자 그대로 물음의 빈 답에 넣었다는 표시이고(물음마다 넣은 글, 어디서, 넣은 날, 넣은 AI. 넣는 글의 문턱 min_chars 와 자를 수 있는 글자 cut_after 도 여기에 둔다), ai_made 는 AI가 붙인 이름 · 한 줄 요약 · 문항 유형 · 역량 · 기술과 도구의 그때 값이다(값이 바뀌면 'AI가 붙임' 표시가 없어진다). 둘 다 경험 도구(prefill-put, ai-mark)만 쓰고 그냥 저장으로는 바뀌지 않는다. 경험/ 의 파일은 exp tidy 로 빈 묶음을 채운다. 앞의 칸은 그대로라 옮길 글이 없다"},
+    {"version": "0.7", "date": "2026-11-30", "what": "화면의 덧말 하나만 고쳤다(사용자 T64: 겹치는 기능 정리): 물음에 답하는 자리의 덧말이 '대화에서 정리를 부탁할 때'라고 해서, 프로그램 오른쪽에 생긴 대화(칸의 초안만 제안한다)와 헷갈렸다. '정리 요청을 남기고 지금 정리를 누르면'으로 바꿨다. 칸과 값은 그대로라 옮길 글이 없다"},
+    {"version": "0.8", "date": "2026-11-30", "what": "정리를 옆 대화가 맡는 흐름에 맞춰 덧말 넷을 고쳤다(사용자 T68: AI 초안에 '확인 필요'가 남지 않고 대화에서 물어 양식대로 완성한다). 물음에 답하는 자리, 정리, AI 초안의 덧말에서 '정리 요청을 남기고 지금 정리를 누른다'와 '확인 필요에 적는다'를 빼고 '오른쪽 대화에서 정리를 부탁하면 모자란 것을 물어 채운다'로 바꿨다. 확인 필요 칸(unsure)은 대화 없이 만든 초안(에이전트 대화창의 정리)과 예전 초안이 쓰므로 남기고, 덧말에 대화에서 답하면 다시 정리한다고 적었다. 칸과 값은 그대로라 옮길 글이 없다"}
+  ],
+  "note": "경험 DB의 양식. 하나뿐인 자리다. 글 쓰는 프로그램의 입력 칸, 경험 도구(tools/exp)의 검사와 채움 정도, 읽는 문서(방법/양식/경험카드.md, 경험/P01.md)가 모두 여기서 나온다. 원본은 경험/P01.json(프로젝트 하나에 파일 하나)이고, 경험/P01.md는 도구가 만드는 읽는 문서다. 칸마다 need는 얼마나 필요한가(꼭·권장·선택), who는 보통 누가 채우는가(나: 사용자가 직접 · AI: 사용자의 메모나 기존 문서에서 AI가 옮기고 사용자가 확인 · 도구: 자동), use는 어디에 쓰이는가(uses의 key), ask는 쓸 때 보여 주는 물음, gloss는 낯선 낱말이 화면에 처음 나오는 자리에 붙이는 한 줄 풀이다. screen 은 화면에서만 쓰는 쉬운 이름이다(결정 Q77: 파일과 도구와 읽는 문서는 label 을 쓰고, 화면은 에피소드를 일화, 조각을 끼울 문장, 금고를 내 자료 폴더라고 보인다). ask, gloss, meaning, confirm 과 화면에 보이는 hint 는 화면의 말투(해요체)와 화면의 말로 쓰고, 번호나 파일 자리를 풀이하는 hint 는 화면에 나오지 않는다. 이 파일은 GitHub에 올라간다. 개인 내용을 적지 않는다. 고친 뒤에는 version을 올리고 python3 tools/jaso.py build 와 check 를 돌린다.",
+  "states": ["초안", "확인중", "확정"],
+  "needs": [
+    {"name": "꼭", "gloss": "비어 있으면 확정할 수 없는 칸이에요", "meaning": "없으면 조립이나 사실 점검을 할 수 없어요. 일화를 확정하려면 다 차 있어야 해요"},
+    {"name": "권장", "gloss": "있으면 글이 깊어지는 칸이에요", "meaning": "있으면 글이 깊어지고 면접과 포트폴리오에 쓰여요"},
+    {"name": "선택", "gloss": "해당할 때만 적는 칸이에요", "meaning": "해당할 때만 적어요"}
+  ],
+  "uses": [
+    {"key": "pick", "label": "소재 고르기", "meaning": "문항과 공고의 요건에 맞는 경험을 고를 때 봐요"},
+    {"key": "assemble", "label": "조립", "meaning": "조립 틀의 칸에 내 문장을 놓을 때 써요"},
+    {"key": "fact", "label": "사실 점검", "meaning": "쓴 글의 숫자와 이름이 기록과 같은지 프로그램이 견줘 봐요"},
+    {"key": "depth", "label": "깊이와 면접", "meaning": "왜 그렇게 했는지 내 말로 설명하고 꼬리질문에 답할 때 써요"},
+    {"key": "link", "label": "직무 연결", "meaning": "지원 직무와 제조 현장에 잇는 한 문장의 재료"},
+    {"key": "resume", "label": "경력기술서", "meaning": "프로젝트 단위로 배경, 역할, 기여, 성과를 쓸 때 써요"},
+    {"key": "portfolio", "label": "포트폴리오", "meaning": "그림과 산출물로 보여 줄 때 써요"}
+  ],
+  "project": {
+    "id_pattern": "^P[0-9]{2}$",
+    "fields": [
+      {"key": "id", "label": "번호", "kind": "id", "need": "꼭", "who": "도구", "use": [], "hint": "P01처럼 붙인다. 한 번 붙이면 바꾸지 않는다"},
+      {"key": "title", "label": "이름", "kind": "line", "need": "꼭", "who": "AI", "use": ["pick", "resume"], "ask": "이 일을 한 줄로 부르는 이름"},
+      {"key": "state", "label": "상태", "kind": "state", "need": "꼭", "who": "나", "use": [], "hint": "초안 → 확인중 → 확정. 확정은 내가 직접 눌러요"},
+      {"key": "org", "label": "회사나 기관", "kind": "line", "need": "꼭", "who": "AI", "use": ["fact", "resume"], "ask": "어디에서 한 일인가요?"},
+      {"key": "period_from", "label": "시작한 달", "kind": "month", "need": "꼭", "who": "AI", "use": ["fact", "resume"], "hint": "YYYY-MM"},
+      {"key": "period_to", "label": "끝난 달", "kind": "month", "need": "꼭", "who": "AI", "use": ["fact", "resume"], "hint": "YYYY-MM. 하고 있으면 '지금'"},
+      {"key": "role", "label": "내 역할", "kind": "line", "need": "꼭", "who": "AI", "use": ["fact", "resume", "pick"], "ask": "직함과 맡은 일"},
+      {"key": "team", "label": "팀", "kind": "line", "need": "권장", "who": "나", "use": ["fact", "depth"], "ask": "몇 명이, 어떤 역할로 함께 했나요?"},
+      {"key": "tools", "label": "도구와 기술", "kind": "list", "need": "권장", "who": "AI", "use": ["pick", "resume"], "ask": "쓴 언어, 라이브러리, 장비"},
+      {"key": "confidential", "label": "가릴 것", "kind": "line", "need": "꼭", "who": "나", "use": ["fact"], "ask": "자소서에 그대로 쓰면 안 되는 이름이나 숫자(기관·서비스 이름, 내부 수치). 없으면 '없음'"},
+      {"key": "proof", "label": "증빙할 수 있는 서류", "kind": "list", "need": "권장", "who": "나", "use": ["fact"], "ask": "경력증명서, 수료증, 상장처럼 낼 수 있는 서류"}
+    ],
+    "summary": [
+      {"key": "background", "label": "배경", "kind": "text", "need": "권장", "who": "AI", "use": ["resume", "portfolio"], "ask": "왜 이 일이 필요했나요?"},
+      {"key": "role", "label": "내 역할", "kind": "text", "need": "권장", "who": "AI", "use": ["resume", "portfolio"], "ask": "이 일에서 맡은 범위"},
+      {"key": "did", "label": "내가 한 일", "kind": "text", "need": "권장", "who": "AI", "use": ["resume", "portfolio"], "ask": "직접 한 일을 두세 가지로"},
+      {"key": "outcome", "label": "성과", "kind": "text", "need": "권장", "who": "AI", "use": ["resume", "portfolio"], "ask": "숫자나 전후 변화로"}
+    ],
+    "artifact": {
+      "id_prefix": "X",
+      "publics": ["보여 줘도 됨", "가려서", "안 됨"],
+      "fields": [
+        {"key": "id", "label": "번호", "kind": "id", "need": "꼭", "who": "도구", "use": []},
+        {"key": "what", "label": "무엇", "kind": "line", "need": "꼭", "who": "나", "use": ["portfolio"], "ask": "그림, 화면, 발표 자료, 코드 저장소, 보고서 같은 남은 것"},
+        {"key": "where", "label": "자리", "kind": "line", "need": "꼭", "who": "나", "use": ["portfolio"], "ask": "이 Mac의 파일 자리나 주소"},
+        {"key": "public", "label": "보여 줘도 되나", "kind": "choice", "need": "꼭", "who": "나", "use": ["portfolio"], "choices_from": "publics"},
+        {"key": "note", "label": "메모", "kind": "line", "need": "선택", "who": "나", "use": []}
+      ]
+    },
+    "source": {
+      "fields": [
+        {"key": "doc", "label": "기존 문서", "kind": "line", "need": "꼭", "who": "AI", "use": ["fact"]},
+        {"key": "where", "label": "자리(쪽이나 제목)", "kind": "line", "need": "권장", "who": "AI", "use": ["fact"]},
+        {"key": "what", "label": "거기서 옮긴 것", "kind": "line", "need": "꼭", "who": "AI", "use": ["fact"]}
+      ]
+    }
+  },
+  "episode": {
+    "id_pattern": "^P[0-9]{2}-E[0-9]{1,2}$",
+    "fields": [
+      {"key": "id", "label": "번호", "kind": "id", "need": "꼭", "who": "도구", "use": [], "hint": "P01-E1처럼 붙인다"},
+      {"key": "title", "label": "이름", "kind": "line", "need": "꼭", "who": "AI", "use": ["pick"], "ask": "이 일화를 부르는 짧은 이름"},
+      {"key": "state", "label": "상태", "kind": "state", "need": "꼭", "who": "나", "use": [], "hint": "꼭 칸이 다 차고 숫자마다 근거가 확인됐을 때 내가 확정을 눌러요"},
+      {"key": "one_line", "label": "한 줄 요약", "kind": "line", "need": "꼭", "who": "AI", "use": ["pick", "assemble"], "ask": "무엇을 해서 무엇이 달라졌는지 한 문장으로"},
+      {"key": "types", "label": "답할 수 있는 문항 유형", "kind": "tags", "need": "꼭", "who": "AI", "use": ["pick"], "values_from": "방법/사전/문항유형.json", "ask": "이 일화로 답할 수 있는 문항의 갈래"},
+      {"key": "skills", "label": "보여 주는 역량", "kind": "list", "need": "권장", "who": "AI", "use": ["pick"], "ask": "이 일화가 보여 주는 역량(예: 원인 분석, 데이터 품질, 설득)"},
+      {"key": "tech", "label": "기술과 도구", "kind": "list", "need": "권장", "who": "AI", "use": ["pick"], "ask": "이 일화에서 쓴 기술과 도구"},
+      {"key": "when", "label": "시기", "kind": "month", "need": "권장", "who": "나", "use": ["pick", "fact"], "hint": "YYYY-MM"},
+      {"key": "my_part", "label": "내 몫", "kind": "text", "need": "꼭", "who": "나", "use": ["fact", "depth"], "ask": "팀이 한 일과 내가 직접 한 일을 갈라 적어 주세요. 혼자 했으면 '혼자'"}
+    ],
+    "seed": {
+      "label": "기존 문서에 적힌 것",
+      "hint": "이력서나 포트폴리오에 이미 적어 둔 내용을 AI가 그대로 옮긴 것이에요. 참고 재료이고, 확인하기 전에는 사실로 쓰지 않아요",
+      "fields": [
+        {"key": "from", "label": "어디서", "kind": "line", "need": "꼭", "who": "AI", "use": ["fact"]},
+        {"key": "text", "label": "적힌 내용", "kind": "text", "need": "꼭", "who": "AI", "use": []}
+      ]
+    },
+    "memo": {
+      "label": "내 말",
+      "hint": "형식 없이 길게, 자세히 써요. 오타가 있어도 돼요. 날짜와 함께 쌓이고 AI는 고치지 않아요",
+      "ask": "무슨 일이었는지 처음부터 끝까지 편하게 적어 주세요. 왜 그렇게 판단했는지, 숫자는 어떻게 나왔는지, 아쉬운 점도요. 자세할수록 좋아요.",
+      "fields": [
+        {"key": "at", "label": "쓴 날", "kind": "date", "need": "꼭", "who": "도구", "use": []},
+        {"key": "text", "label": "메모", "kind": "text", "need": "꼭", "who": "나", "use": ["depth"]}
+      ]
+    },
+    "record": [
+      {"key": "situation", "label": "상황", "kind": "text", "need": "꼭", "who": "AI", "use": ["assemble", "pick"], "role": "S", "ask": "언제, 어떤 일에서 무엇이 문제였나요? 규모(데이터 양, 사람 수, 기간)를 알면 같이 적어 주세요."},
+      {"key": "task", "label": "과제와 내 역할", "kind": "text", "need": "꼭", "who": "AI", "use": ["assemble"], "role": "T", "ask": "그 가운데 내가 맡은 일은 무엇이었나요? 목표나 제약(기한, 자원)이 있었나요?"},
+      {"key": "action", "label": "행동", "kind": "text", "need": "꼭", "who": "AI", "use": ["assemble", "depth"], "role": "A", "ask": "무엇을 어떤 차례로 했나요? 단계마다, 쓴 도구와 방법까지 적어 주세요."},
+      {"key": "why", "label": "판단의 까닭", "kind": "text", "need": "꼭", "who": "나", "use": ["assemble", "depth"], "role": "A", "ask": "왜 그 방법을 골랐나요? 견줘 보고 버린 다른 방법이 있었나요?"},
+      {"key": "obstacle", "label": "막힌 곳과 넘긴 방법", "kind": "text", "need": "권장", "who": "나", "use": ["depth", "assemble"], "role": "A", "ask": "하다가 막힌 곳이 있었나요? 어떻게 넘겼나요?"},
+      {"key": "result", "label": "결과", "kind": "text", "need": "꼭", "who": "AI", "use": ["assemble", "fact"], "role": "R", "ask": "무엇이 달라졌나요? 전과 후를 숫자로 말할 수 있나요? 그 결과를 누가 어떻게 썼나요?"},
+      {"key": "report", "label": "보여 준 방법", "kind": "text", "need": "권장", "who": "나", "use": ["portfolio", "depth"], "role": "R", "ask": "결과를 누구에게 어떻게 보여 줬나요(그림, 보고서, 발표)? 그 뒤에 무엇이 정해졌나요?"},
+      {"key": "learned", "label": "배운 것", "kind": "text", "need": "권장", "who": "나", "use": ["assemble", "depth"], "role": "L", "ask": "이 일에서 배운 것, 그 뒤로 일하는 방식에서 바뀐 것이 있나요?"},
+      {"key": "regret", "label": "아쉬운 점", "kind": "text", "need": "선택", "who": "나", "use": ["depth"], "role": "L", "ask": "아쉬웠던 점, 다시 한다면 다르게 할 것이 있나요?"},
+      {"key": "people", "label": "함께 한 사람과 의견 차이", "kind": "text", "need": "선택", "who": "나", "use": ["pick", "depth"], "role": "A", "ask": "누구와 함께 했나요? 의견이 갈린 적이 있다면 무엇이 갈렸고 어떻게 풀었나요?"},
+      {"key": "link", "label": "제조 현장과 닿는 점", "kind": "text", "need": "권장", "who": "나", "use": ["link"], "role": "K2", "ask": "이 경험이 제조 현장의 어떤 문제와 닿는다고 보시나요? 떠오르는 대로 적어 주세요."}
+    ],
+    "number": {
+      "id_prefix": "N",
+      "checks": ["확인됨", "확인 필요"],
+      "publics": ["그대로 써도 됨", "비율로만", "쓰지 않음"],
+      "hint": "확인이 필요한 숫자는 자소서에 쓰지 않아요. 숫자마다 어떻게 쟀는지 적어 두세요. 면접에서 물을 수 있어요",
+      "fields": [
+        {"key": "id", "label": "번호", "kind": "id", "need": "꼭", "who": "도구", "use": []},
+        {"key": "value", "label": "숫자", "kind": "line", "need": "꼭", "who": "AI", "use": ["fact"], "ask": "예: 20%, 3명, 20초 → 8초"},
+        {"key": "meaning", "label": "무엇의 숫자인가", "kind": "line", "need": "꼭", "who": "AI", "use": ["fact"]},
+        {"key": "basis", "label": "어떻게 쟀나", "kind": "text", "need": "꼭", "who": "나", "use": ["fact", "depth"], "ask": "무엇과 견줘, 언제, 몇 번 재서 나온 숫자인가요?"},
+        {"key": "checked", "label": "확인", "kind": "choice", "need": "꼭", "who": "나", "use": ["fact"], "choices_from": "checks"},
+        {"key": "public", "label": "써도 되나", "kind": "choice", "need": "꼭", "who": "나", "use": ["fact"], "choices_from": "publics"},
+        {"key": "source", "label": "기존 문서의 자리", "kind": "line", "need": "선택", "who": "AI", "use": ["fact"]}
+      ]
+    },
+    "ask": {
+      "label": "더 물어볼 것",
+      "hint": "AI가 메모를 읽고 남긴 물음과, 꼭 칸이 비어서 생긴 물음이에요. 답을 여기에 적으면 AI가 칸으로 옮겨요. 모르면 '모름'이라고 적어 주세요",
+      "fields": [
+        {"key": "q", "label": "물음", "kind": "line", "need": "꼭", "who": "AI", "use": []},
+        {"key": "a", "label": "답", "kind": "text", "need": "선택", "who": "나", "use": ["depth"]},
+        {"key": "at", "label": "물은 날", "kind": "date", "need": "꼭", "who": "도구", "use": []},
+        {"key": "done", "label": "칸으로 옮김", "kind": "flag", "need": "꼭", "who": "AI", "use": []}
+      ]
+    },
+    "followup": {
+      "label": "꼬리질문",
+      "hint": "면접에서 나올 만한 질문과 내 답의 메모",
+      "fields": [
+        {"key": "q", "label": "질문", "kind": "line", "need": "꼭", "who": "AI", "use": ["depth"]},
+        {"key": "a", "label": "내 답", "kind": "text", "need": "선택", "who": "나", "use": ["depth"]}
+      ]
+    },
+    "answers": {
+      "label": "물음에 답하기",
+      "hint": "물음 하나에 답 하나예요. 생각나는 대로 길게 써요. 답은 언제든 고칠 수 있고, 다 쓰면 오른쪽 대화에서 정리를 부탁해요",
+      "fields": [
+        {"key": "what", "label": "무슨 일", "kind": "text", "need": "권장", "who": "나", "use": ["depth"], "ask": "무슨 일이었나요? 언제, 어디서였나요?", "to": ["situation"]},
+        {"key": "part", "label": "내가 맡은 일", "kind": "text", "need": "권장", "who": "나", "use": ["depth", "fact"], "ask": "그 가운데 내가 맡은 일은 무엇이었나요? 누구와 함께였나요?", "to": ["task", "my_part"]},
+        {"key": "how", "label": "한 일", "kind": "text", "need": "권장", "who": "나", "use": ["depth"], "ask": "무엇을 어떤 차례로 했나요?", "to": ["action"]},
+        {"key": "why", "label": "그렇게 한 까닭", "kind": "text", "need": "권장", "who": "나", "use": ["depth"], "ask": "왜 그 방법이었나요? 막힌 곳은 없었나요?", "to": ["why", "obstacle"]},
+        {"key": "after", "label": "달라진 것", "kind": "text", "need": "권장", "who": "나", "use": ["depth", "fact"], "ask": "무엇이 달라졌나요? 숫자가 있으면 어떻게 쟀는지도 적어요.", "to": ["result", "report"]},
+        {"key": "learn", "label": "배운 것", "kind": "text", "need": "권장", "who": "나", "use": ["depth"], "ask": "그 뒤로 일하는 방식에서 바뀐 것은요? 아쉬운 점도요.", "to": ["learned", "regret"]}
+      ]
+    },
+    "answers_from": {
+      "label": "예전 글",
+      "edited": "예전 글을 고침",
+      "hint": "예전 문서나 대화에서 하신 말의 문장을 AI가 글자 하나 바꾸지 않고 물음에 옮겨 넣은 답이에요. 그대로 두면 답한 것으로 세고, 고치면 '예전 글을 고침'이 되고, 비우면 빈 물음이 돼요(비운 물음은 다시 채우지 않아요). 숫자는 어떻게 쟀는지 적고 확인하기 전에는 자소서에 쓰지 않아요",
+      "min_chars": 8,
+      "cut_after": ".!?。,，;:|•·▪)]」』>…",
+      "fields": [
+        {"key": "text", "label": "옮겨 넣은 글", "kind": "text", "need": "꼭", "who": "AI", "use": []},
+        {"key": "from", "label": "어디서", "kind": "list", "need": "꼭", "who": "AI", "use": ["fact"]},
+        {"key": "at", "label": "넣은 날", "kind": "date", "need": "꼭", "who": "도구", "use": []},
+        {"key": "by", "label": "넣은 AI", "kind": "line", "need": "꼭", "who": "AI", "use": []}
+      ]
+    },
+    "ai_made": {
+      "label": "AI가 붙임",
+      "hint": "예전 문서를 옮길 때 AI가 붙인 값이에요. 직접 고치거나 정리 초안을 받으면 이 표시가 없어져요",
+      "keys": ["title", "one_line", "types", "skills", "tech"]
+    },
+    "arrange": {
+      "label": "정리",
+      "hint": "다 쓰고 오른쪽 대화에서 정리를 부탁하면 AI가 모자란 것을 먼저 묻고, 정해진 양식의 AI 초안을 만들어요. 받기 전에는 경험에 들어가지 않아요",
+      "states": ["없음", "요청함", "초안 옴", "받음", "버림"],
+      "fields": [
+        {"key": "state", "label": "정리 상태", "kind": "choice", "choices_from": "states", "need": "꼭", "who": "나", "use": []},
+        {"key": "asked", "label": "요청한 때", "kind": "date", "need": "선택", "who": "도구", "use": []},
+        {"key": "made", "label": "초안을 만든 때", "kind": "date", "need": "선택", "who": "AI", "use": []},
+        {"key": "by", "label": "초안을 만든 AI", "kind": "line", "need": "선택", "who": "AI", "use": []},
+        {"key": "decided", "label": "받거나 버린 때", "kind": "date", "need": "선택", "who": "도구", "use": []}
+      ]
+    },
+    "arranged": {
+      "label": "AI 초안",
+      "hint": "내 답을 정해진 양식으로 다듬은 AI의 초안이에요. 내 글과 대화에서 한 말에 없는 사실과 숫자는 넣지 않고, 모자란 것은 대화에서 물어 채워요. 받으면 경험의 칸과 끼울 문장으로 들어가요",
+      "fields": [
+        {"key": "one_line", "label": "한 줄 요약", "kind": "line", "need": "꼭", "who": "AI", "use": ["pick"], "to": ["one_line"]},
+        {"key": "situation", "label": "상황", "kind": "text", "need": "꼭", "who": "AI", "use": ["assemble"], "to": ["situation"]},
+        {"key": "task", "label": "내가 맡은 일", "kind": "text", "need": "꼭", "who": "AI", "use": ["assemble"], "to": ["task"]},
+        {"key": "action", "label": "행동", "kind": "text", "need": "꼭", "who": "AI", "use": ["assemble"], "to": ["action"]},
+        {"key": "why", "label": "까닭", "kind": "text", "need": "권장", "who": "AI", "use": ["assemble"], "to": ["why"]},
+        {"key": "result", "label": "결과", "kind": "text", "need": "꼭", "who": "AI", "use": ["assemble", "fact"], "to": ["result"]},
+        {"key": "learned", "label": "배운 것", "kind": "text", "need": "권장", "who": "AI", "use": ["assemble"], "to": ["learned"]},
+        {"key": "types", "label": "답할 문항", "kind": "tags", "values_from": "방법/사전/문항유형.json", "need": "꼭", "who": "AI", "use": ["pick"], "to": ["types"]},
+        {"key": "skills", "label": "역량 낱말", "kind": "list", "need": "권장", "who": "AI", "use": ["pick"], "to": ["skills"]},
+        {"key": "ST", "label": "문장 · 상황과 과제", "kind": "text", "need": "권장", "who": "AI", "use": ["assemble"], "piece": "ST"},
+        {"key": "A", "label": "문장 · 행동", "kind": "text", "need": "권장", "who": "AI", "use": ["assemble"], "piece": "A"},
+        {"key": "R", "label": "문장 · 결과", "kind": "text", "need": "권장", "who": "AI", "use": ["assemble"], "piece": "R"},
+        {"key": "L", "label": "문장 · 배운 것", "kind": "text", "need": "선택", "who": "AI", "use": ["assemble"], "piece": "L"},
+        {"key": "unsure", "label": "확인 필요", "kind": "list", "need": "선택", "who": "AI", "use": ["fact"], "hint": "대화 없이 만든 초안에서, 내 글에 없거나 분명하지 않아 넣지 않은 것이에요. 오른쪽 대화에서 답하면 빈 데 없이 다시 정리해요"}
+      ]
+    },
+    "confirm": "꼭 칸이 모두 차 있고, 숫자마다 '어떻게 쟀나'가 적혀 있고 확인됨(또는 쓰지 않음)이어야 해요. 그런 뒤에 내가 읽고 확정을 눌러요"
+  },
+  "piece": {
+    "label": "조각",
+    "screen": "끼울 문장",
+    "gloss": "문항에 그대로 끼워 쓰려고 미리 써 둔 내 문장이에요",
+    "hint": "기록을 보면서 직접 써요. 결론과 직무 연결은 문항과 회사마다 달라서 끼울 문장으로 두지 않아요",
+    "id_pattern": "^P[0-9]{2}-E[0-9]{1,2}-(ST|A|R|L)[0-9]{1,2}$",
+    "slots": [
+      {"key": "ST", "label": "상황과 과제", "roles": ["S", "T"], "from": ["situation", "task"], "amount": "2~3문장"},
+      {"key": "A", "label": "행동", "roles": ["A"], "from": ["action", "why", "obstacle", "people"], "amount": "가장 길게"},
+      {"key": "R", "label": "결과", "roles": ["R"], "from": ["result", "report"], "amount": "1~2문장"},
+      {"key": "L", "label": "배운 것", "roles": ["L"], "from": ["learned", "regret"], "amount": "1문장"}
+    ],
+    "lens": ["보통", "짧게", "길게"],
+    "states": ["초안", "확정"],
+    "fields": [
+      {"key": "id", "label": "번호", "kind": "id", "need": "꼭", "who": "도구", "use": [], "hint": "P01-E1-A1처럼 에피소드 번호에 칸과 차례를 붙인다"},
+      {"key": "slot", "label": "칸", "kind": "choice", "need": "꼭", "who": "나", "use": ["assemble"]},
+      {"key": "len", "label": "길이", "kind": "choice", "need": "꼭", "who": "나", "use": ["assemble"], "hint": "처음에는 보통 하나만 쓰고, 쓰이는 대로 짧게 쓴 것과 길게 쓴 것을 더해요"},
+      {"key": "angle", "label": "강조점", "kind": "line", "need": "선택", "who": "나", "use": ["pick"], "hint": "같은 칸을 다르게 써 둔 문장을 가를 때 적어요(예: 원인 분석을 앞세움, 협업을 앞세움)"},
+      {"key": "text", "label": "내 문장", "kind": "text", "need": "꼭", "who": "나", "use": ["assemble"]},
+      {"key": "state", "label": "상태", "kind": "choice", "need": "꼭", "who": "나", "use": []},
+      {"key": "numbers", "label": "쓴 숫자", "kind": "list", "need": "선택", "who": "도구", "use": ["fact"], "hint": "문장에 든 숫자가 숫자와 근거의 어느 줄인지예요. 프로그램이 찾아 적어요"},
+      {"key": "ai_draft", "label": "AI 초안에서 시작했나", "kind": "flag", "need": "꼭", "who": "도구", "use": [], "hint": "내가 부탁해 AI가 초안을 낸 문장이에요. 고쳐서 확정해도 이 표시는 남아요"},
+      {"key": "updated", "label": "고친 날", "kind": "date", "need": "꼭", "who": "도구", "use": []}
+    ]
+  },
+  "me": {
+    "file": "경험/나.json",
+    "label": "이력의 뼈대",
+    "hint": "학력, 경력, 교육, 수상, 자격의 연표예요. 기존 이력서에서 AI가 옮기고 내가 확인해요. 전화번호, 전자우편, 주소는 적지 않아요(지원서 화면에서 직접 넣어요)",
+    "lists": [
+      {"key": "career", "label": "경력", "fields": ["org", "period_from", "period_to", "role", "note", "proof", "checked"]},
+      {"key": "education", "label": "학력", "fields": ["org", "period_from", "period_to", "role", "note", "proof", "checked"]},
+      {"key": "training", "label": "교육", "fields": ["org", "period_from", "period_to", "role", "note", "proof", "checked"]},
+      {"key": "awards", "label": "수상", "fields": ["org", "period_from", "role", "note", "proof", "checked"]},
+      {"key": "certs", "label": "자격", "fields": ["org", "period_from", "role", "note", "proof", "checked"]}
+    ],
+    "fields": [
+      {"key": "org", "label": "어디", "kind": "line", "need": "꼭"},
+      {"key": "period_from", "label": "시작한 달(받은 달)", "kind": "month", "need": "꼭"},
+      {"key": "period_to", "label": "끝난 달", "kind": "month", "need": "권장"},
+      {"key": "role", "label": "무엇(직함, 전공, 과정, 상 이름)", "kind": "line", "need": "꼭"},
+      {"key": "note", "label": "덧붙임", "kind": "text", "need": "선택"},
+      {"key": "proof", "label": "증빙", "kind": "line", "need": "권장"},
+      {"key": "checked", "label": "확인", "kind": "choice", "need": "꼭", "choices": ["확인됨", "확인 필요"]}
+    ]
+  },
+  "view": {
+    "file": "경험/생각.json",
+    "label": "내 생각",
+    "hint": "산업과 기술, 일하는 방식에 대한 내 생각이에요. 지원동기, 입사 후 계획, 산업 이슈 문항의 재료예요. 주장마다 근거가 되는 사실과 출처를 붙이고, 내 경험과 이어 둬요",
+    "id_pattern": "^V[0-9]{2}$",
+    "fields": [
+      {"key": "id", "label": "번호", "kind": "id", "need": "꼭", "who": "도구", "use": []},
+      {"key": "title", "label": "한 줄 주장", "kind": "line", "need": "꼭", "who": "나", "use": ["pick"]},
+      {"key": "state", "label": "상태", "kind": "state", "need": "꼭", "who": "나", "use": []},
+      {"key": "types", "label": "쓸 수 있는 문항 유형", "kind": "tags", "need": "꼭", "who": "AI", "use": ["pick"], "values_from": "방법/사전/문항유형.json"},
+      {"key": "memos", "label": "내 말", "kind": "memos", "need": "꼭", "who": "나", "use": ["depth"], "ask": "왜 그렇게 생각하는지 편하게 적어 주세요."},
+      {"key": "basis", "label": "근거가 되는 사실", "kind": "rows", "need": "꼭", "who": "AI", "use": ["fact"], "hint": "사실 한 줄, 출처, 확인됨 또는 확인 필요. 확인이 필요한 사실은 글에 쓰지 않아요", "row": ["fact", "source", "checked"]},
+      {"key": "episodes", "label": "잇는 내 경험", "kind": "list", "need": "권장", "who": "나", "use": ["link"], "hint": "에피소드 번호"},
+      {"key": "text", "label": "내 문장", "kind": "text", "need": "권장", "who": "나", "use": ["assemble"], "hint": "조립할 때 끼울 수 있게 다듬어 둔 문장"}
+    ]
+  }
+}

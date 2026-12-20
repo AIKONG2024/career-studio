@@ -1,0 +1,149 @@
+{
+  "version": "0.7",
+  "updated": "2026-11-26",
+  "changes": [
+    {"version": "0.1", "date": "2026-11-23", "what": "손으로 채우는 md 틀(문항파일.md)이었다. 이 파일은 없었다"},
+    {"version": "0.2", "date": "2026-11-24", "what": "json 원본으로 바꿨다. 칸마다 글이 어디서 왔는지, 판, 점검 기록, 낸 날과 서류 결과를 적는다(결정 S29, S30). 문항을 확정으로 바꿀 때 보는 것(confirm)도 이 판에 들어 있다(결정 S37). 첫 조립본을 만들기 전이라 옮길 글은 없었다"},
+    {"version": "0.3", "date": "2026-11-25", "what": "화면에 보이는 글(확정의 기준, 덧말)을 해요체로 맞추고(결정 Q37), 판의 한 줄 풀이(gloss)를 더했다(결정 Q38). 칸과 값은 그대로다. 조립본이 아직 없어 옮길 글이 없다"},
+    {"version": "0.4", "date": "2026-11-25", "what": "문항과 글자 수만 넣고 시작하는 자소서 완성 방(결정 Q74, Q45, Q46, Q50, Q51, Q55)을 위해 두 묶음을 더했다: 회사와 공고를 비워 둔 문항의 자리(blank_company, 공고는 만든 날), 맞는 경험을 보이는 규칙(match: 보이는 수, 낱말의 가장 짧은 길이, 빼는 낱말). 고른 에피소드에 화면에서만 쓰는 이름(screen)을 더했다(결정 Q77). 칸과 값은 그대로라 옮길 글이 없다"},
+    {"version": "0.5", "date": "2026-11-26", "what": "판단을 돕는 지원 흐름(결정 Q79 A, Q80 B, Q81 C, Q82 A, Q83 A, S68)을 위해 두 묶음을 더했다: 지원서 폴더의 공고(posting: 회사 · 공고 이름 · 마감 · 주소 · 공고 원문과 AI 분석, 분석은 요건마다 갈래 · 글 · 내 근거 · 닿는 일화 · 상태 · 메울 길과 AI 의견 한 줄)와 대상/<회사>/회사.json 의 회사 한 장(company: 사실마다 갈래 · 출처 · 날짜 · 다시 볼 날 · 확인). 쓰는 칸 옆에 보일 것의 규칙(posting.context)도 여기 한 곳에 둔다. 조립본의 칸은 그대로라 옮길 글이 없다"},
+    {"version": "0.6", "date": "2026-11-26", "what": "실제 공고로 한 바퀴 돌린 시험(사용자 T47)에서 나온 두 가지를 고쳤다. 맞는 경험의 차례에 그 지원서의 판단표를 더했다(match.posting: 요건 상태마다의 무게. 판단표가 근거로 짚은 일화가 앞에 온다). 쓰는 칸 옆의 '이 칸에 쓸 것'에서 근거 일화가 없는 요건은 쓸 재료로 보이지 않게 하고(context.need_episodes), '쓰지 않아요'는 하는 일 · 우대 줄에만 붙이며(context.gap_kinds), 하는 일 줄을 먼저 보인다(context.kind_order). 칸과 값은 그대로라 옮길 글이 없다"},
+    {"version": "0.7", "date": "2026-11-26", "what": "회사 한 장의 '회사 조사하기'(사용자 T59)에 맞춰 회사 한 장의 설명(note)과 저장한 원문(file)의 덧말을 고쳤다. 받은 원문은 내 자료 폴더의 대상/<회사>/원문/ 에 둔다. 칸과 값은 그대로라 옮길 글이 없다"}
+  ],
+  "note": "조립본의 양식. 하나뿐인 자리다. 문항 하나에 파일 하나이고, 작성/<회사>_<공고>/Q1.json 이 원본, 같은 자리의 Q1.md 는 도구가 만드는 읽는 문서다. 0.1은 손으로 채우는 md 틀(문항 파일)이었고, 0.2에서 프로그램과 에이전트가 같은 파일을 읽고 쓰도록 json 원본으로 바꿨다. 조립본은 칸마다 글이 어디서 왔는지(써 둔 조각인지, 새로 쓴 글인지)를 남긴다. gloss 는 낯선 낱말이 화면에 처음 나오는 자리에 붙이는 한 줄 풀이이고, screen 은 화면에서만 쓰는 쉬운 이름이다(결정 Q77). gloss, confirm 과 화면에 보이는 hint 는 화면의 말투(해요체)로 쓰고, 번호나 파일 자리를 풀이하는 hint 는 화면에 나오지 않는다. 회사나 공고를 비워 두고 만든 문항은 회사를 blank_company 로, 공고를 만든 날(YYYY-MM-DD)로 두고, 나중에 적으면 그 폴더로 옮긴다(같은 지원서의 문항이 함께 옮겨 간다). match 는 자소서 완성 방에서 문항에 맞는 경험을 보이는 규칙이다: 경험에 적어 둔 '답할 수 있는 문항 유형'이 문항의 유형과 같은 것을 앞에 두고, 그 안에서는 문항에 나온 낱말이 경험의 '보여 주는 역량'과 겹치는 수(least 글자 이상인 낱말, skip 에 든 낱말은 빼고), 써 둔 끼울 문장이 있는 칸의 수, 그 글자 수의 차례로 놓는다. show 개를 먼저 보이고 나머지는 더 보기로 펴며, 아무것도 미리 고르지 않는다. 이 파일은 GitHub에 올라간다. 개인 내용을 적지 않는다.",
+  "states": ["초안", "확인중", "확정"],
+  "folder_pattern": "^[^/\\\\.][^/\\\\]*_[^/\\\\]+$",
+  "file_pattern": "^Q[0-9]{1,2}$",
+  "count_rules": ["공백 포함", "공백 제외", "미확인"],
+  "limit_units": ["자", "byte"],
+  "results": ["모름", "서류 합격", "서류 불합격"],
+  "blank_company": "회사 미정",
+  "match": {"show": 3, "least": 2, "skip": ["경험", "역량", "능력", "사례", "과정", "자세"], "posting": {"있음": 2, "약함": 1}},
+  "confirm": "꼭 써야 하는 칸이 모두 차 있고, 글자 수 제한이 있으면 세는 법을 확인했고 글이 그 안이며, 글에 쓴 숫자 가운데 '확인 필요'나 '쓰지 않음'으로 적어 둔 것이 없어야 해요. 그런 뒤에 내가 읽고 확정을 눌러요. 이 기준은 확정으로 바꾸는 순간에 보고, 그때의 글은 판으로 남아요",
+  "fields": [
+    {"key": "form", "label": "양식의 판", "kind": "line", "need": "꼭", "who": "도구"},
+    {"key": "id", "label": "번호", "kind": "id", "need": "꼭", "who": "도구", "hint": "<폴더 이름>/Q1"},
+    {"key": "state", "label": "상태", "kind": "state", "need": "꼭", "who": "나", "hint": "확정은 내가 직접 눌러요"},
+    {"key": "company", "label": "회사", "kind": "line", "need": "꼭", "who": "나", "hint": "회사 사전(방법/사전/회사.json)에 있으면 그 이름으로"},
+    {"key": "posting", "label": "공고", "kind": "line", "need": "꼭", "who": "나", "hint": "공고의 짧은 이름. 폴더 이름은 <회사>_<공고>"},
+    {"key": "q_no", "label": "문항 번호", "kind": "number", "need": "꼭", "who": "나"},
+    {"key": "question", "label": "문항 원문", "kind": "text", "need": "꼭", "who": "나", "hint": "지원서에 적힌 그대로"},
+    {"key": "limit", "label": "글자 수 제한", "kind": "number", "need": "권장", "who": "나"},
+    {"key": "limit_unit", "label": "단위", "kind": "choice", "need": "권장", "who": "나", "choices_from": "limit_units"},
+    {"key": "count_rule", "label": "세는 법", "kind": "choice", "need": "꼭", "who": "나", "choices_from": "count_rules", "hint": "지원서 화면에서 확인하기 전에는 미확인"},
+    {"key": "types", "label": "문항 유형", "kind": "tags", "need": "꼭", "who": "AI", "values_from": "방법/사전/문항유형.json"},
+    {"key": "sub_questions", "label": "작은 질문", "kind": "list", "need": "권장", "who": "AI", "hint": "여러 가지를 묻는 문항은 작은 질문으로 나눠 적어요"},
+    {"key": "frame", "label": "조립 틀", "kind": "line", "need": "꼭", "who": "도구", "hint": "방법/양식/조립틀.json 의 틀 이름과 판. 예: 경험형@0.1"},
+    {"key": "episodes", "label": "고른 에피소드", "screen": "고른 일화", "kind": "list", "need": "꼭", "who": "나", "hint": "에피소드 번호. 문항끼리 같은 에피소드를 겹쳐 쓰지 않는다"},
+    {"key": "why_episode", "label": "고른 까닭", "kind": "text", "need": "권장", "who": "나"},
+    {"key": "claim", "label": "이 문항에서 말할 한 가지", "kind": "line", "need": "꼭", "who": "나", "hint": "쓰기 전에 먼저 정해요"},
+    {"key": "slots", "label": "칸", "kind": "rows", "need": "꼭", "who": "나"},
+    {"key": "versions", "label": "판", "kind": "rows", "need": "선택", "who": "도구", "gloss": "고치기 전의 글을 그대로 남겨 둔 것이에요", "hint": "'판으로 남기기'를 누를 때와 확정할 때의 완성 글이에요. 남긴 판은 지워지지 않아요"},
+    {"key": "checks", "label": "점검 기록", "kind": "rows", "need": "선택", "who": "도구"},
+    {"key": "followups", "label": "꼬리질문", "kind": "rows", "need": "선택", "who": "AI"},
+    {"key": "submitted_at", "label": "낸 날", "kind": "date", "need": "선택", "who": "나"},
+    {"key": "result", "label": "서류 결과", "kind": "choice", "need": "선택", "who": "나", "choices_from": "results"},
+    {"key": "updated", "label": "고친 때", "kind": "date", "need": "꼭", "who": "도구"}
+  ],
+  "slot": {
+    "sources": ["new", "piece"],
+    "fields": [
+      {"key": "key", "label": "칸", "kind": "line", "need": "꼭", "who": "도구", "hint": "조립 틀의 칸 key"},
+      {"key": "label", "label": "칸 이름", "kind": "line", "need": "꼭", "who": "도구"},
+      {"key": "source", "label": "어디서 온 글인가", "kind": "choice", "need": "꼭", "who": "도구", "hint": "new: 이 문항에서 새로 쓴 글 · piece: 써 둔 조각"},
+      {"key": "piece", "label": "조각 번호", "kind": "line", "need": "선택", "who": "도구", "hint": "source가 piece일 때. 예: P01-E1-A1"},
+      {"key": "piece_updated", "label": "넣을 때 조각의 고친 날", "kind": "date", "need": "선택", "who": "도구", "hint": "조각이 그 뒤에 고쳐졌으면 이 칸이 '오래됨'이다"},
+      {"key": "text", "label": "글", "kind": "text", "need": "꼭", "who": "나"},
+      {"key": "edited", "label": "넣은 뒤 손으로 고쳤나", "kind": "flag", "need": "꼭", "who": "도구"},
+      {"key": "ai_draft", "label": "AI 초안에서 시작했나", "kind": "flag", "need": "꼭", "who": "도구", "hint": "사용자가 부탁해 AI가 초안을 낸 칸이면 참"},
+      {"key": "para", "label": "새 문단으로 시작", "kind": "flag", "need": "꼭", "who": "나"}
+    ]
+  },
+  "version_row": ["at", "note", "text", "chars"],
+  "check_row": ["at", "must", "should", "fixed"],
+  "followup_row": ["q", "a"],
+  "join": "완성 글은 칸의 글을 차례대로 이은 것이다. 소제목 칸의 글은 한 줄로 따로 두고, para가 참인 칸은 줄을 바꿔 새 문단으로 시작하며, 나머지는 빈칸 하나로 잇는다. 빈 칸은 건너뛴다"
+  ,
+  "posting": {
+    "label": "공고",
+    "file": "공고.json",
+    "note": "지원서 폴더(작성/<회사>_<공고>/) 하나에 공고 하나. 공고와 회사 이름은 사람이 넣고(새 문항 창), 분석(analysis)은 대화에서 '공고 분석해 줘'라고 하면 AI가 경험 도구(posting-put)로 넣는다(결정 Q83 A, Q80 B). 공고를 찾거나 지원할 곳을 고르는 일은 하지 않는다(T44)",
+    "fields": [
+      {"key": "company", "label": "회사", "kind": "line", "need": "꼭", "who": "나"},
+      {"key": "title", "label": "공고 이름", "kind": "line", "need": "꼭", "who": "나"},
+      {"key": "deadline", "label": "마감", "kind": "date", "need": "권장", "who": "나", "hint": "2026-11-30 17:00 처럼 적어요"},
+      {"key": "url", "label": "공고 주소", "kind": "line", "need": "선택", "who": "나"},
+      {"key": "text", "label": "공고 원문", "kind": "text", "need": "꼭", "who": "나", "ask": "공고 화면의 글을 그대로 붙여 넣어요(조직 소개, 하는 일, 자격, 우대)"},
+      {"key": "analysis", "label": "AI 분석", "kind": "free", "need": "선택", "who": "AI"},
+      {"key": "updated", "label": "고친 때", "kind": "date", "need": "꼭", "who": "도구"}
+    ],
+    "analysis": {
+      "label": "판단표",
+      "gloss": "공고의 요건마다 내 근거가 있는지 AI가 정리한 표예요. 고르는 건 내가 해요",
+      "fields": [
+        {"key": "by", "label": "만든 AI", "kind": "line", "need": "꼭", "who": "AI"},
+        {"key": "at", "label": "만든 때", "kind": "date", "need": "꼭", "who": "AI"},
+        {"key": "org", "label": "조직 소개 한 줄", "kind": "line", "need": "권장", "who": "AI"},
+        {"key": "requirements", "label": "요건", "kind": "rows", "need": "꼭", "who": "AI"},
+        {"key": "opinion", "label": "AI 의견", "kind": "free", "need": "권장", "who": "AI"}
+      ],
+      "requirement": {
+        "kinds": ["자격", "우대", "하는 일"],
+        "states": ["있음", "약함", "빈칸"],
+        "fields": [
+          {"key": "kind", "label": "갈래", "kind": "choice", "need": "꼭", "who": "AI", "choices_from": "kinds"},
+          {"key": "text", "label": "공고 요건", "kind": "text", "need": "꼭", "who": "AI", "hint": "공고 원문의 글 그대로"},
+          {"key": "mine", "label": "내 근거", "kind": "text", "need": "선택", "who": "AI", "hint": "경험에 적힌 사실만"},
+          {"key": "episodes", "label": "닿는 일화", "kind": "list", "need": "선택", "who": "AI", "hint": "에피소드 번호"},
+          {"key": "state", "label": "상태", "kind": "choice", "need": "꼭", "who": "나", "choices_from": "states", "default": "빈칸", "hint": "AI가 붙이고 내가 고쳐요"},
+          {"key": "gap", "label": "메울 길 · 물을 것", "kind": "text", "need": "선택", "who": "AI"}
+        ]
+      },
+      "opinion": {
+        "label": "AI 의견",
+        "confidences": ["낮음", "중간", "높음"],
+        "fields": [
+          {"key": "text", "label": "의견 한 줄", "kind": "text", "need": "꼭", "who": "AI", "hint": "무엇을 내세우고 무엇을 쓰지 않을지"},
+          {"key": "basis", "label": "근거", "kind": "text", "need": "꼭", "who": "AI"},
+          {"key": "confidence", "label": "확신", "kind": "choice", "need": "꼭", "who": "AI", "choices_from": "confidences"},
+          {"key": "changes", "label": "무엇을 알면 바뀌나", "kind": "text", "need": "권장", "who": "AI"}
+        ]
+      }
+    },
+    "context": {
+      "note": "자소서 완성 방의 '지금 칸' 아래 '이 칸에 쓸 것'(결정 Q81 C). 칸의 role(조립틀.json)마다 무엇을 보일지와 몇 줄까지. company 는 회사 사실(받음이 먼저), have 는 상태가 있음인 요건, weak 는 약함인 요건, gap 은 빈칸인 요건(쓰지 않아요로 보인다)",
+      "max": 3,
+      "by_role": {"C": ["company"], "K2": ["company", "have"], "K1": ["have"], "S": ["have"], "A": ["have", "weak", "gap"], "R": ["have"]},
+      "need_episodes": ["have", "weak"],
+      "gap_kinds": ["하는 일", "우대"],
+      "kind_order": ["하는 일", "자격", "우대"]
+    }
+  },
+  "company": {
+    "label": "회사 한 장",
+    "dir": "대상",
+    "file": "회사.json",
+    "name_pattern": "^[^/\\\\.\\x00-\\x1f][^/\\\\\\x00-\\x1f]{0,59}$",
+    "note": "회사 하나에 파일 하나(대상/<회사>/회사.json). 여러 공고가 같이 쓴다. 사실은 '회사 조사하기' 단추(이 Mac의 Aside로 찾은 후보에서 사람이 고른 자료만 받아 대상/<회사>/원문/ 에 저장하고, 승인 창 뒤 연결한 에이전트가 근거 구절과 함께 뽑는다. 규칙은 방법/양식/회사조사.json. 사용자 T59)나 대화의 '이 회사 조사해 줘'로 AI가 공식 자료(공고 원문, 회사 뉴스룸과 기술 행사, 사업보고서, 인재상의 차례. 결정 S68)에서 경험 도구(company-put)로 '확인 필요'로 넣고, 사람이 받는다(결정 Q79 A). 받기 전의 사실은 글에 쓰지 않는다",
+    "parts": ["무엇을 하나", "요즘 하는 일", "무엇에 관심이 있나", "어떤 회사인가"],
+    "checks": ["받음", "확인 필요"],
+    "fields": [
+      {"key": "name", "label": "회사", "kind": "line", "need": "꼭", "who": "나"},
+      {"key": "facts", "label": "사실", "kind": "rows", "need": "선택", "who": "AI"},
+      {"key": "updated", "label": "고친 때", "kind": "date", "need": "꼭", "who": "도구"}
+    ],
+    "fact": {
+      "fields": [
+        {"key": "part", "label": "갈래", "kind": "choice", "need": "꼭", "who": "AI", "choices_from": "parts"},
+        {"key": "fact", "label": "사실 한 줄", "kind": "text", "need": "꼭", "who": "AI"},
+        {"key": "source", "label": "출처", "kind": "line", "need": "꼭", "who": "AI", "hint": "자료의 이름(예: 회사 뉴스룸 보도)"},
+        {"key": "url", "label": "주소", "kind": "line", "need": "선택", "who": "AI"},
+        {"key": "file", "label": "저장한 원문", "kind": "line", "need": "선택", "who": "AI", "hint": "받은 원문의 자리(대상/<회사>/원문/ 이나 sources/ 아래)"},
+        {"key": "date", "label": "자료의 날짜", "kind": "date", "need": "권장", "who": "AI"},
+        {"key": "recheck", "label": "다시 볼 날", "kind": "date", "need": "선택", "who": "AI"},
+        {"key": "checked", "label": "확인", "kind": "choice", "need": "꼭", "who": "나", "choices_from": "checks"},
+        {"key": "by", "label": "넣은 AI", "kind": "line", "need": "선택", "who": "AI"}
+      ]
+    }
+  }
+}

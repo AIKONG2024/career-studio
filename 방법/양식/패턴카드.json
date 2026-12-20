@@ -1,0 +1,1014 @@
+{
+  "version": "0.4",
+  "updated": "2026-12-20",
+  "changes": [
+    {
+      "version": "0.1",
+      "date": "2026-11-24",
+      "what": "첫 판. 분석 통계와 낱말 통계의 발견을 패턴 카드로 옮기는 조리법 27가지(글 전체, 첫 문장과 마지막 문장, 글의 앞에서 뒤로, 낱말과 어구, 전문가 지적). 근거의 세기는 조리법마다 정해 두었고 통계만으로 '꼭'을 붙인 것은 없다"
+    },
+    {
+      "version": "0.2",
+      "date": "2026-11-24",
+      "what": "글 쓰는 프로그램에서 고른 칸 옆에 보이는 안내를 고르는 규칙(slot_guides)을 더했다: 조립 틀의 칸을 글 안의 자리(소제목, 첫 문장, 마지막 문장, 글 전체)에 대어 그 자리의 카드를 보여 준다. 카드마다 되풀이하지 않고 한 번만 적는 한계(limits_shared)를 참고서 도구의 코드에서 이 파일로 옮겼다. 조리법과 카드의 문장은 그대로다"
+    },
+    {
+      "version": "0.3",
+      "date": "2026-11-25",
+      "what": "글 쓰는 프로그램에 보일 때의 말투 표(screen_tone)를 더했다. 사용자가 화면의 안내 글을 해요체로 정해서(결정 Q37), 카드 도구가 칸 옆 안내를 고를 때 문장의 끝맺음(~다)만 이 표대로 바꿔 준다. 카드의 문장과 참고서의 글은 그대로다(조리법과 문턱은 바뀌지 않았다)"
+    },
+    {
+      "version": "0.4",
+      "date": "2026-12-20",
+      "what": "문턱(thresholds)에 diff_share_pp(참고서 '표현과 흐름' 장에서 두 묶음의 비율 차를 보일 문턱, 퍼센트포인트) 8 과 frame_more(틀이 더 자주 보인다고 할 배수) 1.5 를 더했다. 참고서 생성기(tools/refbook/refbook.py)에 박혀 있던 기본값을 문턱은 이 파일 한 곳에 둔다는 약속대로 옮겼다(값은 같다)"
+    }
+  ],
+  "note": "패턴 카드의 값과 조리법을 적는 하나뿐인 자리다. 패턴 카드는 합격 글 분석의 발견 하나를 정해진 칸에 담은 것이고(자소서_약속.md 8-0), 카드의 칸은 방법/분석_양식.md 5-6에 있다. 카드 도구(tools/analyze/cards.py)가 이 파일의 조리법대로 분석/통계.json 과 분석/낱말.json 을 읽어 분석/패턴카드.jsonl 을 만든다. 조리법 하나는 '통계의 어느 숫자를(kind, path), 어떤 문장으로 적고(finding), 쓸 때 어떻게 쓰라고 하고(guide), 근거가 얼마나 센지(strength), 무엇을 조심해야 하는지(limits)'를 정한다. 문장 안의 {이름}은 도구가 숫자로 바꾸고, {이름:으로/로}처럼 적으면 받침에 맞는 조사를 붙인다. 문장은 사용자가 읽는 참고서에 그대로 나오므로 쉬운 말로 쓰고, '합격 글은 이렇게 쓰였다'까지만 말한다('이렇게 쓰면 붙는다'고 쓰지 않는다). 자주 나오는 말을 좋은 말이라고 적지 않는다. 고친 뒤에는 판을 올리고 python3 tools/jaso.py build 로 다시 만든다. 이 파일은 GitHub에 올라간다.",
+  "units": [
+    "낱말",
+    "낱말 짝",
+    "표현 틀",
+    "문장",
+    "문장 사이",
+    "문단과 글",
+    "태도",
+    "내용",
+    "읽는 사람"
+  ],
+  "strengths": [
+    {
+      "name": "꼭",
+      "meaning": "공고와 지원서의 규칙이거나 근거가 센 원칙이다. 통계에서 자주 보인다는 것만으로는 붙이지 않는다"
+    },
+    {
+      "name": "권장",
+      "meaning": "합격 글에서 자주 보이고, 조사 자료나 전문가 지적도 같은 쪽을 가리킨다"
+    },
+    {
+      "name": "선택",
+      "meaning": "합격 글에서 이렇게 쓰였다는 어림이다. 따르지 않아도 된다"
+    }
+  ],
+  "places": [
+    {
+      "key": "whole",
+      "name": "글 전체"
+    },
+    {
+      "key": "first",
+      "name": "첫 문장"
+    },
+    {
+      "key": "last",
+      "name": "마지막 문장"
+    },
+    {
+      "key": "flow",
+      "name": "글의 앞에서 뒤로"
+    }
+  ],
+  "scopes": {
+    "note": "카드를 만드는 묶음. all 은 통계에 쓴 글 전부, model 은 모범 집합, near 는 모범 집합 안의 가까운 순서, types 는 문항 유형이다. skip 은 카드를 만들지 않는 값이다(뜻이 없는 묶음).",
+    "all": true,
+    "model": true,
+    "near": true,
+    "types": true,
+    "skip_types": [
+      "기타"
+    ]
+  },
+  "thresholds": {
+    "min_records": 20,
+    "expert_gap_pp": 2,
+    "expert_gap_len": 5,
+    "lean_ratio": 1.3,
+    "lean_min_count": 20,
+    "flow_swing_pp": 10,
+    "pattern_more": 1.3,
+    "pattern_less": 0.7,
+    "pattern_min_count": 20,
+    "pattern_shown": 3,
+    "apart_shown": 5,
+    "shares_shown": 2,
+    "diff_share_pp": 8,
+    "frame_more": 1.5
+  },
+  "threshold_notes": {
+    "min_records": "카드에 싣는 낱말, 어구, 끝맺는 말은 이만큼의 글에 나온 것만이다(어느 한 글의 문장이 드러나지 않게)",
+    "expert_gap_pp": "전문가가 좋다고 한 대목과 아쉽다고 한 대목의 비율이 이 %p 이상 벌어져야 한쪽이 더 많다고 적는다",
+    "expert_gap_len": "두 대목의 문장 길이 가운데 값이 이 글자 수 이상 벌어져야 한쪽이 더 길다고 적는다",
+    "lean_ratio": "낱말이나 어구가 한 대목의 문장에서 다른 대목의 이 배 이상 나와야 그쪽에 더 잦다고 적는다",
+    "lean_min_count": "두 대목에서 나온 횟수를 더해 이만큼은 되어야 어느 쪽에 잦은지 따진다",
+    "flow_swing_pp": "글을 다섯 토막으로 나눴을 때 가장 많은 토막과 가장 적은 토막이 이 %p 이상 벌어져야 카드로 만든다",
+    "pattern_more": "되풀이 표현이 전체의 이 배 이상 나오면 유독 많이 쓴 것으로 본다",
+    "pattern_less": "이 배 이하면 유독 적게 쓴 것으로 본다",
+    "pattern_min_count": "그 가운데 이 횟수보다 많이 나온(적게 쓴 쪽은 전체만큼 썼다면 그만큼 나왔을) 표현만 본다",
+    "pattern_shown": "한 카드에 싣는 되풀이 표현의 수",
+    "apart_shown": "참고서에서 묶음마다 '전체와 다른 점'으로 싣는 카드의 수(크게 다른 것부터)",
+    "shares_shown": "끝맺음처럼 여러 갈래의 비율을 견줄 때, 전체와 눈에 띄게 다른 갈래를 한 카드에 이만큼까지 적는다(크게 다른 것부터)"
+  },
+  "limits": {
+    "pass_only": "합격한 글만 센 값이다. 떨어진 글과 견준 것이 아니어서 이렇게 쓰면 붙는다는 뜻이 아니다",
+    "small": "글이 30건이 안 되는 묶음이라 숫자가 크게 흔들린다",
+    "limit_bound": "답변 길이는 문항의 글자 수 제한에 끌려간다. 그 유형의 문항이 흔히 몇 자를 요구했는지에 가깝다",
+    "limit_only": "글자 수 제한이 적힌 답변만 센 값이다",
+    "digits": "연도나 차례를 적은 숫자도 함께 센 값이다. 성과를 말한 숫자만 센 것이 아니다",
+    "rule_based": "끝맺음과 잇는 말은 낱말 규칙으로 가른 값이다. 글을 읽고 가른 것이 아니다",
+    "type_by_words": "문항 유형은 문항에 든 낱말로 갈랐다. 한 문항이 여러 유형에 들 수 있다",
+    "common_words": "여러 글에 공통으로 나온 짧은 말이다. 자주 나온다고 좋은 표현이라는 뜻이 아니다",
+    "echo": "＊를 붙인 말은 문항에 든 말을 되받은 것이다",
+    "analyzer": "낱말은 형태소 분석기가 가른 것이라 틀리게 가른 곳이 섞여 있다",
+    "expert_all": "전문가 표시는 한 사이트(잡코리아)의 글에만 있고 여러 문장에 걸친 대목에 붙어 있다. 문항 유형과 자리를 가르지 않고 센 값이어서, 그 말이나 그 문장 하나를 평가한 것이 아니다",
+    "advice_rule": "지적의 갈래는 지적 글에 든 낱말로 가른 임시 값이다. 한 지적이 여러 갈래에 들 수 있다",
+    "pairs_near": "낱말 짝은 문장의 짜임을 분석한 것이 아니라 가까이 놓인 낱말로 어림한 것이다",
+    "position_guess": "칸(결론, 행동, 결과)이 아니라 글 안의 자리로 센 값이다. 문장마다의 칸은 AI가 글을 읽고 표시한 뒤에 나온다",
+    "placeholder": "어구의 ~는 어절 가운데서 끊긴 자리이고, (이름) · (수) · (영문)은 고유 명사 · 숫자 · 알파벳 낱말이 들어가는 자리다"
+  },
+  "texts": {
+    "note": "조리법마다 따로 적지 않고 같이 쓰는 문장. parts 는 답변을 다섯 토막으로 나눴을 때의 이름이다.",
+    "parts": [
+      "첫 토막",
+      "둘째 토막",
+      "가운데 토막",
+      "넷째 토막",
+      "마지막 토막"
+    ],
+    "good": "좋다고 한 대목",
+    "bad": "아쉽다고 한 대목",
+    "expert_even": "{what:은/는} 전문가가 좋다고 한 대목에서 {good}{measure}, 아쉽다고 한 대목에서 {bad}{measure}로 비슷하다.",
+    "expert_lean": "{what:은/는} 전문가가 좋다고 한 대목에서 {good}{measure}, 아쉽다고 한 대목에서 {bad}{measure}다. {side} 쪽이 {gap}{gap_measure} 더 {dir}.",
+    "lean_good": "전문가가 좋다고 한 대목 쪽에 더 잦은 말은 {words:이다/다}.",
+    "lean_bad": "전문가가 아쉽다고 한 대목 쪽에 더 잦은 말은 {words:이다/다}.",
+    "lean_even": "나머지는 두 대목에 비슷하게 나온다.",
+    "lean_all_even": "전문가가 좋다고 한 대목과 아쉽다고 한 대목에 비슷하게 나온다.",
+    "echo": "＊",
+    "part_n": "{n}번째 토막",
+    "mine_note": "(이 묶음 {mine}%)"
+  },
+  "screen_tone": {
+    "note": "글 쓰는 프로그램에 보일 때의 말투. 사용자가 화면의 안내 글을 해요체로 정했다(결정 Q37). 카드의 문장은 참고서와 같이 쓰는 문서 말투(~다)로 두고, 카드 도구가 칸 옆 안내를 고를 때(guide_for) 문장의 끝맺음만 바꾼다. 바꾸는 법은 이 차례다: ① endings 의 표(긴 것부터 댄다) ② 받침이 ㅆ인 글자 뒤의 '다'는 '어요'(갈랐다 → 갈랐어요) ③ '이다'는 '이에요' ④ 숫자와 한 글자 단위 뒤, 또는 따옴표 · 괄호 · % 바로 뒤의 '다'는 '예요'(77자다 → 77자예요). 이 넷에 들지 않는 끝맺음은 바꾸지 않고, 검사(python3 tools/jaso.py check)가 알린다. 그때는 endings 에 줄을 더한다. 문장 가운데의 말과 괄호 안의 말은 바꾸지 않는다.",
+    "endings": [
+      [
+        "아니다",
+        "아니에요"
+      ],
+      [
+        "있다",
+        "있어요"
+      ],
+      [
+        "없다",
+        "없어요"
+      ],
+      [
+        "같다",
+        "같아요"
+      ],
+      [
+        "많다",
+        "많아요"
+      ],
+      [
+        "적다",
+        "적어요"
+      ],
+      [
+        "길다",
+        "길어요"
+      ],
+      [
+        "짧다",
+        "짧아요"
+      ],
+      [
+        "높다",
+        "높아요"
+      ],
+      [
+        "낮다",
+        "낮아요"
+      ],
+      [
+        "잦다",
+        "잦아요"
+      ],
+      [
+        "드물다",
+        "드물어요"
+      ],
+      [
+        "가깝다",
+        "가까워요"
+      ],
+      [
+        "하다",
+        "해요"
+      ],
+      [
+        "한다",
+        "해요"
+      ],
+      [
+        "된다",
+        "돼요"
+      ],
+      [
+        "본다",
+        "봐요"
+      ],
+      [
+        "쓴다",
+        "써요"
+      ],
+      [
+        "나온다",
+        "나와요"
+      ],
+      [
+        "끝난다",
+        "끝나요"
+      ],
+      [
+        "벗어난다",
+        "벗어나요"
+      ],
+      [
+        "끌려간다",
+        "끌려가요"
+      ],
+      [
+        "흔들린다",
+        "흔들려요"
+      ],
+      [
+        "가리킨다",
+        "가리켜요"
+      ],
+      [
+        "닮는다",
+        "닮아요"
+      ],
+      [
+        "삼는다",
+        "삼아요"
+      ],
+      [
+        "찾는다",
+        "찾아요"
+      ],
+      [
+        "않는다",
+        "않아요"
+      ],
+      [
+        "먼저다",
+        "먼저예요"
+      ],
+      [
+        "차례다",
+        "차례예요"
+      ],
+      [
+        "자리다",
+        "자리예요"
+      ]
+    ]
+  },
+  "limits_shared": {
+    "note": "카드마다 되풀이하지 않고 한 번만 적는 한계다(limits 의 이름). 참고서의 '쓸 때의 안내' 장은 '읽는 법'에, 글 쓰는 프로그램은 안내 아래의 '한계'에 모아 적는다. 여기에 없는 한계는 카드마다 '알아 둘 것'으로 적는다.",
+    "keys": [
+      "pass_only",
+      "type_by_words",
+      "expert_all",
+      "rule_based",
+      "analyzer",
+      "common_words",
+      "position_guess",
+      "placeholder"
+    ]
+  },
+  "slot_guides": {
+    "note": "글 쓰는 프로그램의 '문항 조립' 화면에서 고른 칸 옆에 보이는 안내를 고르는 규칙이다(자소서_약속.md 12장). 통계는 아직 칸마다 센 것이 아니라 글 안의 자리(첫 문장, 마지막 문장, 글 전체)로 센 것이어서, 조립 틀의 칸을 자리에 대어 그 자리의 카드를 보여 준다. wheres 의 key 는 칸이 틀에서 놓인 자리다: title 은 소제목 칸(role 이 title_role 인 칸), first 는 소제목을 뺀 첫 칸, last 는 마지막 칸, middle 은 그 사이의 칸. recipes 는 그 자리에서 보여 줄 카드의 조리법 번호를 보여 줄 차례로 적은 것이고, by_role 은 그 칸이 하는 일(조립 틀의 role)에 따라 대신 쓰는 차례다. 가운데 칸에는 글 전체로 센 카드 가운데 그 칸이 하는 일과 닿는 것을, 쓰면서 바로 견줘 볼 수 있는 것부터 적었다(어느 칸에 어느 카드가 닿는가와 그 차례는 AI의 해석이다). 그 문항 유형의 카드를 쓰고, 그 유형의 카드가 없으면 전체의 카드를 쓴다. 처음에는 앞의 shown 장만 보이고 나머지는 '더 보기'로 편다. basis 는 그 안내가 무엇으로 센 값인지 화면에 적는 말이다. AI가 합격 글의 구성을 읽고 표시해 칸마다 센 카드가 생기면 그 카드를 먼저 보이도록 이 규칙을 고친다.",
+    "shown": 2,
+    "title_role": "H",
+    "wheres": [
+      {
+        "key": "title",
+        "basis": "소제목을 쓴 답변을 센 값",
+        "recipes": [
+          "c05"
+        ]
+      },
+      {
+        "key": "first",
+        "basis": "첫 문장으로 센 값",
+        "recipes": [
+          "c14",
+          "c15",
+          "w02"
+        ]
+      },
+      {
+        "key": "last",
+        "basis": "마지막 문장으로 센 값",
+        "recipes": [
+          "c16",
+          "c17",
+          "w03",
+          "c19"
+        ]
+      },
+      {
+        "key": "middle",
+        "basis": "글 전체로 센 값",
+        "recipes": [
+          "c07",
+          "c11",
+          "c06"
+        ],
+        "by_role": {
+          "S": [
+            "w01",
+            "c10",
+            "c07"
+          ],
+          "A": [
+            "c07",
+            "c11",
+            "c10",
+            "c09",
+            "c08",
+            "w06",
+            "w04",
+            "c12"
+          ],
+          "R": [
+            "c06",
+            "c18",
+            "w05"
+          ],
+          "L": [
+            "w04",
+            "c19",
+            "c12"
+          ],
+          "C": [
+            "w01",
+            "c06",
+            "c08"
+          ],
+          "K2": [
+            "c08",
+            "c19",
+            "w06"
+          ]
+        }
+      }
+    ]
+  },
+  "recipes": [
+    {
+      "id": "c01",
+      "name": "분량",
+      "unit": "문단과 글",
+      "place": "whole",
+      "kind": "dist",
+      "path": "writing.chars",
+      "measure": "자",
+      "finding": "답변 길이는 가운데 값이 {p50}자이고 흔한 범위가 {p25}~{p75}자다.",
+      "compare": {
+        "by": "pct",
+        "limit": 15,
+        "text": "가운데 값이 전체({base_p50}자)보다 {rel}% {dir}.",
+        "more": "길다",
+        "less": "짧다"
+      },
+      "guide": "글자 수 제한이 없는 문항이면 이 범위를 어림으로 삼는다. 제한이 있으면 제한이 먼저다.",
+      "strength": "선택",
+      "limits": [
+        "limit_bound",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c02",
+      "name": "제한을 채운 비율",
+      "unit": "문단과 글",
+      "place": "whole",
+      "kind": "dist",
+      "path": "writing.fill_pct",
+      "measure": "%",
+      "finding": "글자 수 제한이 있는 답변은 제한의 {p50}%를 채운 것이 가운데 값이고 흔한 범위가 {p25}~{p75}%다.",
+      "compare": {
+        "by": "count",
+        "limit": 5,
+        "text": "가운데 값이 전체({base_p50}%)보다 {diff}%p {dir}.",
+        "more": "높다",
+        "less": "낮다"
+      },
+      "guide": "다 쓴 글이 제한의 {p25}%에 못 미치면 흔한 범위보다 짧다. 행동과 결과에 빠진 것이 없는지 본다.",
+      "strength": "권장",
+      "why": "조사 자료도 글자 수의 80~90%를 채우라고 권한다(약속 10장)",
+      "limits": [
+        "limit_only",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c03",
+      "name": "문단 수",
+      "unit": "문단과 글",
+      "place": "whole",
+      "kind": "dist",
+      "path": "writing.paragraphs",
+      "measure": "개",
+      "finding": "답변 하나의 문단은 가운데 값이 {p50}개이고 흔한 범위가 {p25}~{p75}개다.",
+      "compare": {
+        "by": "count",
+        "limit": 1,
+        "text": "가운데 값이 전체({base_p50}개)보다 {diff}개 {dir}.",
+        "more": "많다",
+        "less": "적다"
+      },
+      "guide": "문단을 {p25}~{p75}개로 나눈 글이 흔하다. 한 덩어리로 몰아 쓰거나 {p90}개보다 잘게 나누면 흔한 모양에서 벗어난다.",
+      "strength": "선택",
+      "limits": [
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c04",
+      "name": "문장 수",
+      "unit": "문단과 글",
+      "place": "whole",
+      "kind": "dist",
+      "path": "writing.sentences_per_question",
+      "measure": "개",
+      "finding": "답변 하나의 문장은 가운데 값이 {p50}개이고 흔한 범위가 {p25}~{p75}개다.",
+      "compare": {
+        "by": "count",
+        "limit": 2,
+        "text": "가운데 값이 전체({base_p50}개)보다 {diff}개 {dir}.",
+        "more": "많다",
+        "less": "적다"
+      },
+      "guide": "분량이 비슷한데 문장 수가 이 범위보다 훨씬 적으면 문장이 길다는 뜻이다. 문장 길이와 같이 본다.",
+      "strength": "선택",
+      "limits": [
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c05",
+      "name": "소제목",
+      "unit": "문단과 글",
+      "place": "whole",
+      "kind": "share",
+      "path": "writing.subtitle_pct",
+      "extras": [
+        {
+          "kind": "top_of",
+          "path": "writing.subtitle_forms",
+          "as": "form"
+        }
+      ],
+      "finding": "소제목을 쓴 답변이 {pct}%다. 쓴 답변의 첫 소제목은 {form} 모양이 가장 많다({form_pct}%).",
+      "compare": {
+        "by": "pp",
+        "limit": 8,
+        "text": "전체({base_pct}%)보다 {gap}%p {dir}.",
+        "more": "많다",
+        "less": "적다"
+      },
+      "guide": "쓴 글과 안 쓴 글이 다 있다. 쓴다면 글 전체를 한 줄로 알려 주는 제목으로 쓴다.",
+      "strength": "선택",
+      "limits": [
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c06",
+      "name": "숫자가 든 문장",
+      "unit": "내용",
+      "place": "whole",
+      "kind": "share",
+      "path": "writing.number_sentence_pct",
+      "extras": [
+        {
+          "kind": "per_answer"
+        }
+      ],
+      "finding": "본문 문장 가운데 숫자가 든 문장이 {pct}%다.",
+      "compare": {
+        "by": "pp",
+        "limit": 8,
+        "text": "전체({base_pct}%)보다 {gap}%p {dir}.",
+        "more": "많다",
+        "less": "적다"
+      },
+      "expert": {
+        "path": "number_sentence_pct",
+        "what": "숫자가 든 문장",
+        "measure": "%",
+        "by": "pp",
+        "more": "많다"
+      },
+      "guide": "답변 하나({sentences}문장)에 {about}문장쯤인 셈이다. 숫자는 규모와 결과를 말하는 문장에 쓰고, 기록에 근거가 있는 숫자만 쓴다.",
+      "strength": "권장",
+      "why": "조사 자료가 숫자로 말하기를 권하고(약속 10장), 전문가 지적에도 수치와 성과를 짚은 것이 많다",
+      "limits": [
+        "digits",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c07",
+      "name": "문장 길이",
+      "unit": "문장",
+      "place": "whole",
+      "kind": "dist",
+      "path": "polish.sent_len",
+      "measure": "자",
+      "finding": "문장 하나의 길이는 가운데 값이 {p50}자이고 흔한 범위가 {p25}~{p75}자다.",
+      "compare": {
+        "by": "count",
+        "limit": 5,
+        "text": "가운데 값이 전체({base_p50}자)보다 {diff}자 {dir}.",
+        "more": "길다",
+        "less": "짧다"
+      },
+      "expert": {
+        "path": "sent_len.p50",
+        "what": "문장 길이의 가운데 값",
+        "measure": "자",
+        "by": "len",
+        "more": "길다"
+      },
+      "guide": "{p90}자를 넘는 문장은 열에 하나꼴이다. 그보다 긴 문장은 둘로 나눌 수 있는지 본다.",
+      "strength": "선택",
+      "limits": [
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c08",
+      "name": "본문 끝맺음",
+      "unit": "문장",
+      "place": "whole",
+      "kind": "shares",
+      "path": "polish.ending_pct",
+      "finding": "본문 문장은 '{top1}'{top1:으로/로|} 끝난 것이 {pct1}%로 가장 많고 다음이 '{top2}' {pct2}%다.",
+      "compare": {
+        "by": "pp",
+        "limit": 8,
+        "text": "'{name}'{name:으로/로|} 끝난 문장이 전체({base}%)보다 {gap}%p {dir}{mine_note}.",
+        "more": "많다",
+        "less": "적다"
+      },
+      "expert": {
+        "path": "ending_pct.다짐",
+        "what": "다짐으로 끝난 문장",
+        "measure": "%",
+        "by": "pp",
+        "more": "많다"
+      },
+      "guide": "한 일은 과거로, 지금의 생각과 사실은 현재로, 앞으로 할 일은 다짐으로 끝난다. 이 묶음의 글이 어느 쪽에 얼마나 썼는지의 어림으로 본다.",
+      "strength": "선택",
+      "limits": [
+        "rule_based",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c09",
+      "name": "같은 끝맺음이 이어진 길이",
+      "unit": "문장",
+      "place": "whole",
+      "kind": "dist",
+      "path": "polish.ending_run_max",
+      "measure": "문장",
+      "finding": "같은 끝맺음이 가장 길게 이어진 줄은 가운데 값이 {p50}문장이고 흔한 범위가 {p25}~{p75}문장이다.",
+      "compare": {
+        "by": "count",
+        "limit": 2,
+        "text": "가운데 값이 전체({base_p50}문장)보다 {diff}문장 {dir}.",
+        "more": "길다",
+        "less": "짧다"
+      },
+      "guide": "같은 끝맺음이 {p90}문장 넘게 이어진 글은 열에 하나꼴이다. 그보다 길면 사이에 다른 끝맺음의 문장을 넣을 수 있는지 본다.",
+      "strength": "선택",
+      "limits": [
+        "rule_based",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c10",
+      "name": "'저는'으로 시작한 문장",
+      "unit": "태도",
+      "place": "whole",
+      "kind": "share",
+      "path": "polish.first_person_pct",
+      "extras": [
+        {
+          "kind": "per_answer"
+        }
+      ],
+      "finding": "'저는'처럼 나를 가리키는 말로 시작한 문장이 {pct}%다.",
+      "compare": {
+        "by": "pp",
+        "limit": 8,
+        "text": "전체({base_pct}%)보다 {gap}%p {dir}.",
+        "more": "많다",
+        "less": "적다"
+      },
+      "expert": {
+        "path": "first_person_pct",
+        "what": "'저는'으로 시작한 문장",
+        "measure": "%",
+        "by": "pp",
+        "more": "많다"
+      },
+      "guide": "답변 하나({sentences}문장)에 {about}문장쯤인 셈이다. 그보다 훨씬 많으면 줄일 수 있는지 본다.",
+      "strength": "권장",
+      "why": "조사 자료가 '저는'으로 시작하는 문장을 줄이라고 권한다(약속 10장)",
+      "limits": [
+        "rule_based",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c11",
+      "name": "잇는 말로 시작한 문장",
+      "unit": "문장 사이",
+      "place": "whole",
+      "kind": "share",
+      "path": "context.head_pct",
+      "extras": [
+        {
+          "kind": "rank",
+          "path": "context.heads",
+          "n": 3,
+          "as": "w",
+          "rate": "per_100_sentences"
+        },
+        {
+          "kind": "one_in"
+        }
+      ],
+      "finding": "잇는 말로 시작한 문장이 {pct}%이고, 가장 많은 것은 {w_list:이다/다}(괄호는 문장 100개에 몇 번인가).",
+      "compare": {
+        "by": "pp",
+        "limit": 8,
+        "text": "전체({base_pct}%)보다 {gap}%p {dir}.",
+        "more": "많다",
+        "less": "적다"
+      },
+      "expert": {
+        "path": "head_pct",
+        "what": "잇는 말로 시작한 문장",
+        "measure": "%",
+        "by": "pp",
+        "more": "많다"
+      },
+      "guide": "문장 {one_in}개에 하나꼴이다. 문장마다 잇는 말로 시작하거나 한 번도 쓰지 않으면 흔한 모양에서 벗어난다.",
+      "strength": "선택",
+      "limits": [
+        "rule_based",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c12",
+      "name": "되풀이 표현",
+      "unit": "표현 틀",
+      "place": "whole",
+      "kind": "patterns",
+      "path": "polish.patterns_per_1000_chars",
+      "n": 3,
+      "finding": "되풀이 표현 가운데 {p_list:이/가} 가장 잦다(괄호는 1,000자에 나오는 횟수).",
+      "guide": "누구나 흔히 쓰는 말이다. 내 글에서 이 횟수보다 훨씬 자주 나오면 다른 말로 바꿀 수 있는지 본다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "rule_based",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c13",
+      "name": "전체보다 유독 많거나 적은 되풀이 표현",
+      "unit": "표현 틀",
+      "place": "whole",
+      "kind": "pattern_gaps",
+      "finding": {
+        "both": "전체보다 유독 많이 쓴 되풀이 표현은 {more}이고, 유독 적게 쓴 것은 {less:이다/다}(괄호는 전체의 몇 배인가).",
+        "more": "전체보다 유독 많이 쓴 되풀이 표현은 {more:이다/다}(괄호는 전체의 몇 배인가).",
+        "less": "전체보다 유독 적게 쓴 되풀이 표현은 {less:이다/다}(괄호는 전체의 몇 배인가)."
+      },
+      "guide": "이 묶음의 글이 전체와 다르게 쓰는 말이다. 문항이 묻는 것이 달라서 생긴 차이일 수 있다. 일부러 맞추지 않는다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "rule_based",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c14",
+      "name": "첫 문장의 끝맺음",
+      "unit": "문장",
+      "place": "first",
+      "kind": "shares",
+      "path": "writing.first_ending_pct",
+      "finding": "첫 문장은 '{top1}'{top1:으로/로|} 끝낸 답변이 {pct1}%이고 '{top2}'{top2:이/가|} {pct2}%다.",
+      "compare": {
+        "by": "pp",
+        "limit": 8,
+        "text": "첫 문장을 '{name}'{name:으로/로|} 끝낸 답변이 전체({base}%)보다 {gap}%p {dir}{mine_note}.",
+        "more": "많다",
+        "less": "적다"
+      },
+      "guide": "첫 문장을 과거로 끝냈으면 한 일부터, 현재로 끝냈으면 지금의 생각이나 사실부터 연 것이다. 어느 쪽으로 여는 글이 많은지의 어림으로 본다.",
+      "strength": "선택",
+      "limits": [
+        "rule_based",
+        "position_guess",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c15",
+      "name": "첫 문장을 끝맺는 말",
+      "unit": "표현 틀",
+      "place": "first",
+      "kind": "rank",
+      "path": "frames.first.end2",
+      "n": 3,
+      "rate": "per_100_sentences",
+      "side": "end2",
+      "finding": "첫 문장을 끝맺는 두 어절은 {w_list} 차례로 많다(괄호는 첫 문장 100개 가운데 몇 개인가).",
+      "guide": "여러 글에 공통인 말이라 그대로 쓰면 다른 글과 닮는다. 어떤 모양으로 여는 글이 많은지만 본다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "position_guess",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c16",
+      "name": "마지막 문장을 끝맺는 말",
+      "unit": "표현 틀",
+      "place": "last",
+      "kind": "rank",
+      "path": "frames.last.end1",
+      "n": 4,
+      "rate": "per_100_sentences",
+      "side": "end1",
+      "finding": "마지막 문장을 끝맺는 한 어절은 {w_list} 차례로 많다(괄호는 마지막 문장 100개 가운데 몇 개인가).",
+      "guide": "마지막 문장을 다짐으로 닫는지, 한 일의 결과로 닫는지의 어림이다. 흔한 말을 그대로 쓰면 다른 글과 닮는다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "position_guess",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c17",
+      "name": "마지막 문장을 끝맺는 두 어절",
+      "unit": "표현 틀",
+      "place": "last",
+      "kind": "rank",
+      "path": "frames.last.end2",
+      "n": 3,
+      "rate": "per_100_sentences",
+      "side": "end2",
+      "finding": "마지막 문장을 끝맺는 두 어절은 {w_list} 차례로 많다(괄호는 마지막 문장 100개 가운데 몇 개인가).",
+      "guide": "여러 글에 공통인 말이다. 내 마지막 문장이 이 가운데 하나로 끝난다면 내 일에서만 나올 말로 바꿀 수 있는지 본다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "position_guess",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c18",
+      "name": "숫자가 든 문장의 자리",
+      "unit": "문단과 글",
+      "place": "flow",
+      "kind": "flow",
+      "path": "number_sentence_pct",
+      "finding": "글을 다섯 토막으로 나누면 숫자가 든 문장은 {max_part}에 가장 많고({max}%) {min_part}에 가장 적다({min}%).",
+      "guide": "숫자가 글의 어디에 몰리는지의 어림이다. 내 글의 숫자가 어느 토막에 있는지 견줘 본다.",
+      "strength": "선택",
+      "limits": [
+        "digits",
+        "position_guess",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "c19",
+      "name": "다짐의 자리",
+      "unit": "문단과 글",
+      "place": "flow",
+      "kind": "flow",
+      "path": "ending_pct.다짐",
+      "finding": "글을 다섯 토막으로 나누면 다짐으로 끝난 문장은 {max_part}에 가장 많고({max}%) {min_part}에 가장 적다({min}%).",
+      "guide": "다짐은 글의 끝에 쓴 글이 많다. 가운데에서 다짐이 여러 번 나오면 흔한 모양에서 벗어난다.",
+      "expert": {
+        "path": "ending_pct.다짐",
+        "what": "다짐으로 끝난 문장",
+        "measure": "%",
+        "by": "pp",
+        "more": "많다"
+      },
+      "strength": "선택",
+      "limits": [
+        "rule_based",
+        "position_guess",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "w01",
+      "name": "유독 많이 쓰는 낱말",
+      "unit": "낱말",
+      "place": "whole",
+      "kind": "words",
+      "source": "keywords",
+      "part": "more_common",
+      "n": 8,
+      "not_for": [
+        "all"
+      ],
+      "finding": "다른 묶음의 글보다 유독 많이 쓰는 낱말은 {w_list:이다/다}(괄호는 다른 묶음의 몇 배인가).",
+      "guide": "이 묶음의 글이 무엇을 두고 말하는지 보여 주는 낱말이다. 낱말을 일부러 넣으라는 뜻이 아니다. 내 글이 문항이 묻는 것을 말하고 있는지 견줘 보는 데 쓴다.",
+      "strength": "선택",
+      "limits": [
+        "echo",
+        "analyzer",
+        "pass_only"
+      ],
+      "shown": "times"
+    },
+    {
+      "id": "w02",
+      "name": "첫 문장에 몰리는 낱말",
+      "unit": "낱말",
+      "place": "first",
+      "kind": "words",
+      "source": "positions",
+      "slot": "first",
+      "part": "more_common",
+      "n": 6,
+      "finding": "첫 문장이 가운데 문장보다 유독 많이 쓰는 낱말은 {w_list:이다/다}(괄호는 가운데 문장의 몇 배인가).",
+      "guide": "첫 문장에서 무엇을 먼저 말하는 글이 많은지의 어림이다. 낱말을 일부러 넣으라는 뜻이 아니다.",
+      "strength": "선택",
+      "limits": [
+        "echo",
+        "analyzer",
+        "position_guess",
+        "pass_only"
+      ],
+      "shown": "times"
+    },
+    {
+      "id": "w03",
+      "name": "마지막 문장에 몰리는 낱말",
+      "unit": "낱말",
+      "place": "last",
+      "kind": "words",
+      "source": "positions",
+      "slot": "last",
+      "part": "more_common",
+      "n": 6,
+      "finding": "마지막 문장이 가운데 문장보다 유독 많이 쓰는 낱말은 {w_list:이다/다}(괄호는 가운데 문장의 몇 배인가).",
+      "guide": "마지막 문장에서 무엇으로 맺는 글이 많은지의 어림이다. 낱말을 일부러 넣으라는 뜻이 아니다.",
+      "strength": "선택",
+      "limits": [
+        "echo",
+        "analyzer",
+        "position_guess",
+        "pass_only"
+      ],
+      "shown": "times"
+    },
+    {
+      "id": "w04",
+      "name": "문장을 여는 어구",
+      "unit": "문장 사이",
+      "place": "whole",
+      "kind": "words",
+      "source": "phrases",
+      "part": "open",
+      "n": 5,
+      "text_key": "text",
+      "finding": "문장 맨 앞에 가장 자주 오는 어구는 {w_list:이다/다}(괄호는 그 어구가 나온 글의 수).",
+      "guide": "앞 문장을 받아 다음 말로 넘어갈 때 쓰는 말이다. 같은 어구로 여는 문장이 한 답변에 여러 번이면 줄일 수 있는지 본다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "placeholder",
+        "analyzer",
+        "pass_only"
+      ],
+      "shown": "records"
+    },
+    {
+      "id": "w05",
+      "name": "문장을 닫는 어구",
+      "unit": "표현 틀",
+      "place": "whole",
+      "kind": "words",
+      "source": "phrases",
+      "part": "close",
+      "n": 5,
+      "text_key": "text",
+      "finding": "문장 맨 끝에 가장 자주 오는 어구는 {w_list:이다/다}(괄호는 그 어구가 나온 글의 수).",
+      "guide": "누구나 흔히 쓰는 맺음이다. 같은 어구로 닫는 문장이 이어지면 다른 맺음으로 바꿀 수 있는지 본다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "placeholder",
+        "analyzer",
+        "pass_only"
+      ],
+      "shown": "records"
+    },
+    {
+      "id": "w06",
+      "name": "유독 많이 쓰는 어구",
+      "unit": "표현 틀",
+      "place": "whole",
+      "kind": "words",
+      "source": "phrases",
+      "part": "more_common",
+      "n": 5,
+      "text_key": "text",
+      "not_for": [
+        "all",
+        "model",
+        "near"
+      ],
+      "finding": "다른 유형의 글보다 유독 많이 쓰는 어구는 {w_list:이다/다}(괄호는 다른 유형의 몇 배인가).",
+      "guide": "이 유형의 글에서 되풀이되는 말의 틀이다. 틀을 그대로 가져다 쓰면 다른 글과 닮는다. 어떤 일을 말하는 문장이 많은지만 본다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "placeholder",
+        "echo",
+        "analyzer",
+        "pass_only"
+      ],
+      "shown": "times"
+    },
+    {
+      "id": "w07",
+      "name": "함께 쓰는 낱말 짝",
+      "unit": "낱말 짝",
+      "place": "whole",
+      "kind": "pairs",
+      "relation": "object",
+      "n": 8,
+      "only_for": [
+        "all"
+      ],
+      "finding": "명사와 그 명사를 받는 동사의 짝은 {w_list} 차례로 많다(괄호는 그 짝이 나온 글의 수).",
+      "guide": "누구의 글에나 나오는 짝이다. 내 문장이 이 짝으로만 채워져 있으면 내가 실제로 한 일을 가리키는 동사로 바꿀 수 있는지 본다.",
+      "strength": "선택",
+      "limits": [
+        "common_words",
+        "pairs_near",
+        "analyzer",
+        "pass_only"
+      ]
+    },
+    {
+      "id": "e01",
+      "name": "전문가가 아쉽다고 한 것",
+      "unit": "읽는 사람",
+      "place": "whole",
+      "kind": "advice",
+      "side": "아쉬운점",
+      "n": 5,
+      "only_for": [
+        "all"
+      ],
+      "finding": "전문가가 아쉽다고 한 지적 {total}건을 갈래로 나누면 {w_list} 차례로 많다(괄호는 건수).",
+      "guide": "다 쓴 글을 볼 때 이 차례로 본다. 맨 앞의 갈래부터 내 글에 해당하는 곳이 있는지 찾는다.",
+      "strength": "권장",
+      "why": "글을 읽은 전문가의 지적에서 나온 차례다",
+      "limits": [
+        "advice_rule",
+        "expert_all"
+      ],
+      "skip": [
+        "기타"
+      ]
+    }
+  ]
+}
