@@ -1,0 +1,22 @@
+{
+ "version": "0.2",
+ "updated": "2026-11-23",
+ "changes": [
+  {"version": "0.1", "date": "2026-11-23", "what": "첫 판"},
+  {"version": "0.2", "date": "2026-11-23", "what": "모범 집합을 전국의 제조 대·중견기업으로 넓히면서 company_size 에 '상장사'와 model_ok 표시, model_reason 에 '제조 대·중견'과 target 표시, 새 칸 model_near(가까운 순서)를 더했다(결정 Q13, Q23)"}
+ ],
+ "note": "칸 값 사전. 정리본과 분석 데이터에서 정해진 값만 쓰는 작은 칸들의 값 목록이다. 코드 규칙은 없다(값을 정하는 방법은 정리기와 계측기에 있다). null을 써도 되는 칸은 nullable이 true다. 다만 도구(tools/lexicon.py, tools/check.py)가 읽는 표시가 셋 있다. company_size 값의 model_ok는 모범 집합 회사의 규모로 받는 값인가다(아닌 규모의 회사가 모범 집합에 있으면 검사기가 알린다). model_reason 값의 target은 그 까닭으로 든 회사가 '지원할 만한 회사'인가이고(지원할 곳을 정하면 고친다), model_near 값의 rule은 그 값을 쓰는 때다(near_role: 가까운 직무의 글, target: 지원할 만한 회사의 글, rest: 그 밖).",
+ "fields": {
+  "source": {"meaning": "출처 글자. 글 번호는 M-출처-그 사이트의 글 번호(예: M-LK-36618)", "nullable": false, "values": [{"name": "LK", "meaning": "링커리어"}, {"name": "JK", "meaning": "잡코리아"}, {"name": "IC", "meaning": "인크루트"}]},
+  "level": {"meaning": "신입·인턴·경력. 사이트가 준 값으로만 정한다", "nullable": false, "values": [{"name": "신입", "meaning": "신입 채용"}, {"name": "인턴", "meaning": "인턴 채용"}, {"name": "경력", "meaning": "경력 채용"}, {"name": "모름", "meaning": "사이트가 적지 않음"}]},
+  "pass_half": {"meaning": "합격한 반기", "nullable": true, "values": [{"name": "상", "meaning": "상반기(1~6월)"}, {"name": "하", "meaning": "하반기(7~12월)"}]},
+  "company_size": {"meaning": "회사 규모. 회사 사전(회사.json)의 size. model_ok가 true인 값이 모범 집합 회사의 규모로 받는 값이다", "nullable": false, "values": [{"name": "대기업", "meaning": "대기업", "model_ok": true}, {"name": "중견기업", "meaning": "중견기업", "model_ok": true}, {"name": "상장사", "meaning": "유가증권시장 상장사. 대기업집단 소속은 아니고, 중견기업인지는 확인하지 못함", "model_ok": true}, {"name": "그 밖", "meaning": "중소기업, 공공기관 등", "model_ok": false}, {"name": "모름", "meaning": "회사 사전에 없거나 아직 확인하지 못함", "model_ok": false}]},
+  "region": {"meaning": "회사에 울산 사업장이 있으면 울산(글쓴이의 근무지가 아니다). 회사 사전의 ulsan", "nullable": true, "values": [{"name": "울산", "meaning": "울산에 사업장이 있는 회사"}]},
+  "model_reason": {"meaning": "모범 집합에 든 까닭. 회사 사전의 model_reason. target이 true인 까닭으로 든 회사가 지원할 만한 회사다", "nullable": true, "values": [{"name": "울산 제조", "meaning": "울산에 사업장이 있는 제조 분야 대기업·중견기업. 지원할 만한 회사", "target": true}, {"name": "현대차그룹 제조", "meaning": "현대차그룹의 제조 계열사. 지원할 만한 회사", "target": true}, {"name": "제조 대·중견", "meaning": "전국의 제조 대기업·중견기업. 기계·전자·소재 중심 업종", "target": false}]},
+  "model_near": {"meaning": "모범 집합 안에서 얼마나 가까운 글인가. 위에서부터 먼저 맞는 값을 쓴다. 모범 집합이 아닌 글은 null", "nullable": true, "values": [{"name": "제조 AI 직무", "meaning": "모범 집합 회사의 AI·데이터·SW 직무 글. 가장 가깝다. 직무는 직무군 사전의 near_groups와 near_extra로 가린다", "rule": "near_role"}, {"name": "지원 후보 회사", "meaning": "지원할 만한 회사의 그 밖의 직무 글", "rule": "target"}, {"name": "그 밖의 제조", "meaning": "그 밖의 제조 대기업·중견기업의 글", "rule": "rest"}]},
+  "limit_unit": {"meaning": "글자 수 제한의 단위", "nullable": true, "values": [{"name": "자", "meaning": "글자 수"}, {"name": "byte", "meaning": "바이트"}]},
+  "confidence": {"meaning": "문항과 답변을 나눈 결과의 믿을 만한 정도(parse.confidence)", "nullable": false, "values": [{"name": "높음", "meaning": "문항과 답변을 나눔"}, {"name": "낮음", "meaning": "나누지 못해 통째로 문항 하나로 둠"}]},
+  "kind": {"meaning": "전문가 표시와 지적의 갈래(잡코리아)", "nullable": false, "values": [{"name": "좋은점", "meaning": "전문가가 좋다고 표시함"}, {"name": "아쉬운점", "meaning": "전문가가 아쉽다고 표시함"}]},
+  "subtitle_form": {"meaning": "소제목의 모양", "nullable": true, "values": [{"name": "대괄호", "meaning": "[ ] 【 】로 쌈"}, {"name": "따옴표", "meaning": "따옴표로 쌈"}, {"name": "그 밖", "meaning": "꺾쇠로 쌌거나 싸지 않은 짧은 줄"}]}
+ }
+}

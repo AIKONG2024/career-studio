@@ -1,0 +1,20 @@
+{
+ "version": "0.1",
+ "updated": "2026-11-23",
+ "changes": [
+  {"version": "0.1", "date": "2026-11-23", "what": "첫 판. 값 열 가지를 분석 양식 4장에서 옮겼다. 값마다의 뜻과 가르는 법은 구성 표시 기준서(방법/기준서/구성.md)가 풀어 쓴다"}
+ ],
+ "note": "역할 칸 사전. 문장이 글에서 하는 구실이다(문장.jsonl의 role, 문항.jsonl의 role_seq). 코드 규칙은 없고 AI가 단다. 값은 방법/분석_양식.md 4장에서 옮겼다. K-STAR-K의 칸에 소제목, 배운 것, 회사·직무 이해, 그 밖을 더한 것이다.",
+ "values": [
+  {"name": "H", "meaning": "소제목"},
+  {"name": "K1", "meaning": "결론(문항에 한 문장으로 답한다)"},
+  {"name": "S", "meaning": "상황"},
+  {"name": "T", "meaning": "과제(와 내 역할)"},
+  {"name": "A", "meaning": "행동"},
+  {"name": "R", "meaning": "결과"},
+  {"name": "L", "meaning": "배운 것"},
+  {"name": "K2", "meaning": "직무 연결"},
+  {"name": "C", "meaning": "회사·직무 이해"},
+  {"name": "O", "meaning": "그 밖"}
+ ]
+}
