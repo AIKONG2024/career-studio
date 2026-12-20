@@ -1,0 +1,278 @@
+/* 합격 글 겹침 검사 패널 (styles.css 변수 사용 · 글자 12px 이상 · 버튼 24px 이상 · 대비 4.5:1 이상) */
+.ov-wrap {
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: max(12px, 0.82rem);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.ov-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ov-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.ov-summary-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.82rem);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+.ov-summary-btn:hover {
+  border-color: var(--line);
+}
+.ov-summary-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ov-summary-btn.is-ok {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.ov-summary-btn.is-warn {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.ov-summary-btn.is-bad {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.ov-note {
+  font-size: max(12px, 0.8rem);
+  color: var(--mute);
+}
+
+.ov-err {
+  font-size: max(12px, 0.8rem);
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.ov-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ov-btn {
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1.5px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ov-btn:hover:not(:disabled):not(.is-stale) {
+  background: var(--deep-bg);
+}
+.ov-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.ov-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ov-btn.is-stale {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ov-panel {
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ov-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: max(12px, 0.8rem);
+  color: var(--mute);
+}
+
+.ov-section-title {
+  font-size: max(12px, 0.8rem);
+  font-weight: 800;
+  color: var(--soft);
+  margin: 0;
+}
+
+.ov-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ov-card {
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ov-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ov-card-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ov-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.ov-badge.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.ov-badge.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.ov-badge.is-common {
+  background: var(--deep-bg);
+  color: var(--soft);
+  border: 1px solid var(--rule-strong);
+}
+
+.ov-source {
+  font-size: max(12px, 0.8rem);
+  color: var(--mute);
+}
+
+.ov-reason {
+  font-size: max(12px, 0.8rem);
+  color: var(--mute);
+}
+
+.ov-snippet {
+  font-family: var(--font-serif);
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--soft);
+  background: var(--soft-bg);
+  border-left: 3px solid var(--rule-strong);
+  padding: 7px 10px;
+  white-space: pre-wrap;
+}
+
+.ov-snippet mark {
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-weight: 700;
+  padding: 0 2px;
+  border-bottom: 1.5px solid var(--warn);
+}
+
+.ov-snippet.is-overlap mark {
+  background: var(--bad-soft);
+  color: var(--ink);
+  border-bottom: 1.5px solid var(--bad);
+}
+
+.ov-jump-btn {
+  min-height: 26px;
+  padding: 2px 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  cursor: pointer;
+}
+.ov-jump-btn:hover {
+  border-color: var(--line);
+  background: var(--soft-bg);
+}
+.ov-jump-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ov-checking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ov-spin {
+  flex-shrink: 0;
+  animation: ov-rotate 1s linear infinite;
+}
+
+@keyframes ov-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-spin {
+    animation: none;
+  }
+}

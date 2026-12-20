@@ -1,0 +1,35 @@
+.new-jump-wrap {
+  position: sticky;
+  bottom: 8px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 6;
+  margin-top: 6px;
+}
+
+.new-jump-btn {
+  pointer-events: auto;
+  min-height: 30px;
+  padding: 5px 14px;
+  border: 1.5px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: max(12px, 0.82rem);
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+.new-jump-btn:hover {
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+}
+
+.new-jump-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

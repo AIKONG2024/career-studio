@@ -1,0 +1,175 @@
+/* fix3c 추가 스타일: 공고·기업 자료 비경고 숫자, 한계 안내, 기업 분석 못 찾은 숫자 맥락·편집·대시보드 배너 */
+
+.num-check-scope-note {
+  font-size: max(12px, 0.8rem);
+  line-height: 1.5;
+  color: var(--soft);
+  padding-top: 6px;
+  border-top: 1px dashed var(--rule-strong);
+}
+
+.num-check-box .num-check-hint {
+  color: var(--soft);
+}
+
+.num-check-chip-neutral {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+}
+
+.intel-ctx-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intel-ctx-item {
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.intel-ctx-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.intel-ctx-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.intel-ctx-where {
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.intel-ctx-sentence {
+  font-size: max(12px, 0.82rem);
+  line-height: 1.55;
+  color: var(--soft);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.intel-ctx-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.intel-action-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.intel-action-btn:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--deep-bg);
+}
+
+.intel-action-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.intel-action-btn.primary:hover:not(:disabled) {
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
+}
+
+.intel-action-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.intel-action-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.intel-editor-sec {
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intel-editor-sec.has-flag {
+  border-color: var(--warn);
+}
+
+.intel-editor-sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.intel-editor-sec-title {
+  font-size: max(12px, 0.86rem);
+  font-weight: 800;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.intel-editor-row {
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intel-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.intel-dash-edit-panel {
+  border: 1.5px solid var(--accent);
+  background: var(--soft-bg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

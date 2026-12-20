@@ -1,0 +1,128 @@
+.port-diff-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.port-diff-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  font-size: max(12px, 0.82rem);
+  color: var(--ink);
+}
+
+.port-diff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1.5px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+}
+
+.port-diff-chip.is-removed {
+  border-color: var(--bad);
+}
+
+.port-diff-chip.is-added {
+  border-color: var(--ok);
+}
+
+.port-diff-chip.is-moved,
+.port-diff-chip.is-changed {
+  border-color: var(--accent);
+}
+
+.port-diff-card {
+  border: 1px solid var(--rule-strong);
+  border-left-width: 4px;
+  background: var(--soft-bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.port-diff-card.is-removed {
+  border-left-color: var(--bad);
+}
+
+.port-diff-card.is-added {
+  border-left-color: var(--ok);
+}
+
+.port-diff-card.is-moved,
+.port-diff-card.is-changed,
+.port-diff-card.is-moved_and_changed {
+  border-left-color: var(--accent);
+}
+
+.port-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.port-diff-head-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.port-diff-title {
+  font-size: max(12px, 0.86rem);
+  font-weight: 800;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.port-diff-order {
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--soft);
+}
+
+.port-diff-field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.port-diff-field-name {
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.port-diff-thumb {
+  display: block;
+  margin-top: 6px;
+  max-width: 160px;
+  max-height: 92px;
+  object-fit: contain;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+}
+
+.port-diff-empty-state {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  font-size: max(12px, 0.86rem);
+  color: var(--soft);
+}

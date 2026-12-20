@@ -1,0 +1,210 @@
+.port-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  font-size: max(12px, 0.8rem);
+  color: var(--soft);
+}
+
+.port-preview-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.port-preview-mode-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.port-preview-mode-btn.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.port-preview-mode-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.port-preview-frame {
+  width: 100%;
+}
+
+.port-preview-frame.is-compact {
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.port-preview-frame.is-compact .slide-16x9-inner {
+  padding: 12px 15px;
+}
+
+.port-extras-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+}
+
+.port-extras-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.port-extras-label {
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--soft);
+}
+
+.port-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.port-tag-chip {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.port-tag-chip:hover {
+  border-color: var(--ink);
+  background: var(--bg);
+}
+
+.port-tag-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.port-tag-input {
+  width: 175px;
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: max(12px, 0.8rem);
+}
+
+.port-pdf-hint {
+  font-size: max(12px, 0.8rem);
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.port-pdf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.port-pdf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+}
+
+.port-pdf-row.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.port-pdf-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  font-size: max(12px, 0.82rem);
+  color: var(--ink);
+}
+
+.port-pdf-name {
+  overflow-wrap: anywhere;
+}
+
+.port-pdf-src {
+  font-size: max(12px, 0.8rem);
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.port-pdf-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.port-pdf-link,
+.port-pdf-toggle {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.port-pdf-toggle.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.port-pdf-link:hover,
+.port-pdf-toggle:hover:not(.is-active) {
+  border-color: var(--ink);
+  background: var(--soft-bg);
+}
+
+.port-pdf-link:focus-visible,
+.port-pdf-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.port-nav-title {
+  min-width: 0;
+  max-width: min(15em, 45vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

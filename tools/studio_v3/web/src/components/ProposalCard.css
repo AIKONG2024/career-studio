@@ -1,0 +1,252 @@
+.prop-card {
+  border: 1.5px solid var(--accent);
+  background: var(--bg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow);
+}
+
+.prop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.prop-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prop-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.prop-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.prop-sub {
+  font-size: max(12px, 0.8rem);
+  color: var(--mute);
+  margin-top: 3px;
+}
+
+.prop-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prop-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1.5px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.82rem);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.prop-btn:hover:not(:disabled):not(.primary) {
+  background: var(--soft-bg);
+}
+
+.prop-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.prop-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.prop-btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.prop-btn.primary:hover:not(:disabled) {
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
+  color: var(--bg);
+  opacity: 1;
+}
+
+.prop-btn.primary:active:not(:disabled) {
+  background: var(--ink-active);
+  border-color: var(--ink-active);
+  color: var(--bg);
+}
+
+.prop-btn.primary:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+}
+
+.prop-btn.discard {
+  border-color: var(--rule-strong);
+  color: var(--soft);
+}
+
+.prop-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prop-diff-row {
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prop-diff-label {
+  font-size: max(12px, 0.8rem);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.prop-diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .prop-diff-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.prop-diff-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.prop-diff-tag {
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--mute);
+}
+
+.prop-diff-tag.after {
+  color: var(--accent);
+}
+
+.prop-diff-val {
+  padding: 7px 9px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  font-size: max(12px, 0.86rem);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--soft);
+}
+
+.prop-diff-val.after {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.prop-diff-empty {
+  color: var(--mute);
+  font-style: italic;
+}
+
+.prop-edit-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prop-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prop-edit-field label {
+  font-size: max(12px, 0.8rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.prop-edit-note {
+  font-size: max(12px, 0.8rem);
+  color: var(--mute);
+}
+
+.prop-src-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prop-src-chip {
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: max(12px, 0.8rem);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.prop-src-chip.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.prop-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
