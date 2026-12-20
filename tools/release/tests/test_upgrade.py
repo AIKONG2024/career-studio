@@ -1,11 +1,10 @@
 """인터넷·실제 금고 없이 갱신과 다음 실행을 검사한다."""
-import base64
+from email.message import Message
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -103,88 +102,84 @@ class UpgradeTests(unittest.TestCase):
             with self.assertRaises(up.UpdateError):
                 up.version(bad)
 
-    def test_transient_failure_retries_and_uses_the_release_tag(self):
+    def test_public_check_uses_only_the_fixed_url_without_aside_or_auth(self):
         from aside import run
-        for first in ({"ok":False,"error":"timeout"}, {"ok":False,"error":"network"},
-                      {"ok":False,"error":"http","status":503}, subprocess.TimeoutExpired("aside", 90)):
-            with self.subTest(first=first), patch.object(run, "find_aside", return_value="aside"), \
-                    patch.object(run,"run_js",side_effect=[first, {"ok":True,"data":base64.b64encode(self.supply("studio.json",4096)).decode()}]) as read, \
-                    patch("time.sleep"):
-                self.assertTrue(self.request("check")["available"])
+        metadata = self.supply("studio.json", 4096)
+        stream = self._response(metadata)
+        with patch.object(run, "run_js", side_effect=AssertionError("browser called")), \
+                patch.object(up.urllib.request, "build_opener") as build_client:
+            client = build_client.return_value
+            client.open.return_value = stream
+            self.assertTrue(self.request("check")["available"])
+            req = client.open.call_args.args[0]
+            self.assertEqual(req.full_url, "https://github.com/AIKONG2024/career-studio/releases/latest/download/studio.json")
+            self.assertEqual(req.get_method(), "GET")
+            self.assertIsNone(req.data)
+            self.assertEqual(set(k.lower() for k,v in req.header_items()), {"user-agent","accept"})
+            self.assertFalse((self.base/"tools/release/update.js").exists())
+            self.assertFalse(up.store(self.base).exists())
+
+    def _response(self, data, mime="application/octet-stream", size=None):
+        r = io.BytesIO(data)
+        r.status = 200
+        r.headers = Message()
+        r.headers["Content-Type"] = mime
+        if size is not None:
+            r.headers["Content-Length"] = str(size)
+        return r
+
+    def test_only_trusted_github_redirects(self):
+        redirect = up._ReleaseRedirect()
+        req = up.urllib.request.Request(up._RELEASES+"latest/download/studio.json")
+        for url in (up._RELEASES+"download/v0.2.2/studio.json",
+                    "https://release-assets.githubusercontent.com/test"):
+            self.assertEqual(redirect.redirect_request(req, None, 302, "", {}, url).full_url, url)
+        for url in ("https://github.com/other/repo/releases/latest", "http://github.com/test",
+                    "https://untrusted.invalid/test", "https://release-assets.githubusercontent.com.untrusted.invalid/test"):
+            with self.assertRaises(up.UpdateError):
+                redirect.redirect_request(req, None, 302, "", {}, url)
+        with patch.object(up, "_read_release") as read:
+            with self.assertRaises(up.UpdateError):
+                up._bytes("https://untrusted.invalid", 4096)
+            read.assert_not_called()
+
+    def test_response_limits_and_truncation(self):
+        with patch.object(up.urllib.request, "build_opener") as mock, patch.object(up.time,"sleep"):
+            client = mock.return_value
+            for response in (self._response(b"not a release","text/html"),
+                             self._response(b"a",size=5000), self._response(b"a"*4097)):
+                client.open.return_value = response
+                with self.assertRaises(up.UpdateError):
+                    self.request("check")
+            client.open.side_effect = [self._response(b"short",size=77),
+                                       self._response(self.supply("x.json",4096))]
+            self.assertTrue(self.request("check")["available"])
+
+    def test_retry_uses_same_asset_and_checks_integrity(self):
+        with patch.object(up.time, "sleep"), patch.object(up, "_read_release",
+                side_effect=[self.supply("x.json",4096), self.http_error(503), self.payload]) as read:
+            self.assertEqual(self.request("install", self.meta["sha256"])["pending"],self.meta["version"])
+            self.assertEqual(read.call_count,3)
+            self.assertEqual(read.call_args_list[1],read.call_args_list[2])
+
+    @staticmethod
+    def http_error(status):
+        return up.urllib.error.HTTPError("https://example.com/private-detail",status,"error",{},io.BytesIO())
+
+    def test_retry_is_bounded_and_reports_the_stage(self):
+        for error in (TimeoutError(),up.urllib.error.URLError(TimeoutError()),ConnectionResetError()):
+            with patch.object(up.time, "sleep"), patch.object(up, "_read_release",side_effect=error) as read:
+                with self.assertRaisesRegex(up.UpdateError, "버전 정보.*(시간|연결)"):
+                    self.request("check")
                 self.assertEqual(read.call_count,2)
-                self.assertFalse(read.call_args_list[0].args[1].get("resolveTag"))
-                self.assertTrue(read.call_args_list[1].args[1]["resolveTag"])
                 self.assertFalse(up.store(self.base).exists())
 
-    def test_download_retries_only_transient_failures_and_keeps_digest(self):
-        from aside import run
-        def ok(blob):
-            return {"ok":True,"data":base64.b64encode(blob).decode()}
-        with patch.object(run,"find_aside",return_value="aside"), patch("time.sleep"), \
-                patch.object(run,"run_js",side_effect=[ok(self.supply("x.json",4096)),
-                    {"ok":False,"error":"http","status":502},ok(self.payload)]) as read:
-            self.assertEqual(self.request("install",self.meta["sha256"])["pending"],self.meta["version"])
-            self.assertEqual(read.call_count,3)
-            self.assertEqual(read.call_args_list[-1].args[1]["url"],read.call_args_list[-2].args[1]["url"])
-            self.assertFalse(read.call_args.args[1].get("resolveTag"))
-
     def test_permanent_failures_do_not_retry_or_disclose_details(self):
-        from aside import run
-        for first,reason in [({"error":"http","status":403},"403"),({"error":"http","status":404},"404"),
-                             ({"error":"http","status":429},"429"),({"error":"login"},"로그인"),
-                             ({"error":"size"},"크기"),({"error":"origin"},"주소"),
-                             ({"ok":True,"data":"%%%"},"손상"),
-                             (RuntimeError("private-detail"),"Aside")]:
-            with self.subTest(first=first), patch.object(run,"find_aside",return_value="aside"), \
-                    patch.object(run,"run_js",side_effect=[first]) as read:
+        for error,reason in [(self.http_error(code),str(code)) for code in (401,403,404,429)] + [
+                (up.urllib.error.URLError(up.ssl.SSLError("private-detail")),"인증서")]:
+            with patch.object(up,"_read_release",side_effect=error) as read:
                 with self.assertRaisesRegex(up.UpdateError,reason) as exc:
                     self.request("check")
                 self.assertNotIn("private-detail",str(exc.exception))
                 self.assertEqual(read.call_count,1)
                 self.assertFalse(up.store(self.base).exists())
-
-    def test_retry_is_bounded_and_reports_the_stage(self):
-        from aside import run
-        with patch.object(run,"find_aside",return_value="aside"), patch("time.sleep"), \
-                patch.object(run,"run_js",return_value={"error":"timeout"}) as read:
-            with self.assertRaisesRegex(up.UpdateError, "버전 정보.*시간"):
-                self.request("check")
-            self.assertEqual(read.call_count,2)
-            self.assertFalse(up.store(self.base).exists())
-
-    @unittest.skipUnless(shutil.which("node"), "JS 응답 분류 시험에 Node가 필요하다")
-    def test_aside_response_classification(self):
-        # Aside의 GET과 탭을 흉내 내 실제 update.js를 실행한다. 바깥 연결은 없다.
-        script = (ROOT / "tools/release/update.js").read_text()
-        program = r"""
-const assert = require('node:assert/strict')
-const run = new (Object.getPrototypeOf(async () => {}).constructor)(
-  'ARGS', 'fetch', 'openTab', 'closeTab', 'console', require('fs').readFileSync(0, 'utf8'))
-const base = 'https://github.com/AIKONG2024/career-studio/releases/'
-async function probe(response, resolveTag=false, pageURL=base+'tag/v1.2.3') {
-  let result, closed = 0
-  await run({url:base+'latest/download/studio.json', limit:80, resolveTag},
-    async url => {
-      assert.equal(url,base+(resolveTag?'download/v1.2.3':'latest/download')+'/studio.json')
-      if (response instanceof Error) throw response
-      return {url,ok:true,headers:new Map(),arrayBuffer:async()=>Buffer.from('ok'),...response}
-    },
-    async url => {
-      assert.equal(url,base+'latest')
-      return {url:async()=>pageURL,locator:()=>({waitFor:async()=>{}})}
-    }, async()=>{closed++}, {log:value=>{result=JSON.parse(value.split('>>>')[1].split('<<<')[0])}})
-  assert.equal(closed,resolveTag?1:0)
-  return result
-}
-;(async()=>{
-  assert.deepEqual(await probe({ok:false,status:503}),{error:'http',status:503})
-  assert.equal((await probe(new Error('net::ERR_TIMED_OUT'))).error,'timeout')
-  assert.equal((await probe(new Error('connection reset'))).error,'network')
-  assert.equal((await probe({url:'https://github.com/login'})).error,'login')
-  assert.equal((await probe({url:'https://untrusted.invalid'})).error,'origin')
-  assert.equal((await probe({headers:new Map([['content-length','81']])})).error,'size')
-  assert.equal((await probe({},true,'https://github.com/other/tag/v1.2.3')).error,'tag')
-  assert.deepEqual(await probe({},true),{ok:true,data:'b2s='})
-})().catch(err=>{console.error(err);process.exitCode=1})
-"""
-        subprocess.run(["node", "-e", program], input=script, text=True, check=True, timeout=10)
