@@ -1,0 +1,135 @@
+/* fix7b: 서류 쓰는 방 접근성 · 글자 크기(rem) · 누르는 자리(24px+ / 28px) · 초점 고리 · 모션 줄이기 */
+
+.split-left .pill,
+.split-right .pill {
+  font-size: max(12px, 0.8rem);
+}
+
+.split-left .btn.sm,
+.split-right .btn.sm,
+.split-left .chip,
+.split-right .chip {
+  font-size: max(12px, 0.8rem);
+  min-height: 28px;
+}
+
+.split-left .icon-btn,
+.split-right .icon-btn {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.split-left .seg button,
+.split-right .seg button {
+  font-size: max(12px, 0.82rem);
+  min-height: 28px;
+}
+
+.split-left button:focus-visible,
+.split-right button:focus-visible,
+.split-left a:focus-visible,
+.split-right a:focus-visible,
+.split-left input:focus-visible,
+.split-right input:focus-visible,
+.split-left textarea:focus-visible,
+.split-right textarea:focus-visible,
+.split-left select:focus-visible,
+.split-right select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .split-left *,
+  .split-right * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* 서류 쓰는 방에서 스크롤되는 큰 영역의 경계를 드러낸다. */
+.write-room .split-right,
+.write-room .cover-brief-drawer,
+.write-room .chat-scroll {
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--mute) var(--soft-bg);
+}
+
+.write-room .cover-brief-drawer {
+  border-bottom: 2px solid var(--rule-strong);
+  box-shadow: inset 0 -7px 12px -12px var(--ink);
+}
+
+@media (max-height: 760px) {
+  .write-room .cover-brief-drawer.is-expanded {
+    max-height: min(49%, 310px);
+  }
+}
+
+.write-room .split-right:focus-visible,
+.write-room .cover-brief-drawer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cover-title-field,
+.cover-body-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cover-title-field {
+  flex: 1;
+}
+
+.cover-field-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-size: max(12px, calc(var(--font-base, 15px) - 1px));
+  font-weight: 700;
+}
+
+.write-room .cover-question-title,
+.write-room .cover-question-body {
+  border: 1px solid var(--mute);
+  background: var(--bg);
+  color: var(--ink);
+  width: 100%;
+  overscroll-behavior-y: contain;
+}
+
+.write-room .cover-question-title {
+  font-size: calc(var(--font-base, 15px) + 3px);
+  line-height: 1.45;
+  min-height: 3.6em;
+  padding: 6px 9px;
+  resize: vertical;
+}
+
+.write-room .cover-question-title:hover,
+.write-room .cover-question-body:hover {
+  border-color: var(--accent);
+}
+
+.write-room .cover-question-title:focus,
+.write-room .cover-question-body:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 지원하는 브라우저에서는 입력한 글만큼 커져 서류 영역 하나만 스크롤한다. */
+@supports (field-sizing: content) {
+  .write-room .cover-question-title,
+  .write-room .cover-question-body {
+    field-sizing: content;
+    resize: none;
+    overflow-y: hidden;
+    overscroll-behavior-y: auto;
+  }
+}

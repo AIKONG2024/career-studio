@@ -1,0 +1,332 @@
+/* fix4b 추가 스타일: 목록 카드(비중첩 버튼·진척·보관함·로딩), 등록 진행/중단, 대시보드 안내·재분석 분리·내 자료 추가·차트 비율 */
+
+.target-detail-meta {
+  flex: 1;
+}
+.target-detail-meta > .btn,
+.target-detail-meta > .pill,
+.target-detail-meta > .v3-vsep {
+  flex: none;
+}
+.target-detail-company {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-card.target-card-shell,
+.target-card-shell {
+  padding: 0;
+  gap: 0;
+  cursor: default;
+  overflow: hidden;
+}
+
+.target-card-shell.is-archived {
+  opacity: 0.92;
+  background: var(--soft-bg);
+}
+
+.target-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px 6px;
+}
+
+.target-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.target-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.target-card-action-btn {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.target-card-action-btn:hover:not(:disabled) {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--soft-bg);
+}
+
+.target-card-action-btn:focus-visible,
+.target-card-main:focus-visible,
+.fix4b-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.target-card-action-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.target-card-main {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 4px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  color: inherit;
+  flex: 1;
+}
+
+.target-card-main:hover:not(:disabled) {
+  background: var(--soft-bg);
+}
+
+.target-card-main:disabled {
+  cursor: wait;
+}
+
+.target-progress-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  font-size: 12px;
+}
+
+.target-progress-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.target-progress-rows {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.target-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.target-progress-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target-progress-meta {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.target-progress-meta.done {
+  color: var(--ok);
+}
+
+.target-progress-meta.over {
+  color: var(--bad);
+}
+
+.target-overdue-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  border-top: 1px dashed var(--warn);
+  background: var(--warn-soft);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.target-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--soft);
+  width: 100%;
+}
+
+.target-archive-toggle {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.target-archive-toggle:hover {
+  border-color: var(--line);
+}
+
+.target-archive-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 대시보드 안내 배너 (OpenDART 미연동 · 기업 포인트 연결) */
+.dash-info-banner {
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.dash-info-banner.warn {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.dash-info-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.dash-info-banner-sub {
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.5;
+}
+
+/* 단일 차트 과대 확대 방지 + 출처/기준 시점 */
+.viz-grid.single-viz {
+  grid-template-columns: minmax(0, 560px);
+}
+
+.viz-foot-meta {
+  font-size: 12px;
+  color: var(--soft);
+  padding-top: 6px;
+  border-top: 1px dashed var(--rule);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 내가 찾은 기업 자료 더하기 패널 */
+.user-intel-box {
+  border: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.user-intel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.user-intel-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--soft);
+  margin-bottom: 4px;
+}
+
+.fix4b-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fix4b-btn:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--deep-bg);
+}
+
+.fix4b-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.fix4b-btn.primary:hover:not(:disabled) {
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
+}
+
+.fix4b-btn:disabled {
+  background: var(--deep-bg);
+  border-color: var(--rule-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
