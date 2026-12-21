@@ -25,6 +25,7 @@ for _p in (ROOT / "tools", ROOT / "tools" / "exp", ROOT / "tools" / "studio", HE
         sys.path.insert(0, str(_p))
 
 import ai as v3_ai  # noqa: E402
+import research_browser  # noqa: E402
 import ai_engine as base_ai  # noqa: E402
 import ai_preflight as v3_ai_preflight  # noqa: E402
 import db as v3_db  # noqa: E402
@@ -122,32 +123,34 @@ OUTBOUND_PATHS = [
         "id": "target_from_url",
         "endpoint": "POST /api/v3/targets/from-url",
         "approval_scope": "new_target",
-        "destination": "공고 사이트(Aside) · 연결한 AI 에이전트(필요 시) · 기업 자료 바깥 사이트",
+        "destination": "공고 사이트(Aside · Chrome · Edge 중 하나) · 연결한 AI 에이전트(필요 시) · 기업 자료 바깥 사이트",
         "sends": [
             "입력한 공고 주소(원문 받아오기, 내 글은 보내지 않음)",
             "회사명 · 직무가 비었거나 확실하지 않을 때 공고 원문 일부(앞 1,800자 · 뒤 650자)를 AI 에이전트에 보냄",
+            "추가 조사 선택 시 회사명 · 직무 · 공고 일부와 공개 검색 결과 제목 · 요약만 AI에 보냄",
             "기업 자료 모으기가 켜져 있으면 회사 이름과 지원 직무(24자까지)를 바깥 사이트에 검색(OpenDART 키 설정 시 OpenDART API 포함)",
         ],
         "not_sent": [
             "내 경험 · 이력 · 관점 · 자소서 · 포트폴리오 글(단, 이어지는 기업 분석 작업 승인까지 함께 포함됨을 미리 안내)",
             "남의 합격 자소서 원문",
         ],
-        "extra_calls": "공고 판독 AI 0~1회 + 바깥 웹 검색 6회 · 페이지 읽기 최대 5곳",
+        "extra_calls": "공고 판독 AI 0~1회 + 바깥 웹 검색 기본 6회 · AI 판단 1회로 추가 최대 2회 · 페이지 읽기 최대 5곳",
     },
     {
         "id": "collect_intel",
         "endpoint": "POST /api/v3/targets/<id>/collect-intel",
         "approval_scope": "target",
-        "destination": "DART · KIND · 네이버 금융 · 웹 검색/공식 IR 페이지(Aside) · OpenDART API(키 설정 시)",
+        "destination": "DART · KIND · 네이버 금융 · 웹 검색/공식 IR 페이지(Aside · Chrome · Edge 중 하나) · OpenDART API(키 설정 시)",
         "sends": [
             "지원할 곳의 회사 이름과 지원 직무(24자까지)",
+            "추가 조사 선택 시 회사명 · 직무 · 공고 일부와 공개 검색 결과 제목 · 요약만 AI에 보냄",
             "설정에 OpenDART 인증키가 있으면 OpenDART 공식 API(opendart.fss.or.kr)에 인증키와 회사 이름 조회",
         ],
         "not_sent": [
             "내 경험 · 이력 · 관점 · 증빙 · 자소서 · 이력서 · 포트폴리오 글 전부",
             "남의 합격 자소서 원문",
         ],
-        "extra_calls": "웹 검색 6회 + 공개 페이지 원문 받기 최대 5곳(+ OpenDART API 조회 최대 5회)",
+        "extra_calls": "웹 검색 기본 6회 · AI 판단 1회로 추가 최대 2회 + 공개 페이지 원문 받기 최대 5곳(+ OpenDART API 조회 최대 5회)",
     },
 ]
 
@@ -1191,6 +1194,20 @@ def build_preview(
     sites = _external_sites(scope, has_dart_key=has_dart_key, url=url, collect_intel=bool(collect_intel))
     send_kinds = [item["id"] for item in sends]
     host_keys = [s["host_key"] for s in sites]
+    browser = research_browser.status()["browser"] if sites else ""
+    if sites:
+        # 브라우저가 바뀌면 이전 브라우저에서 받은 승인을 재사용하지 않는다.
+        host_keys.append("browser:" + (browser or "manual"))
+    if browser in ("Chrome", "Edge"):
+        sites.append({
+            "name": "Playwright 브라우저 도구",
+            "host": "files.pythonhosted.org",
+            "what_sent": "첫 사용 또는 복구 시 운영체제에 맞는 도구만 받습니다. 공고 주소와 개인 자료는 보내지 않아요.",
+        })
+        host_keys.append("files.pythonhosted.org")
+    research = bool(browser and dest.get("installed") and (scope == "target" or collect_intel))
+    if research:
+        send_kinds.append("public_followups_v1")
     digest = compute_digest(
         scope=scope,
         scope_id=clean_scope_id,
@@ -1226,6 +1243,9 @@ def build_preview(
         "total_chars": total_chars,
         "not_sent": not_sent,
         "extra_calls": _extra_calls_info(scope),
+        "browser": browser,
+        "research_note": ("추가 조사에만 AI를 1회 불러요. 회사명·직무, 공고 앞 2,400자까지와 공개 검색 결과 제목·요약 10건까지로 "
+                          "더 찾을 주제를 고릅니다. 개인 기록과 로그인 정보는 이 요청에 넣지 않아요. 기본 검색 6회에 최대 2회 추가해요.") if research else "",
         "external_sites": [
             {"name": s["name"], "host": s["host"], "what_sent": s["what_sent"]}
             for s in sites

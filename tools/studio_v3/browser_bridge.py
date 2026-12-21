@@ -1,0 +1,103 @@
+"""공개 페이지 한 개를 임시 Playwright 컨텍스트에서 읽는다.
+
+사용자가 준 주소와 검색어는 표준 입력으로만 받고 코드로 해석하지 않는다.
+본문과 검색 결과 파서는 기존 Aside 스크립트를 두 환경에서 공유한다.
+"""
+from pathlib import Path
+
+ASIDE = Path(__file__).resolve().parents[1] / "aside"
+
+_BOOT = r"""
+const fs = require('node:fs');
+const dns = require('node:dns').promises;
+const net = require('node:net');
+const {chromium} = require('./package');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const ARGS = input.args;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+let browser;
+const blocked = new net.BlockList();
+for (const [address, bits] of [['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],
+    ['127.0.0.0',8],['169.254.0.0',16],['172.16.0.0',12],['192.168.0.0',16],
+    ['192.0.0.0',24],['198.18.0.0',15],['224.0.0.0',3]]) blocked.addSubnet(address,bits);
+for (const [address,bits] of [['::',96],['fc00::',7],['fe80::',10],['ff00::',8]])
+  blocked.addSubnet(address,bits,'ipv6');
+const hosts = new Map();
+async function isPublic(raw) {
+  const u = new URL(raw);
+  if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password) return false;
+  const host = u.hostname.replace(/^\[|\]$/g,'').replace(/\.$/,'');
+  if (!host || /(^|\.)(localhost|local)$/i.test(host)) return false;
+  if (!hosts.has(host)) hosts.set(host, dns.lookup(host,{all:true}).then(ips =>
+    ips.length > 0 && ips.every(ip => !blocked.check(ip.address, ip.family===6?'ipv6':'ipv4'))
+  ).catch(()=>false));
+  return hosts.get(host);
+}
+async function guard(request, route) {
+  try {
+    if (!await isPublic(request.url()) ||
+        request.isNavigationRequest() && !['GET','HEAD'].includes(request.method()))
+      return await route.abort();
+    if (request.isNavigationRequest()) {
+      const response = await route.fetch({maxRedirects:0,timeout:18000});
+      const location = response.headers().location;
+      if (location && !await isPublic(new URL(location,request.url()).href)) return await route.abort();
+      return await route.fulfill({response});
+    }
+    return await route.continue();
+  } catch (_) { await route.abort().catch(()=>{}); }
+}
+async function preparePosting(page) {
+  // 공고 본문을 펼치는 단추만, 폼 제출·지원하기·로그인·외부 이동은 누르지 않는다.
+  await page.evaluate(() => {
+    const bottom = Math.min(document.documentElement.scrollHeight, 6000);
+    window.scrollTo(0,bottom);
+    for(const el of document.querySelectorAll('button,details>summary')) {
+      if (!el.getClientRects().length || el.closest('form,a,[role=link]') ||
+          el.disabled || el.hasAttribute('form') || el.getAttribute('aria-expanded')==='true' ||
+          el.closest('details[open]')) continue;
+      if (/^(?:채용|공고|모집|직무|상세)\s*(?:공고|내용|정보|요강)?\s*(?:자세히\s*보기|상세\s*보기|더\s*보기|펼치기)$/.test(el.innerText.trim())) {
+        el.click();
+        break;
+      }
+    }
+  });
+}
+async function openTab(url) {
+  if (!await isPublic(url)) throw Error('blocked');
+  browser = await chromium.launch({executablePath:input.executable,headless:true,chromiumSandbox:true,
+    timeout:16000, args:['--disable-background-networking','--disable-sync','--no-first-run']});
+  const context = await browser.newContext({locale:'ko-KR',acceptDownloads:false,serviceWorkers:'block'});
+  await context.route('**/*', route => guard(route.request(),route));
+  await context.routeWebSocket('**/*', ws => ws.close());
+  const page = await context.newPage();
+  context.on('page', p => { if(p!==page) p.close().catch(()=>{}); });
+  const response = await page.goto(url,{waitUntil:'domcontentloaded',timeout:23000});
+  if (!response || [401,403,429].includes(response.status()) || !await isPublic(page.url()))
+    throw Error('blocked');
+  if (ARGS.posting) {
+    await page.waitForFunction(() => document.body &&
+      (document.querySelector('button,details,iframe') || document.body.innerText.length>=250),
+      undefined,{timeout:2500}).catch(()=>{});
+    await preparePosting(page);
+  }
+  if (ARGS.q) await page.locator('a h3').first().waitFor({state:'attached', timeout:4500}).catch(()=>{});
+  return page;
+}
+const closeTab = page => page.close().catch(()=>{});
+async function run() {
+"""
+_END = r"""
+}
+const timer = setTimeout(() => {process.exitCode=2; browser?.close().catch(()=>{});}, 54000);
+run().catch(() => {process.exitCode=2;}).finally(async () => {
+  clearTimeout(timer);
+  if(browser) await browser.close().catch(()=>{});
+});
+"""
+
+
+def script(action):
+    if action not in ("fetch", "search"):
+        raise ValueError("지원하지 않는 브라우저 동작이에요.")
+    return _BOOT + (ASIDE / (action + ".js")).read_text(encoding="utf-8") + _END

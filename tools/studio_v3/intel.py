@@ -23,6 +23,7 @@ import exp_company  # noqa: E402
 import exp_fetch  # noqa: E402
 import posting_parser  # noqa: E402
 import research_plan  # noqa: E402
+import research_browser  # noqa: E402
 
 # Aside 조사(310, 311, 312) 기반 직무군별 DART·공시 핵심 확인 포인트
 ROLE_MUST_KNOW_LENS = {
@@ -177,8 +178,8 @@ def clean_fetched_intel_body(url: str, body: str, rules: dict = None) -> str:
     return cleaned or base
 
 
-def _safe_aside_fetch_to(url: str, dest: pathlib.Path, wait_ms: int = 4000, timeout: int = 45) -> tuple:
-    """Aside로 페이지를 받은 뒤 리다이렉트 최종 URL을 SSRF 방어(exp_fetch.check_url)로 재검사한다.
+def _safe_browser_fetch_to(browser, url: str, dest: pathlib.Path, wait_ms: int = 4000, timeout: int = 45) -> tuple:
+    """페이지를 받은 뒤 리다이렉트 최종 URL을 SSRF 방어(exp_fetch.check_url)로 재검사한다.
 
     반환: (title, body, ssrf_blocked)
     """
@@ -187,7 +188,7 @@ def _safe_aside_fetch_to(url: str, dest: pathlib.Path, wait_ms: int = 4000, time
         exp_fetch.check_url(url)
     except Exception:
         return "", "", True
-    ftitle, fbody = v2_intel._aside_fetch_to(url, dest, wait_ms=wait_ms, timeout=timeout)
+    ftitle, fbody = browser.fetch_to(url, dest, wait_ms=wait_ms, timeout=timeout)
     final_url = exp_fetch.saved_url(txt_path)
     if final_url:
         try:
@@ -497,7 +498,7 @@ def _empty_collected_bundle(company: str) -> dict:
     return {
         "company": company,
         "collected_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "aside_available": v2_intel.has_aside(),
+        **research_browser.status(),
         "opendart_enabled": False,
         "opendart_note": "",
         "dart_url": DEFAULT_DART_URL,
@@ -629,17 +630,18 @@ def delete_user_intel_source(db, tid: str, src_id: str) -> dict:
     return bundle
 
 
-def fetch_posting_from_url(url: str) -> dict:
-    if not v2_intel.has_aside():
-        raise v2_intel.exp.ExpError(
-            "no_aside",
-            "Aside 앱이 설치되어 있지 않아 링크 자동 수집을 쓸 수 없어요. 공고 원문을 직접 붙여 넣어 주세요.",
-        )
-    got = exp_fetch.fetch(url)
-    return posting_parser.extract_posting_metadata(url, got)
+def fetch_posting_from_url(url: str, browser=None) -> dict:
+    with research_browser.ResearchBrowser(browser) as reader:
+        got = reader.posting(url)
+        return posting_parser.extract_posting_metadata(url, got)
 
 
-def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
+def collect_target_intel(db, tid: str, research_priorities=None, *, browser=None, planner=None) -> dict:
+    with research_browser.ResearchBrowser(browser) as reader:
+        return _collect_target_intel(db, tid, research_priorities, reader, planner)
+
+
+def _collect_target_intel(db, tid, research_priorities, reader, planner):
     """대상 기업(target_id)의 DART · KIND · 재무/실적 · 사업구조 · 공식 IR/뉴스룸 자료를 Aside(및 선택 OpenDART)로
     수집하고 career_db/raw_intel/<target_id>/ 아래 영문 ASCII 파일명으로 원문 저장한다."""
     det = db.get_target_detail(tid)
@@ -650,7 +652,7 @@ def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
         raise ValueError("회사 이름이 아직 비어 있어요. 위쪽 '정보 수정'에서 실제 회사 이름을 넣은 뒤 기업 분석을 시작해 주세요.")
     aliases = _company_aliases(clean_co)
     priorities = research_plan.validate_priorities(research_priorities)
-    aside_available = v2_intel.has_aside()
+    aside_available = reader.name == "Aside"
 
     existing_user_sources = [
         dict(s)
@@ -708,9 +710,9 @@ def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
     seen_titles = set()
 
     ordered_specs = research_plan.ordered_search_specs(search_specs, priorities)
-    for kind, q in ordered_specs if aside_available else []:
+    def search(kind, q, extra=False):
         limit_n = 4 if kind in ("재무·종목", "KIND") else 6
-        for r in v2_intel._aside_search(q, timeout=50)[:limit_n]:
+        for r in reader.search(q)[:limit_n]:
             u = (r.get("url") or "").strip()
             try:
                 u = exp_fetch.check_url(u)
@@ -741,6 +743,7 @@ def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
             seen.add(cu)
             entry = {
                 "kind": kind,
+                "followup": extra,
                 "title": title,
                 "url": cu,
                 "host": host,
@@ -761,6 +764,21 @@ def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
             else:
                 if not cu.lower().endswith(".pdf"):
                     news_candidates.append(entry)
+
+    followups = []
+    if reader.name:
+        for kind, query in ordered_specs:
+            search(kind, query)
+        if planner and not reader.stopped and det.get("posting_text"):
+            # 검색 결과만 사용한다. 기존 저장 자료와 직접 추가한 원문은 전달하지 않는다.
+            hits = [item for pool in (fin_candidates, ir_candidates, news_candidates, dart_hits, kind_hits)
+                    for item in pool[:2]]
+            topics = planner(clean_co, det["role"], det["posting_text"], hits)
+            for kind, query, label in research_plan.followup_specs(topics, q_co, role_kw):
+                if reader.stopped:
+                    break
+                search(kind, query, extra=True)
+                followups.append(label)
 
     # 중복·일반목록을 덜어낸 DART/KIND만 저장
     clean_dart = [h for h in dart_hits if not GENERIC_DISC_RE.search(h["title"])][:4]
@@ -789,7 +807,7 @@ def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
             })
 
     def _score(it, boost_finance=False):
-        sc = 0
+        sc = 3 if it.get("followup") else 0
         blob = (it["title"] + " " + it["snippet"] + " " + it["url"]).lower()
         pblob = exp_company._plain(it["title"] + " " + it["host"])
         if any(al in pblob for al in aliases):
@@ -842,7 +860,7 @@ def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
     for idx, cand in enumerate(chosen_fetch, 1):
         host_slug = re.sub(r"[^0-9A-Za-z.-]", "", cand["host"])[:30] or "site"
         dest = raw_dir / ("%s_%d_%s" % (stamp, idx, host_slug))
-        ftitle, fbody, ssrf_blocked = _safe_aside_fetch_to(cand["url"], dest, wait_ms=4000, timeout=45)
+        ftitle, fbody, ssrf_blocked = _safe_browser_fetch_to(reader, cand["url"], dest, wait_ms=4000, timeout=45)
         if ssrf_blocked:
             continue
         fbody = clean_fetched_intel_body(cand["url"], fbody, rules=rules)
@@ -902,6 +920,9 @@ def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
         "company": clean_co,
         "collected_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "aside_available": aside_available,
+        "browser": reader.name,
+        "browser_available": bool(reader.name),
+        "browser_notice": reader.notice,
         "opendart_enabled": bool(opendart.get("corp_code")),
         "opendart_note": opendart.get("error") or "",
         "dart_url": dart_url,
@@ -915,7 +936,9 @@ def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
         },
         "sources": saved_sources,
     }
-    if priorities and aside_available:
+    if followups:
+        bundle["research_followups"] = followups
+    if priorities and reader.name:
         bundle["research_priorities"] = list(priorities)
     stock_alias = opendart.get("stock_name") or opendart.get("corp_name") or ""
     bundle = filter_collected_bundle(bundle, company=clean_co, stock_name=stock_alias)

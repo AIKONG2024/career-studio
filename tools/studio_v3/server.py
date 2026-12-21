@@ -999,7 +999,7 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                 ))
             if n == 2 and segs[1] == "from-url" and method == "GET":
                 # 로컬 실행 파일 유무만 확인한다. 공고나 외부 사이트를 열지 않는다.
-                return self.send_json(200, {"aside_available": v3_intel.v2_intel.has_aside()})
+                return self.send_json(200, v3_intel.research_browser.status())
             if n == 2 and segs[1] == "from-url" and method == "POST":
                 b = self._read_json()
                 url = (b.get("url") or "").strip()
@@ -1020,7 +1020,7 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                         )
                 _needs_outbound = v3_outbound.from_url_needs_approval(b)
                 if _needs_outbound:
-                    self._require_outbound_approval(
+                    approval = self._require_outbound_approval(
                         "new_target",
                         url=url,
                         company=company,
@@ -1033,23 +1033,25 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                 research_priorities = None
                 if url and not posting_text:
                     try:
-                        fetched = v3_intel.fetch_posting_from_url(url)
+                        fetched = v3_intel.fetch_posting_from_url(url, browser=approval["browser"])
                     except Exception as fe:
                         v3_log.log_info(
                             getattr(self.server, "logger", None),
-                            "[from-url] fetch failed for %s: %s" % (url, fe),
+                            "[from-url] fetch failed: %s" % type(fe).__name__,
                             extra_roots=(ROOT, db.root),
                         )
-                        is_no_aside = getattr(fe, "code", "") == "no_aside"
+                        is_no_browser = not approval["browser"]
                         hint_msg = (
-                            "Aside 실행 도구를 찾지 못했어요. 설치 후 다시 시도하거나 아래에 회사 이름·공고 본문을 붙여 넣어 주소를 보존한 채 등록할 수 있어요. 주소를 빼려면 '주소 없이 만들기'를 눌러 주세요."
-                            if is_no_aside
+                            "Aside, Chrome, Edge를 찾지 못했어요. 설치 후 다시 시도하거나 아래에 회사 이름·공고 본문을 붙여 넣어 주소를 보존한 채 등록할 수 있어요. 주소를 빼려면 '주소 없이 만들기'를 눌러 주세요."
+                            if is_no_browser
                             else "이 공고 주소에서 내용을 받아오지 못했어요(로그인이 필요하거나 막힌 페이지일 수 있어요). 아래에 회사 이름이나 공고 본문을 넣어 주소를 보존한 채 등록하거나, 원하면 '주소 없이 만들기'를 눌러 주세요."
                         )
+                        if not is_no_browser and isinstance(fe, v3_intel.research_browser.BrowserError):
+                            hint_msg = str(fe) + " 주소는 남겨 두고 아래에 공고를 직접 입력할 수 있어요."
                         return self.send_json(200, {
                             "needs_confirm": True,
                             "fetch_failed": True,
-                            **({"aside_available": False} if is_no_aside else {}),
+                            **v3_intel.research_browser.status(),
                             "extracted": {
                                 "url": url,
                                 "company": company,
@@ -1138,14 +1140,18 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                 det = db.create_target(company=company or "새 기업", role=role, deadline=deadline, url=url, posting_text=posting_text, questions_raw=questions_raw)
                 if _needs_outbound:
                     _tpv = v3_outbound.build_preview(db, self.server.approvals, "target", det["id"], att_extractor=_extract_source_attachments_text)
-                    self.server.approvals.transfer_new_target(det["id"], _tpv["digest"], _tpv["title"], _tpv["destination"]["agent_id"])
+                    if approval["browser"] == _tpv["browser"] and approval["destination"] == _tpv["destination"] and (not _tpv["research_note"] or approval["research_note"]):
+                        self.server.approvals.transfer_new_target(det["id"], _tpv["digest"], _tpv["title"], _tpv["destination"]["agent_id"])
+                    else:
+                        self.server.approvals.revoke("new_target", "new")
                 steps.append("내 경험에서 잘 맞는 경험 %d개를 자동으로 연결했어요" % len(det["linked_source_ids"]))
                 collected = None
                 # 기업 자료 모으기는 바깥 사이트를 부르는 일이라, 위에서 승인을 거친 요청일 때에만 한다(승인을 묻지 않은 길로는 모으지 않는다).
                 # 회사 이름이 아직 없는 것으로 치는 이름은 outbound.py 한 곳(NO_COMPANY_NAMES)에 둔다
                 if _needs_outbound and bool(b.get("collect_intel", True)) and det["company"] not in v3_outbound.NO_COMPANY_NAMES:
                     try:
-                        collected = v3_intel.collect_target_intel(db, det["id"], research_priorities=research_priorities)
+                        collected = v3_intel.collect_target_intel(db, det["id"], research_priorities=research_priorities, browser=approval["browser"],
+                                                                    planner=self._research_planner(det["id"], _tpv))
                         c = collected["counts"]
                         steps.append("DART %d건 · KIND %d건 · 공식 원문 %d건 수집 완료" % (c["dart"], c["kind"], c["fetched_pages"]))
                     except Exception as e:
@@ -1169,9 +1175,9 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
             if n == 3:
                 tid, sub = segs[1], segs[2]
                 if sub == "collect-intel" and method == "POST":
-                    self._require_outbound_approval("target", tid)
-                    # 이 자료 재수집 승인에는 조사 판단용 AI 호출이 없다. 기존 검색 규칙으로만 모은다.
-                    col = v3_intel.collect_target_intel(db, tid)
+                    approval = self._require_outbound_approval("target", tid)
+                    col = v3_intel.collect_target_intel(db, tid, browser=approval["browser"],
+                                                               planner=self._research_planner(tid, approval))
                     return self.send_json(200, {"collected": col, "target": db.get_target_detail(tid)})
                 if sub == "intel-sources" and method == "POST":
                     full_ctype = self.headers.get("Content-Type") or ""
@@ -1596,6 +1602,19 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json(200, {"cancelled": bool(c_run or c_bg)})
 
         raise ApiError(404, "not_found", "지원하지 않는 요청 경로예요.")
+
+    def _research_planner(self, tid, preview):
+        if not preview.get("research_note"):
+            return None
+        def choose(company, role, posting, hits):
+            if not self.server.approvals.is_approved("target", tid, preview["digest"]):
+                return []
+            options = preview["destination"]
+            topics = v3_ai.choose_public_followups(
+                company, role, posting, hits, options, self.server.db.session_workdir("public_research")
+            )
+            return topics if self.server.approvals.is_approved("target", tid, preview["digest"]) else []
+        return choose
 
     def _require_outbound_approval(
         self,
@@ -2568,7 +2587,9 @@ class StudioV3Server(http.server.ThreadingHTTPServer):
         self.restart_allowed = False  # 설치본 launch.py만 켠다.
         self.restart_target = None
         self.restart_scheduled = False
-        v3_rlhf.warm_corpus_cache_async(self.db)
+        # 연습 서버는 실제 자료로 임시 색인을 만들지 않는다. 종료 뒤 캐시 쓰기도 막는다.
+        if not practice:
+            v3_rlhf.warm_corpus_cache_async(self.db)
         super().__init__(("127.0.0.1", port), StudioV3Handler)
 
     def begin_update_request(self):
