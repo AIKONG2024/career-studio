@@ -111,6 +111,40 @@ jobs:
             $blocked = Invoke-WebRequest ($url + 'api/v3/targets/from-url') -Method Post -ContentType 'application/json' -Headers $headers -Body $payload -SkipHttpErrorCheck -TimeoutSec 30 -NoProxy
             $notice = $blocked.Content | ConvertFrom-Json
             if ($blocked.StatusCode -ne 428 -or $notice.code -ne 'need_approval' -or !$notice.preview) { throw 'Missing outbound approval' }
+            if (!$posting.browser_available -or !$notice.preview.browser) { throw 'Missing automatic browser selection' }
+            $testBrowser = @'
+          import pathlib, runpy, sys
+          engine = pathlib.Path(sys.argv[1])
+          launch = runpy.run_path(str(engine / 'tools/release/launch.py'))
+          launch['_studio_server']()
+          import browser_bridge, browser_runtime, research_browser
+          installed = browser_runtime.installed_browsers()
+          assert installed, 'Expected a supported installed browser on the CI machine'
+          # Only the browser tool itself comes from PyPI. Serve an offline page in the test tab.
+          original = browser_bridge.script
+          def local_page(action):
+              js = original(action)
+              js = js.replace('const hosts = new Map();', 'const hosts = new Map([["posting.invalid",true],["www.google.com",true]]);')
+              before = 'const response = await page.goto'
+              assert before in js
+              return js.replace(before, r'''
+                await page.route('**/*',route => route.fulfill({contentType:'text/html; charset=utf-8',
+                  body: ARGS.q ? '<div><a href="https://posting.invalid/job"><h3>Result</h3></a></div>' :
+                    '<button onclick="document.body.append(123456)">\uacf5\uace0 \uc0c1\uc138 \ubcf4\uae30</button><iframe srcdoc="<p>Frame contains deliberately synthetic text for checking a rendered vacancy.</p>"></iframe><script>setTimeout(()=>document.body.append(789012),120)</script>'}))
+                const response = await page.goto''')
+          browser_bridge.script = local_page
+          # Test DNS is deliberately offline. Leave syntax and private-address checks in place.
+          check = research_browser.exp_fetch.check_url
+          research_browser.exp_fetch.check_url = lambda u, **kwargs: check(u, resolve=None)
+          for name in installed:
+              with research_browser.ResearchBrowser(name) as reader:
+                  result = reader._run('fetch', {'url':'https://posting.invalid/job','waitMs':850,'posting':True})
+                  assert all(x in result['text'] for x in ('123456','789012','Frame contains'))
+                  assert reader.search('synthetic')[0]['title']=='Result'
+                  print(name, 'passed dynamic content, frame, expand and search checks')
+          '@
+            $testBrowser | & (Join-Path $bundle 'runtime/python-amd64/python.exe') -X utf8 -B - (Join-Path $bundle 'engine')
+            if ($LASTEXITCODE -ne 0) { throw 'Packaged browser automation failed' }
             Write-Host 'Windows UI, version, style pack, Aside detection and approval checks passed.'
           } finally {
             & (Join-Path $bundle '커리어 스튜디오 끄기.bat')
@@ -144,7 +178,10 @@ jobs:
 
             ## 공고와 기업 자료
 
-            링크로 공고를 읽고 기업 자료를 자동으로 찾으려면 Aside 앱과 명령줄 도구가 필요합니다. 관련 자료를 보내기 전에 승인 화면을 확인하세요. Aside가 없는 컴퓨터에서는 **회사 이름과 공고 직접 입력하기**를 누르세요. 회사 이름만 먼저 저장하고 공고와 기업 자료를 나중에 붙여 넣어도 됩니다.
+            - **링크로 기업 분석 시작**을 누르면 설치된 브라우저를 Aside → Chrome → Edge 순으로 선택합니다. 승인 화면에서 사용할 브라우저와 전송 범위를 확인하세요.
+            - Chrome과 Edge는 로그인 정보가 없는 임시 창에서 공개 페이지만 읽습니다. 처음 사용할 때 PyPI에서 Playwright 도구(약 40~51MB)를 한 번 받습니다. 별도 설치 명령은 필요 없습니다.
+            - 공고와 공개 검색 결과를 토대로 AI가 추가 조사 주제를 최대 두 개 고릅니다. 이 요청에는 개인 경력과 자소서, 로그인 정보를 넣지 않습니다.
+            - 로그인이나 보안 확인이 필요하면 링크를 남겨 두고 **회사 이름과 공고 직접 입력하기**를 이용하세요.
 
             ## 문체 예시 추가하기 (선택)
 
