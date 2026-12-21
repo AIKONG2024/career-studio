@@ -113,7 +113,7 @@ jobs:
             if ($blocked.StatusCode -ne 428 -or $notice.code -ne 'need_approval' -or !$notice.preview) { throw 'Missing outbound approval' }
             if (!$posting.browser_available -or !$notice.preview.browser) { throw 'Missing automatic browser selection' }
             $testBrowser = @'
-          import pathlib, runpy, sys
+          import pathlib, runpy, subprocess, sys
           engine = pathlib.Path(sys.argv[1])
           launch = runpy.run_path(str(engine / 'tools/release/launch.py'))
           launch['_studio_server']()
@@ -122,8 +122,21 @@ jobs:
           assert installed, 'Expected a supported installed browser on the CI machine'
           # Only the browser tool itself comes from PyPI. Serve an offline page in the test tab.
           original = browser_bridge.script
+          # Only the synthetic, offline test can report Playwright errors. Production
+          # must never log a posting URL, private text or the browser environment.
+          call = subprocess.run
+          def diagnostic_run(*args, **options):
+              options['stderr'] = subprocess.PIPE
+              result = call(*args, **options)
+              if result.returncode:
+                  print('Browser driver exit', result.returncode, flush=True)
+                  for line in result.stderr.decode('utf-8', 'replace').splitlines()[:12]:
+                      print('Driver:', line[:250], flush=True)
+              return result
+          subprocess.run = diagnostic_run
           def local_page(action):
               js = original(action)
+              js = js.replace('run().catch(() => {', 'run().catch(err => {console.error(err.stack);')
               js = js.replace('const hosts = new Map();', 'const hosts = new Map([["posting.invalid",true],["www.google.com",true]]);')
               before = 'const response = await page.goto'
               assert before in js
@@ -137,6 +150,7 @@ jobs:
           check = research_browser.exp_fetch.check_url
           research_browser.exp_fetch.check_url = lambda u, **kwargs: check(u, resolve=None)
           for name in installed:
+              print('Testing', name, flush=True)
               with research_browser.ResearchBrowser(name) as reader:
                   result = reader._run('fetch', {'url':'https://posting.invalid/job','waitMs':850,'posting':True})
                   assert all(x in result['text'] for x in ('123456','789012','Frame contains'))
