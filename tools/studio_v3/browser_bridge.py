@@ -9,13 +9,14 @@ ASIDE = Path(__file__).resolve().parents[1] / "aside"
 
 _BOOT = r"""
 const fs = require('node:fs');
+const path = require('node:path');
 const dns = require('node:dns').promises;
 const net = require('node:net');
 const {chromium} = require('./package');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const ARGS = input.args;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-let browser;
+let browser, profile;
 const blocked = new net.BlockList();
 for (const [address, bits] of [['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],
     ['127.0.0.0',8],['169.254.0.0',16],['172.16.0.0',12],['192.168.0.0',16],
@@ -65,12 +66,15 @@ async function preparePosting(page) {
 }
 async function openTab(url) {
   if (!await isPublic(url)) throw Error('blocked');
-  browser = await chromium.launch({executablePath:input.executable,headless:true,chromiumSandbox:true,
-    timeout:16000, args:['--disable-background-networking','--disable-sync','--no-first-run']});
-  const context = await browser.newContext({locale:'ko-KR',acceptDownloads:false,serviceWorkers:'block'});
+  // Windows 임시 경로의 짧은 이름을 풀고, 이번 페이지에서만 쓸 빈 폴더를 명시한다.
+  profile = fs.mkdtempSync(path.join(fs.realpathSync.native(__dirname), 'profile-'));
+  const context = browser = await chromium.launchPersistentContext(profile, {
+    executablePath:input.executable,headless:true,chromiumSandbox:true,
+    locale:'ko-KR',acceptDownloads:false,serviceWorkers:'block',
+    timeout:22000, args:['--disable-background-networking','--disable-sync','--no-first-run']});
   await context.route('**/*', route => guard(route.request(),route));
   await context.routeWebSocket('**/*', ws => ws.close());
-  const page = await context.newPage();
+  const page = context.pages()[0] || await context.newPage();
   context.on('page', p => { if(p!==page) p.close().catch(()=>{}); });
   const response = await page.goto(url,{waitUntil:'domcontentloaded',timeout:23000});
   if (!response || [401,403,429].includes(response.status()) || !await isPublic(page.url()))
@@ -93,6 +97,7 @@ const timer = setTimeout(() => {process.exitCode=2; browser?.close().catch(()=>{
 run().catch(() => {process.exitCode=2;}).finally(async () => {
   clearTimeout(timer);
   if(browser) await browser.close().catch(()=>{});
+  if(profile) fs.rmSync(profile,{recursive:true,force:true,maxRetries:8,retryDelay:150});
 });
 """
 

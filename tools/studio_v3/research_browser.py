@@ -62,7 +62,9 @@ class ResearchBrowser:
         # CLI 개인 설정, API 키, 디버거 옵션, 브라우저 프로필을 넘기지 않는다.
         env = {k: os.environ[k] for k in (
             "PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "SYSTEMROOT",
-            "WINDIR", "TEMP", "TMP", "TMPDIR", "COMSPEC", "LANG"
+            "WINDIR", "TEMP", "TMP", "TMPDIR", "COMSPEC", "LANG", "SYSTEMDRIVE",
+            "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "PROGRAMW6432",
+            "ALLUSERSPROFILE", "PUBLIC", "HOMEDRIVE", "HOMEPATH"
         ) if k in os.environ}
         try:
             data = json.dumps({"executable": executable, "args": args}, ensure_ascii=False).encode()
