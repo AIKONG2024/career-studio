@@ -122,9 +122,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_NOTES: |-
+            ## 설치와 업데이트
+
+            - 처음 설치할 때는 아래 **Assets**에서 Windows는 `Studio-Windows.zip`, Mac은 `Studio-Mac.zip`을 받아 모두 압축 해제하세요. 풀린 폴더에서 **커리어 스튜디오 열기**를 실행하세요.
+            - 이미 설치했다면 **설정 → 업데이트 확인**을 이용하세요. 개인 금고와 문체 예시는 공개 설치 파일에 포함되지 않습니다.
+
+            ## 문체 예시 추가하기 (선택)
+
+            1. 자료를 공유받은 Google 계정으로 [Google Drive 공유 문서함](https://drive.google.com/drive/shared-with-me)을 열고 **커리어 스튜디오 문체 예시** ZIP을 내려받으세요. 파일이 보이지 않으면 계정을 확인하고 전달자에게 권한을 요청하세요.
+            2. 작업을 저장하고 **커리어 스튜디오 끄기**를 실행하세요. 브라우저 탭을 닫아도 프로그램은 계속 실행됩니다.
+            3. 예시 ZIP을 별도 폴더에 풀고, **모범**과 **분석** 두 폴더를 함께 복사하세요.
+            4. 평소 쓰는 **커리어 스튜디오 열기** 파일 옆의 `engine` 폴더에 붙여넣으세요. 기존 자료가 있다면 먼저 따로 보관하세요. 아래 두 파일의 위치를 확인하세요.
+
+               ```text
+               engine/모범/정리/LK.jsonl
+               engine/분석/문항.jsonl
+               ```
+
+            5. 스튜디오를 다시 열고 **도구 → 문체 고르기**에서 목록을 확인하세요. 처음에는 목록을 만드는 데 시간이 걸릴 수 있습니다.
+
+            설정에서 업데이트할 때는 처음 설치한 폴더를 그대로 두세요. 새 폴더에 다시 설치하면 예시도 다시 복사해 주세요. 공유받은 자료는 개인 학습에만 사용하고 재배포하지 마세요.
         run: |
           version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' studio.json)
           test "$(sha256sum studio-engine.zip | cut -d' ' -f1)" = "$(jq -r '.sha256' studio.json)"
           gh release create "v$version" --target "$GITHUB_SHA" --title "커리어 스튜디오 $version" \
-            --notes '처음 설치할 때는 Mac 또는 Windows 파일을 받으세요. 기존 사용자는 설정에서 업데이트를 확인해 주세요. 개인 금고와 문체 예시는 포함하지 않아요.' \
+            --notes "$RELEASE_NOTES" \
             studio.json studio-engine.zip Studio-Mac.zip Studio-Windows.zip
