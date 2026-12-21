@@ -404,6 +404,9 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
   </section>
 
   <section class="card">
+    <h2>공고와 기업 자료 읽기</h2>
+    <p>공고 주소를 붙여 넣고 ‘링크로 기업 분석 시작’을 누르세요. 설치된 브라우저 중 Aside, Chrome, Edge 순으로 선택해요. 승인 전에 사용할 브라우저와 전송 항목을 확인하세요.</p>
+    <p>Chrome과 Edge는 임시 창에서 공개 자료를 읽어요. 처음에는 승인 후 PyPI에서 Playwright 도구를 한 번 받아요(약 40~51MB). 로그인이나 보안 확인이 필요하면 주소를 남겨 두고 직접 입력하세요.</p>
     <h2>업데이트하기</h2>
     <p>새 버전이 뜨면 상단의 업데이트 버튼을 누르세요. 설정에서도 업데이트를 확인할 수 있어요. 로그인이나 Aside 설치는 필요 없어요. 작업을 저장하고 화면에 나온 안내를 따라 주세요.</p>
     <p>연결이 잠시 끊기면 한 번 더 시도해요. 계속 실패하면 <a href="https://github.com/AIKONG2024/career-studio/releases/latest">최신 배포 페이지</a>에서 운영체제에 맞는 설치 ZIP을 받으세요.</p>
