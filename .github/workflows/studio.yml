@@ -76,6 +76,8 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP '스튜디오 설치 시험'
           Expand-Archive -LiteralPath Studio-Windows.zip -DestinationPath $dir
           $bundle = Join-Path $dir '커리어 스튜디오 (Windows)'
+          $runnerHome = $env:USERPROFILE
+          $runnerConfig = $env:APPDATA
           $env:APPDATA = Join-Path $env:RUNNER_TEMP 'studio-settings'
           $env:USERPROFILE = Join-Path $env:RUNNER_TEMP 'studio-home'
           $vault = Join-Path $env:USERPROFILE 'Documents/자소서 금고'
@@ -127,11 +129,13 @@ jobs:
           call = subprocess.run
           def diagnostic_run(*args, **options):
               options['stderr'] = subprocess.PIPE
+              options['env']['DEBUG'] = 'pw:browser'
               result = call(*args, **options)
               if result.returncode:
                   print('Browser driver exit', result.returncode, flush=True)
-                  for line in result.stderr.decode('utf-8', 'replace').splitlines()[:12]:
-                      print('Driver:', line[:250], flush=True)
+                  for line in result.stderr.decode('utf-8', 'replace').splitlines()[:32]:
+                      if '<launching>' not in line:
+                          print('Driver:', line[:250], flush=True)
               return result
           subprocess.run = diagnostic_run
           def local_page(action):
@@ -165,7 +169,18 @@ jobs:
                   failed.append(name)
           assert not failed, failed
           '@
-            $testBrowser | & (Join-Path $bundle 'runtime/python-amd64/python.exe') -X utf8 -B - (Join-Path $bundle 'engine')
+            # The launcher's synthetic home is on a different drive. Browser processes
+            # require a consistent Windows account environment, plus a fresh app profile.
+            $testConfig = $env:APPDATA
+            $testHome = $env:USERPROFILE
+            try {
+              $env:USERPROFILE = $runnerHome
+              $env:APPDATA = $runnerConfig
+              $testBrowser | & (Join-Path $bundle 'runtime/python-amd64/python.exe') -X utf8 -B - (Join-Path $bundle 'engine')
+            } finally {
+              $env:USERPROFILE = $testHome
+              $env:APPDATA = $testConfig
+            }
             if ($LASTEXITCODE -ne 0) { throw 'Packaged browser automation failed' }
             Write-Host 'Windows UI, version, style pack, Aside detection and approval checks passed.'
           } finally {
