@@ -2,6 +2,9 @@
 from email.message import Message
 import hashlib
 import io
+import http.client
+import socket
+import time
 import json
 import os
 from pathlib import Path
@@ -183,3 +186,281 @@ class UpgradeTests(unittest.TestCase):
                 self.assertNotIn("private-detail",str(exc.exception))
                 self.assertEqual(read.call_count,1)
                 self.assertFalse(up.store(self.base).exists())
+
+
+    def test_automatic_check_cached_and_opt_out(self):
+        with patch.object(up, "_bytes", side_effect=self.supply) as fake:
+            state = up.UpdateState(root=self.base, base=self.base)
+            self.assertTrue(state.status()["auto"])
+            state.start()
+            deadline = time.monotonic() + 5
+            while state.status()["busy"] and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertTrue(state.status()["available"])
+            self.assertEqual(fake.call_args_list[0].args[0], "latest/download/studio.json")
+            self.assertEqual(fake.call_count, 1)
+            second = up.UpdateState(root=self.base, base=self.base)
+            second.start()
+            self.assertTrue(second.status()["available"])
+            self.assertEqual(fake.call_count, 1)
+            second.preference(False)
+            disabled = up.UpdateState(root=self.base, base=self.base)
+            disabled.start()
+            self.assertFalse(disabled.status()["auto"])
+            self.assertEqual(fake.call_count, 1)
+            self.assertTrue(disabled.run("check", None)["available"])
+            self.assertEqual(fake.call_count, 2)
+            practice = up.UpdateState(root=self.base, base=self.base, practice=True)
+            practice.start()
+            self.assertFalse(practice.status()["enabled"])
+            with self.assertRaises(up.UpdateError):
+                practice.run("install", self.meta["sha256"])
+            self.assertEqual(fake.call_count, 2)
+
+    def test_failed_auto_check_is_quiet_and_throttled(self):
+        with patch.object(up, "_bytes", side_effect=up.UpdateError("offline")) as fake:
+            state = up.UpdateState(root=self.base, base=self.base)
+            state.start()
+            deadline = time.monotonic() + 5
+            while state.status()["busy"] and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertFalse(state.status()["busy"])
+            self.assertNotIn("available", state.status())
+            up.UpdateState(root=self.base, base=self.base).start()
+            self.assertEqual(fake.call_count, 1)
+
+    def test_corruption_can_be_reinstalled_and_rolls_back(self):
+        with patch.object(up, "_bytes", side_effect=self.supply):
+            self.request("install", self.meta["sha256"])
+            new = up.active_engine(self.base)
+            (new / "tools/studio_v3/server.py").write_text("corrupt")
+            self.assertEqual(up.active_engine(self.base), self.base)
+            self.assertEqual(self.request("install", self.meta["sha256"])["pending"], self.meta["version"])
+            self.assertEqual(up.active_engine(self.base), new)
+            self.assertTrue(up.rollback(self.base, self.meta["sha256"]))
+            self.assertEqual(up.active_engine(self.base), self.base)
+
+    def _http(self, port, path, body=None):
+        con = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+        try:
+            con.request("GET" if body is None else "POST", path,
+                        None if body is None else json.dumps(body),
+                        {"Content-Type": "application/json", "X-Jaso-Studio": "1"})
+            res = con.getresponse()
+            raw = res.read()
+            return res.status, json.loads(raw) if path != "/" else raw
+        finally:
+            con.close()
+
+    def _wait_status(self, port, version=None, timeout=25):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                status, data = self._http(port, "/api/v3/updates/status")
+                if status == 200 and (version is None or data["version"] == version):
+                    return data
+            except (OSError, ValueError, http.client.HTTPException):
+                pass
+            time.sleep(.1)
+        self.fail("synthetic server did not start")
+
+    def _restart_fixture(self, broken=False, practice=False):
+        # 자동 확인은 꺼 두고 두 파일을 합성 응답으로만 제공한다. 실 GitHub 호출 경로가 없다.
+        up._write_json(up.store(self.base), "auto.json", {"enabled": False})
+        if broken:
+            data = io.BytesIO()
+            with zipfile.ZipFile(io.BytesIO(self.payload)) as old, zipfile.ZipFile(data, "w") as out:
+                for info in old.infolist():
+                    payload = old.read(info.filename)
+                    if info.filename == "tools/studio_v3/server.py":
+                        payload += b"\nraise RuntimeError('synthetic startup failure')\n"
+                    out.writestr(info, payload)
+            self.payload = data.getvalue()
+            self.meta.update(size=len(self.payload), sha256=hashlib.sha256(self.payload).hexdigest())
+        (self.folder / "metadata.json").write_text(json.dumps(self.meta))
+        (self.folder / "package.zip").write_bytes(self.payload)
+        with (self.base / "tools/release/upgrade.py").open("a") as f:
+            f.write("\ndef _bytes(asset, limit):\n")
+            f.write("    return Path(" + repr(str(self.folder / "metadata.json")) + ").read_bytes() if asset.endswith('.json') else Path(" + repr(str(self.folder / "package.zip")) + ").read_bytes()\n")
+
+        root = self.folder / "vault"
+        root.mkdir()
+        (root / "금고.json").write_text(json.dumps({"kind": "jaso-vault"}))
+        os.environ["JASO_VAULT"] = str(root)
+        if practice:
+            root = self.folder / "practice"
+            root.mkdir()
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        command = [sys.executable, "-B", str(self.base / "tools/release/launch.py"),
+                   "--root", str(root), "--port", str(port), "--no-open"]
+        log = (self.folder / "launcher.log").open("wb")
+        self.addCleanup(log.close)
+        child = subprocess.Popen(command, stdout=log, stderr=log)
+        def stop():
+            if child.poll() is None:
+                subprocess.run(command[:3] + ["--root", str(root), "--stop"],
+                               stdout=log, stderr=log, timeout=15)
+                try:
+                    child.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    child.terminate()
+                    child.wait(timeout=10)
+        self.addCleanup(stop)
+        return port, root
+
+    def test_one_click_restart_and_same_vault_port(self):
+        port, root = self._restart_fixture()
+        initial = self._wait_status(port)
+        self.assertEqual(initial["version"], "0.0.1")
+        self.assertEqual(self._http(port, "/")[0], 200)
+        tab = "a" * 32
+        self.assertEqual(self._http(port, "/api/v3/updates/session", {"tab": tab})[0], 200)
+        code, result = self._http(port, "/api/v3/updates/check", {})
+        self.assertEqual(code, 200, result)
+        code, result = self._http(port, "/api/v3/updates/install", {"digest": result["digest"]})
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result["pending"], self.meta["version"])
+        marker = root / "synthetic.txt"
+        marker.write_text("same vault")
+        code, result = self._http(port, "/api/v3/updates/restart", {"tab": tab})
+        self.assertEqual(code, 200, result)
+        self.assertTrue(result["restart"], result)
+        latest = self._wait_status(port, self.meta["version"])
+        self.assertNotEqual(initial["instance"], latest["instance"])
+        self.assertEqual(marker.read_text(), "same vault")
+        self.assertTrue((root / "career_db/career.db").is_file())
+
+    def test_multiple_tabs_defer(self):
+        port, _ = self._restart_fixture()
+        self._wait_status(port)
+        for tab in ("a" * 32, "b" * 32):
+            self.assertEqual(self._http(port, "/")[0], 200)
+            self.assertEqual(self._http(port, "/api/v3/updates/session", {"tab": tab})[0], 200)
+        code, result = self._http(port, "/api/v3/updates/install", {"digest": self.meta["sha256"]})
+        self.assertEqual(code, 200, result)
+        code, result = self._http(port, "/api/v3/updates/restart", {"tab": "a" * 32})
+        self.assertEqual(code, 200)
+        self.assertFalse(result["restart"])
+        self.assertIn("다른 창", result["reason"])
+        self.assertEqual(self._wait_status(port)["version"], "0.0.1")
+
+    def test_practice_server_cannot_install(self):
+        port, _ = self._restart_fixture(practice=True)
+        self.assertFalse(self._wait_status(port)["enabled"])
+        self.assertEqual(self._http(port, "/api/v3/updates/install", {"digest": self.meta["sha256"]})[0], 400)
+        self.assertFalse(self._http(port, "/api/v3/updates/restart", {"tab": "a" * 32})[1]["restart"])
+
+    def test_failed_start_reopens_previous_engine(self):
+        port, _ = self._restart_fixture(broken=True)
+        initial = self._wait_status(port)
+        self._http(port, "/")
+        tab = "a" * 32
+        self._http(port, "/api/v3/updates/session", {"tab": tab})
+        self.assertEqual(self._http(port, "/api/v3/updates/install", {"digest": self.meta["sha256"]})[0], 200)
+        code, result = self._http(port, "/api/v3/updates/restart", {"tab": tab})
+        self.assertTrue(result["restart"], result)
+        latest = self._wait_status(port, "0.0.1")
+        self.assertNotEqual(initial["instance"], latest["instance"])
+        self.assertEqual(latest["failed"], self.meta["version"])
+
+
+    def test_running_ai_backup_and_other_requests_defer(self):
+        sys.path.insert(0, str(ROOT / "tools/studio_v3"))
+        self.addCleanup(lambda: sys.path.remove(str(ROOT / "tools/studio_v3")))
+        from studio_v3 import server
+        root = self.folder / "practice"
+        root.mkdir()
+        srv = server.StudioV3Server(port=0, root=root, practice=True)
+        self.addCleanup(srv.server_close)
+        with patch.object(up, "_bytes", side_effect=self.supply):
+            self.request("install", self.meta["sha256"])
+        srv.updates = up.UpdateState(root=self.base, base=self.base)
+        srv.restart_allowed = True
+        srv.update_pages = 1
+        srv.update_tabs = {"a" * 32}
+        srv.update_requests = 1
+        tab = "a" * 32
+        import style_pack
+        for phase in style_pack.ACTIVE_PHASES:
+            with patch.object(style_pack, "status", return_value={"phase": phase}):
+                self.assertIn("문체 예시", srv.prepare_update_restart(tab)["reason"])
+        with patch.object(server.v3_ai.RUNS, "active_count", return_value=1):
+            self.assertIn("AI", srv.prepare_update_restart(tab)["reason"])
+        srv.update_requests = 2
+        self.assertIn("다른 요청", srv.prepare_update_restart(tab)["reason"])
+        srv.update_requests = 1
+        srv.backup.lock.acquire()
+        try:
+            self.assertIn("백업", srv.prepare_update_restart(tab)["reason"])
+        finally:
+            srv.backup.lock.release()
+        self.assertIsNone(srv.restart_target)
+
+    def test_browser_guard_blocks_unsaved_states(self):
+        web = ROOT / "tools/studio_v3/web"
+        code = r"""
+const ts = require('./node_modules/typescript');
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const source = fs.readFileSync('src/components/StudioUpdate.tsx', 'utf8');
+const js = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS, jsx:ts.JsxEmit.ReactJSX}}).outputText;
+let active = '', dialog = false, draft = false, saving = false;
+const module = {exports:{}};
+const guard = Object.fromEntries(['anyConflicted','anyDirty','anyFailed','anyProposalEdit','anyStreaming'].map(key => [key, () => key === active]));
+vm.runInNewContext(js, {
+  exports:module.exports,
+  require: name => name.endsWith('saveGuard') ? guard : {},
+  document:{
+    querySelector: selector => selector.includes('data-save-status') ? saving : dialog,
+    querySelectorAll: () => [{value:draft ? 'synthetic draft' : ''}]
+  }
+});
+const blocker = module.exports.restartBlocker;
+assert.strictEqual(blocker(), '');
+for (const key of Object.keys(guard)) {
+  active = key;
+  assert.ok(blocker(), key);
+}
+active = '';
+saving = true;
+assert.ok(blocker());
+saving = false;
+dialog = true;
+assert.ok(blocker());
+dialog = false;
+draft = true;
+assert.ok(blocker());
+draft = false;
+assert.strictEqual(blocker(), '');
+"""
+        result = subprocess.run(["node", "-e", code], cwd=web, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+    def test_rollback_to_engine_selected_through_legacy_base(self):
+        # 0.2.3 실행기의 runpy 계약: 원본은 유지하고 next.json이 가리키는 판을 연다.
+        data = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(self.payload)) as old, zipfile.ZipFile(data, "w") as out:
+            for info in old.infolist():
+                content = old.read(info.filename)
+                if info.filename == up.CHANNEL:
+                    content = json.dumps({"version": "0.0.2", "repo": up.REPO}).encode()
+                out.writestr(info, content)
+        first = data.getvalue()
+        first_meta = dict(self.meta, version="0.0.2", size=len(first), sha256=hashlib.sha256(first).hexdigest())
+        with patch.object(up, "_bytes", side_effect=lambda asset, limit: json.dumps(first_meta).encode() if asset.endswith(".json") else first):
+            self.request("install", first_meta["sha256"])
+        prior = up.active_engine(self.base)
+        proc = subprocess.run([sys.executable, "-B", str(self.base / "tools/release/launch.py"), "--help"],
+                              capture_output=True, timeout=20)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with patch.object(up, "_bytes", side_effect=self.supply):
+            result = up.request("install", self.meta["sha256"], root=prior, base=self.base)
+        self.assertEqual(result["pending"], self.meta["version"])
+        new = up.active_engine(self.base)
+        self.assertNotEqual(new, prior)
+        (new / "tools/studio_v3/server.py").write_text("bad")
+        self.assertEqual(up.active_engine(self.base), prior)

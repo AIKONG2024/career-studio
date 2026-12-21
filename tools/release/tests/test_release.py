@@ -344,6 +344,13 @@ class ReleaseBuildAndLaunchTests(unittest.TestCase):
         }
         (self.base / "tmp").mkdir()
         port = _free_port()
+        # 실행기 시험에서는 실제 공개 서버에 버전을 묻지 않는다.
+        from release import upgrade
+        from unittest.mock import patch
+        with patch.dict(os.environ, env):
+            prefs = upgrade.store(bdir / "engine")
+            prefs.mkdir(parents=True, exist_ok=True)
+            (prefs / "auto.json").write_text('{"enabled":false}', encoding="utf-8")
 
         # 1) 첫 실행: 열기 파일 실행 → 스튜디오 기동 · 금고 생성 · 묶음 폴더 무변경
         proc = subprocess.Popen(
