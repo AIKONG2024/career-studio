@@ -125,6 +125,7 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
   if (current.external_sites.length > 0) {
     whereParts.push(`바깥 사이트 ${current.external_sites.length}곳`);
   }
+  if (current.browser) whereParts.push(current.browser);
   const whereSummary = whereParts.join(' · ') || dest.agent_name;
   const sendLabelSummary = visibleSends
     .slice(0, 3)
@@ -206,6 +207,13 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
             </div>
           </dl>
 
+          {(current.browser === 'Chrome' || current.browser === 'Edge') && (
+            <p className="outbound-once-hint">
+              공개 페이지는 {current.browser}의 임시 창에서 읽어요. 내 로그인 정보와 방문 기록은 쓰지 않아요.
+              처음 사용하거나 도구를 복구할 때는 PyPI에서 Playwright를 받아요(약 40~51MB).
+            </p>
+          )}
+          {current.research_note && <p className="outbound-once-hint">{current.research_note}</p>}
           <p className="outbound-once-hint">{current.once_note}</p>
 
           {/* 실행 명령과 자세한 목록은 '자세히' 뒤에 배치 */}

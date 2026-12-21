@@ -34,7 +34,7 @@ import { SaveStatusBadge } from './SaveStatusBadge';
 import { TargetIntelCheckBanner } from './TargetIntelCheckBanner';
 import { BrokenAiReply, extractAiReplyIssue, type AiReplyIssue } from './BrokenAiReply';
 import { DashboardSourcePicker } from './DashboardSourcePicker';
-import { ResearchAvailability, ResearchPriorityNote } from './ResearchAvailability';
+import { browserName, type BrowserName, ResearchAvailability, ResearchPriorityNote } from './ResearchAvailability';
 import './TargetsExtra.css';
 
 interface Props {
@@ -44,8 +44,8 @@ interface Props {
   agentId: string;
   theme: ThemeMode;
   autoRun?: boolean;
-  asideAvailable?: boolean;
-  onAsideAvailability?: (available: boolean) => void;
+  researchBrowser?: BrowserName;
+  onResearchBrowser?: (available: BrowserName) => void;
   onConsumedAutoRun?: () => void;
   onReload: () => Promise<void>;
   onGoWrite: () => void;
@@ -68,8 +68,8 @@ export const TargetDashboardView: React.FC<Props> = ({
   agentId,
   theme,
   autoRun,
-  asideAvailable,
-  onAsideAvailability,
+  researchBrowser,
+  onResearchBrowser,
   onConsumedAutoRun,
   onReload,
   onGoWrite,
@@ -369,14 +369,14 @@ export const TargetDashboardView: React.FC<Props> = ({
         const res = await api.collectTargetIntel(reqTargetId);
         if (isStale()) return;
         col = res.collected;
-        if (col) onAsideAvailability?.(col.aside_available);
+        if (col) onResearchBrowser?.(browserName(col));
         // 수집으로 DB의 재료가 바뀌었으므로 화면도 최신 자료로 갱신한 뒤 검토한다.
         await onReload();
         if (isStale()) return;
         const c = col?.counts || { dart: 0, kind: 0, fetched_pages: 0 };
         const firstStep =
-          col && !col.aside_available && !c.fetched_pages
-            ? (col.opendart_enabled ? 'OpenDART에서 받은 자료가 있으면 저장한 공고와 함께 사용해요' : 'Aside가 없어 웹 자료를 받지 못했어요. 저장된 공고와 직접 추가한 자료를 사용해요')
+          col && !browserName(col) && !c.fetched_pages
+            ? (col.opendart_enabled ? 'OpenDART에서 받은 자료가 있으면 저장한 공고와 함께 사용해요' : '브라우저가 없어 웹 자료를 받지 못했어요. 저장된 공고와 직접 추가한 자료를 사용해요')
             : `DART ${c.dart}건 · KIND ${c.kind}건 · 실적·공식 원문 ${c.fetched_pages}건을 모았어요`;
         setSteps([
           firstStep,
@@ -591,6 +591,7 @@ export const TargetDashboardView: React.FC<Props> = ({
 
   return (
     <div className="container">
+      {collected?.browser_notice && <p className="panel" role="status">{collected.browser_notice} 직접 추가한 자료와 수집된 자료는 계속 쓸 수 있어요.</p>}
       {/* 상단 기업 헤더 + 공고 정보 수정 + 분석 & 공시 바로가기 */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14, paddingBottom: 16, borderBottom: '1.5px solid var(--line)' }}>
         <div style={{ minWidth: 0, flex: '1 1 360px' }}>
@@ -642,8 +643,11 @@ export const TargetDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {(asideAvailable === false || (asideAvailable === undefined && collected?.aside_available === false)) && <ResearchAvailability />}
+      {(researchBrowser === '' || (researchBrowser === undefined && collected && !browserName(collected))) && <ResearchAvailability />}
 
+      {Boolean(collected?.research_followups?.length) && (
+        <p style={{ margin: 0, fontSize: 12.5, color: 'var(--soft)' }}>AI가 추가로 고른 조사 주제 · {collected?.research_followups?.join(' · ')}</p>
+      )}
       {collected && 'research_priorities' in collected && <ResearchPriorityNote priorities={collected.research_priorities} />}
 
       {/* 공고 기본 정보 수정 서랍 (URL 오추출·직무군 변경 대응) */}

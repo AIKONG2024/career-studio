@@ -2,15 +2,21 @@ import React from 'react';
 import { Info } from 'lucide-react';
 import { req } from '../api';
 
-export async function checkAsideAvailability(signal?: AbortSignal): Promise<boolean> {
-  const result = await req<{ aside_available: boolean }>('GET', '/targets/from-url', undefined, signal);
-  return result.aside_available;
+export type BrowserName = 'Aside' | 'Chrome' | 'Edge' | '';
+
+export function browserName(value: {browser?: string; aside_available?: boolean}): BrowserName {
+  return value.browser === 'Chrome' || value.browser === 'Edge' || value.browser === 'Aside'
+    ? value.browser : value.aside_available ? 'Aside' : '';
+}
+
+export async function checkResearchBrowser(signal?: AbortSignal): Promise<BrowserName> {
+  return browserName(await req<{browser?: string; aside_available: boolean}>('GET', '/targets/from-url', undefined, signal));
 }
 
 export const ResearchAvailability: React.FC<{ manualEntry?: boolean }> = ({ manualEntry = false }) => (
   <section className="panel" role="status" style={{ background: 'var(--soft-bg)', gap: 6, padding: '12px 14px' }}>
     <strong style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-      <Info size={14} aria-hidden="true" /> Aside를 이 PC에서 찾지 못했어요
+      <Info size={14} aria-hidden="true" /> 공고를 읽을 브라우저를 찾지 못했어요
     </strong>
     <div style={{ fontSize: 12.5, color: 'var(--soft)', lineHeight: 1.6 }}>
       {manualEntry ? '아래 직접 입력을 열고 회사 이름과 공고 본문을 넣어 주세요. 입력한 공고 주소도 함께 저장돼요.' :
@@ -18,8 +24,8 @@ export const ResearchAvailability: React.FC<{ manualEntry?: boolean }> = ({ manu
     </div>
     <details style={{ fontSize: 12.5, color: 'var(--soft)', lineHeight: 1.6 }}>
       <summary style={{ cursor: 'pointer' }}>링크로 공고를 읽고 기업 자료를 자동으로 찾으려면</summary>
-      Aside를 지원하는 컴퓨터에서 앱과 명령줄 도구(aside)를 설치한 뒤 다시 시도해 주세요.
-      설치했는데도 이 안내가 뜨면 PATH에 실행 폴더를 추가하거나 JASO_ASIDE에 실행 파일 경로를 지정하고 스튜디오를 다시 여세요.
+      Aside와 명령줄 도구(aside), Chrome, Edge 중 하나를 설치한 뒤 다시 시도해 주세요.
+      Aside를 설치했는데도 이 안내가 뜨면 PATH에 실행 폴더를 추가하거나 JASO_ASIDE에 실행 파일 경로를 지정하고 스튜디오를 다시 여세요.
     </details>
   </section>
 );

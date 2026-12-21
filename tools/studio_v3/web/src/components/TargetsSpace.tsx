@@ -22,7 +22,7 @@ import { useTargetLocationSync } from '../utils/locationMemory';
 import { subscribeNavigateToRun } from '../utils/bgRunsStore';
 import type { SourceItem, TargetItem, ThemeMode, V3Settings } from '../types';
 import { TargetDashboardView } from './TargetDashboardView';
-import { checkAsideAvailability, ResearchAvailability } from './ResearchAvailability';
+import { browserName, type BrowserName, checkResearchBrowser, ResearchAvailability } from './ResearchAvailability';
 import { TargetListCard } from './TargetListCard';
 import { ProposalUndoBanner } from './ProposalUndoBanner';
 import { TargetWriteView } from './TargetWriteView';
@@ -79,7 +79,7 @@ export const TargetsSpace: React.FC<Props> = ({
   const [urlInput, setUrlInput] = useState('');
   const [urlError, setUrlError] = useState('');
   const [fetchFailed, setFetchFailed] = useState(false);
-  const [asideAvailable, setAsideAvailable] = useState<boolean>();
+  const [researchBrowser, setResearchBrowser] = useState<BrowserName>();
   const [showManual, setShowManual] = useState(false);
   const [confirmHint, setConfirmHint] = useState('');
   const [company, setCompany] = useState('');
@@ -98,8 +98,8 @@ export const TargetsSpace: React.FC<Props> = ({
 
   useEffect(() => {
     const controller = new AbortController();
-    checkAsideAvailability(controller.signal).then(value => {
-      if (!controller.signal.aborted) setAsideAvailable(prev => prev ?? value);
+    checkResearchBrowser(controller.signal).then(value => {
+      if (!controller.signal.aborted) setResearchBrowser(prev => prev ?? value);
     }).catch(() => {});
     return () => {
       controller.abort();
@@ -209,7 +209,7 @@ export const TargetsSpace: React.FC<Props> = ({
       }
     }
     setCreating(true);
-    const manualOnly = mode === 'manual' && !postingText.trim() && (!effectiveUrl || fetchFailed || asideAvailable === false);
+    const manualOnly = mode === 'manual' && !postingText.trim() && (!effectiveUrl || fetchFailed || researchBrowser === '');
     setCreateSteps(
       manualOnly
         ? ['지원할 곳을 저장하고 있어요…']
@@ -231,10 +231,10 @@ export const TargetsSpace: React.FC<Props> = ({
     try {
       if (mode === 'url') {
         // 설치 상태만 로컬 서버에 확인한다. 실패하면 정상 승인·수집 절차를 그대로 이용한다.
-        const available = await checkAsideAvailability(abortCtrl.signal).catch(() => undefined);
+        const available = await checkResearchBrowser(abortCtrl.signal).catch(() => undefined);
         if (abortCtrl.signal.aborted) return;
-        if (available !== undefined) setAsideAvailable(available);
-        if (available === false) {
+        if (available !== undefined) setResearchBrowser(available);
+        if (available === '') {
           setShowManual(true);
           setFetchFailed(true);
           setConfirmHint('공고 주소는 그대로 두었어요. 회사명과 공고 본문을 입력해 등록하거나 설치 후 링크로 다시 시작해 주세요.');
@@ -284,7 +284,7 @@ export const TargetsSpace: React.FC<Props> = ({
       if (res.needs_confirm && res.extracted) {
         setShowManual(true);
         setFetchFailed(Boolean(res.fetch_failed));
-        if ('aside_available' in res && res.aside_available === false) setAsideAvailable(false);
+        if (res.browser !== undefined || res.aside_available !== undefined) setResearchBrowser(browserName(res));
         setConfirmHint(res.extracted.hint || '회사명을 확인해 입력해 주세요.');
         setCompany(prev => res.extracted?.company || prev);
         setRole(prev => res.extracted?.role || prev);
@@ -307,7 +307,7 @@ export const TargetsSpace: React.FC<Props> = ({
       setActiveId(res.target.id);
       setStep('dashboard');
       setAutoRunId(res.collected ? res.target.id : null);
-      if (res.collected) setAsideAvailable(res.collected.aside_available);
+      if (res.collected) setResearchBrowser(browserName(res.collected));
       setUrlInput('');
       setUrlError('');
       setFetchFailed(false);
@@ -507,8 +507,8 @@ export const TargetsSpace: React.FC<Props> = ({
               agentId={agentId}
               theme={theme}
               autoRun={autoRunId === detail.id}
-              asideAvailable={asideAvailable}
-              onAsideAvailability={setAsideAvailable}
+              researchBrowser={researchBrowser}
+              onResearchBrowser={setResearchBrowser}
               onConsumedAutoRun={() => setAutoRunId(null)}
               onReload={reloadActive}
               onGoWrite={() => setStep('write')}
@@ -547,17 +547,17 @@ export const TargetsSpace: React.FC<Props> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span className="pill pill-accent">
-              <Globe size={11} aria-hidden="true" /> {asideAvailable === false ? '공고 직접 입력' : 'DART(금융감독원 전자공시) · KIND(거래소 공시) · IR(투자자 정보) 자동 분석'}
+              <Globe size={11} aria-hidden="true" /> {researchBrowser === '' ? '공고 직접 입력' : (researchBrowser ? researchBrowser + '로 공고 읽기' : '공고와 기업 자료 조사')}
             </span>
             <span style={{ fontSize: 12, color: 'var(--mute)' }}>
               내 경험 {sources.length}개 가운데 맞는 경험을 자동으로 골라 연결해요
             </span>
           </div>
           <h1 className="display-title" style={{ margin: '4px 0 0', fontSize: 22 }}>
-            {asideAvailable === false ? '지원할 회사와 공고를 입력하세요' : '지원할 공고 링크만 붙여 넣으세요'}
+            {researchBrowser === '' ? '지원할 회사와 공고를 입력하세요' : '지원할 공고 링크만 붙여 넣으세요'}
           </h1>
           <p style={{ margin: 0, fontSize: 13.5, color: 'var(--soft)' }}>
-            {asideAvailable === false ? '회사 이름만 먼저 저장하고, 공고와 기업 자료는 나중에 추가해도 돼요.' : '회사 이름·직무·마감일 정리부터 공시·실적 기반 기업 분석, 맞춤 이력서·포트폴리오 초안까지 한 번에 준비해요.'}
+            {researchBrowser === '' ? '회사 이름만 먼저 저장하고, 공고와 기업 자료는 나중에 추가해도 돼요.' : '회사 이름·직무·마감일 정리부터 공시·실적 기반 기업 분석, 맞춤 이력서·포트폴리오 초안까지 한 번에 준비해요.'}
           </p>
         </div>
 
@@ -601,7 +601,12 @@ export const TargetsSpace: React.FC<Props> = ({
           </button>
         </div>
 
-        {asideAvailable === false && <ResearchAvailability manualEntry />}
+        {researchBrowser === '' && <ResearchAvailability manualEntry />}
+        {(researchBrowser === 'Chrome' || researchBrowser === 'Edge') && (
+          <span style={{ fontSize: 12.5, color: 'var(--soft)' }}>
+            {researchBrowser}의 임시 창에서 공개 자료를 읽어요. 처음에는 승인 후 Playwright를 한 번 받아요(약 40~51MB).
+          </span>
+        )}
 
         {urlError && (
           <div
