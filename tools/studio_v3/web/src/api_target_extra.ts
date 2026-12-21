@@ -14,6 +14,8 @@ export interface FromUrlPayload {
 export interface FromUrlResult {
   needs_confirm?: boolean;
   fetch_failed?: boolean;
+  browser?: string;
+  aside_available?: boolean;
   extracted?: {
     url?: string;
     company?: string;

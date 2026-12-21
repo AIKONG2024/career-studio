@@ -159,6 +159,10 @@ export interface CollectedBundle {
   company: string;
   collected_at: string;
   aside_available: boolean;
+  browser?: string;
+  browser_available?: boolean;
+  browser_notice?: string;
+  research_followups?: string[];
   opendart_enabled: boolean;
   opendart_note?: string;
   dart_url: string;

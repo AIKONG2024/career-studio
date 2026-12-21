@@ -69,6 +69,8 @@ export interface OutboundPreview {
   request_total_chars?: number;
   not_sent: string[];
   extra_calls: OutboundExtraCalls;
+  browser?: string;
+  research_note?: string;
   external_sites: OutboundSiteItem[];
   can: string;
   once_note: string;
