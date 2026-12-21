@@ -149,13 +149,21 @@ jobs:
           # Test DNS is deliberately offline. Leave syntax and private-address checks in place.
           check = research_browser.exp_fetch.check_url
           research_browser.exp_fetch.check_url = lambda u, **kwargs: check(u, resolve=None)
+          failed = []
           for name in installed:
               print('Testing', name, flush=True)
-              with research_browser.ResearchBrowser(name) as reader:
-                  result = reader._run('fetch', {'url':'https://posting.invalid/job','waitMs':850,'posting':True})
-                  assert all(x in result['text'] for x in ('123456','789012','Frame contains'))
-                  assert reader.search('synthetic')[0]['title']=='Result'
-                  print(name, 'passed dynamic content, frame, expand and search checks')
+              try:
+                  with research_browser.ResearchBrowser(name) as reader:
+                      result = reader._run('fetch', {'url':'https://posting.invalid/job','waitMs':850,'posting':True})
+                      assert all(x in result['text'] for x in ('123456','789012','Frame contains'))
+                      assert not list(reader._node.parent.glob('profile-*'))
+                      assert reader.search('synthetic')[0]['title']=='Result'
+                      assert not list(reader._node.parent.glob('profile-*'))
+                      print(name, 'passed dynamic content, frame, expand and search checks and profile cleanup')
+              except Exception as error:
+                  print('Browser test failed:', name, type(error).__name__, flush=True)
+                  failed.append(name)
+          assert not failed, failed
           '@
             $testBrowser | & (Join-Path $bundle 'runtime/python-amd64/python.exe') -X utf8 -B - (Join-Path $bundle 'engine')
             if ($LASTEXITCODE -ne 0) { throw 'Packaged browser automation failed' }
