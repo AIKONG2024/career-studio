@@ -5,7 +5,6 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Building2,
-  Check,
   ChevronDown,
   ChevronRight,
   Globe,
@@ -23,6 +22,7 @@ import { useTargetLocationSync } from '../utils/locationMemory';
 import { subscribeNavigateToRun } from '../utils/bgRunsStore';
 import type { SourceItem, TargetItem, ThemeMode, V3Settings } from '../types';
 import { TargetDashboardView } from './TargetDashboardView';
+import { checkAsideAvailability, ResearchAvailability } from './ResearchAvailability';
 import { TargetListCard } from './TargetListCard';
 import { ProposalUndoBanner } from './ProposalUndoBanner';
 import { TargetWriteView } from './TargetWriteView';
@@ -79,6 +79,7 @@ export const TargetsSpace: React.FC<Props> = ({
   const [urlInput, setUrlInput] = useState('');
   const [urlError, setUrlError] = useState('');
   const [fetchFailed, setFetchFailed] = useState(false);
+  const [asideAvailable, setAsideAvailable] = useState<boolean>();
   const [showManual, setShowManual] = useState(false);
   const [confirmHint, setConfirmHint] = useState('');
   const [company, setCompany] = useState('');
@@ -88,7 +89,6 @@ export const TargetsSpace: React.FC<Props> = ({
   const [questionsRaw, setQuestionsRaw] = useState('');
   const [creating, setCreating] = useState(false);
   const [createSteps, setCreateSteps] = useState<string[]>([]);
-  const [createStepIdx, setCreateStepIdx] = useState(0);
   const [createElapsed, setCreateElapsed] = useState(0);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
@@ -97,7 +97,12 @@ export const TargetsSpace: React.FC<Props> = ({
   const createAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+    checkAsideAvailability(controller.signal).then(value => {
+      if (!controller.signal.aborted) setAsideAvailable(prev => prev ?? value);
+    }).catch(() => {});
     return () => {
+      controller.abort();
       createAbortRef.current?.abort();
     };
   }, []);
@@ -105,19 +110,12 @@ export const TargetsSpace: React.FC<Props> = ({
   useEffect(() => {
     if (!creating) {
       setCreateElapsed(0);
-      setCreateStepIdx(0);
       return;
     }
     const t0 = Date.now();
     const timer = window.setInterval(() => {
       const sec = Math.floor((Date.now() - t0) / 1000);
       setCreateElapsed(sec);
-      setCreateStepIdx((prev) => {
-        if (createSteps.length <= 1) return 0;
-        if (sec >= 18 && createSteps.length >= 3) return 2;
-        if (sec >= 4 && createSteps.length >= 2) return 1;
-        return prev;
-      });
     }, 500);
     return () => window.clearInterval(timer);
   }, [creating, createSteps.length]);
@@ -201,8 +199,8 @@ export const TargetsSpace: React.FC<Props> = ({
       onNotify('회사명이나 공고 본문을 입력해 주세요.', true);
       return;
     }
-    const effectiveUrl = mode === 'manual' && (ignoreUrl || fetchFailed) ? '' : urlInput.trim();
-    if (mode === 'manual' && effectiveUrl && !postingText.trim()) {
+    const effectiveUrl = mode === 'manual' && ignoreUrl ? '' : urlInput.trim();
+    if (mode === 'manual' && effectiveUrl) {
       const checked = validatePostingUrl(effectiveUrl);
       if (!checked.ok) {
         setUrlError(checked.error);
@@ -211,32 +209,45 @@ export const TargetsSpace: React.FC<Props> = ({
       }
     }
     setCreating(true);
-    const manualOnly = mode === 'manual' && !effectiveUrl && !postingText.trim();
+    const manualOnly = mode === 'manual' && !postingText.trim() && (!effectiveUrl || fetchFailed || asideAvailable === false);
     setCreateSteps(
       manualOnly
         ? ['지원할 곳을 저장하고 있어요…']
         : mode === 'url'
           ? [
-              '1단계 · 공고 주소를 열고 회사·직무·마감일을 뽑고 있어요',
-              '2단계 · DART(전자공시) · KIND(거래소 공시)와 최근 실적·IR(투자자 정보) 자료를 모으고 있어요',
-              '3단계 · 기업 분석과 연결할 경험을 준비하고 있어요',
+              '공고 원문에서 회사·직무·마감일 확인 (필요 시 AI 판독과 조사 목적 선택)',
+              'DART(전자공시) · KIND(거래소 공시)와 최근 실적·IR(투자자 정보) 수집',
+              '기업 분석과 연결할 경험 준비',
             ]
           : [
-              '1단계 · 붙여 넣은 공고 글에서 회사·직무·문항을 정리하고 있어요',
-              '2단계 · DART(전자공시) · KIND(거래소 공시)와 최근 실적·IR(투자자 정보) 자료를 모으고 있어요',
-              '3단계 · 기업 분석을 준비하고 있어요',
+              '붙여 넣은 공고 글에서 회사·직무·문항 확인',
+              'DART(전자공시) · KIND(거래소 공시)와 최근 실적·IR(투자자 정보) 수집',
+              '기업 분석 준비',
             ]
     );
-    setCreateStepIdx(0);
     setCreateElapsed(0);
     const abortCtrl = new AbortController();
     createAbortRef.current = abortCtrl;
     try {
+      if (mode === 'url') {
+        // 설치 상태만 로컬 서버에 확인한다. 실패하면 정상 승인·수집 절차를 그대로 이용한다.
+        const available = await checkAsideAvailability(abortCtrl.signal).catch(() => undefined);
+        if (abortCtrl.signal.aborted) return;
+        if (available !== undefined) setAsideAvailable(available);
+        if (available === false) {
+          setShowManual(true);
+          setFetchFailed(true);
+          setConfirmHint('공고 주소는 그대로 두었어요. 회사명과 공고 본문을 입력해 등록하거나 설치 후 링크로 다시 시작해 주세요.');
+          window.setTimeout(() => companyInputRef.current?.focus(), 60);
+          return;
+        }
+      }
       if (manualOnly) {
         const created = await api.createTarget({
           company: company.trim(),
           role: role.trim(),
           deadline: deadline.trim(),
+          url: effectiveUrl || undefined,
           questions_raw: questionsRaw.trim(),
         });
         await onRefreshTargets();
@@ -273,12 +284,13 @@ export const TargetsSpace: React.FC<Props> = ({
       if (res.needs_confirm && res.extracted) {
         setShowManual(true);
         setFetchFailed(Boolean(res.fetch_failed));
+        if ('aside_available' in res && res.aside_available === false) setAsideAvailable(false);
         setConfirmHint(res.extracted.hint || '회사명을 확인해 입력해 주세요.');
-        setCompany(res.extracted.company || '');
-        setRole(res.extracted.role || '');
-        setDeadline(res.extracted.deadline || '');
-        setPostingText(res.extracted.posting_text || '');
-        setQuestionsRaw(res.extracted.questions_raw || '');
+        setCompany(prev => res.extracted?.company || prev);
+        setRole(prev => res.extracted?.role || prev);
+        setDeadline(prev => res.extracted?.deadline || prev);
+        setPostingText(prev => res.extracted?.posting_text || prev);
+        setQuestionsRaw(prev => res.extracted?.questions_raw || prev);
         window.setTimeout(() => companyInputRef.current?.focus(), 60);
         onNotify(
           res.extracted.posting_text
@@ -294,7 +306,8 @@ export const TargetsSpace: React.FC<Props> = ({
       focusDetailRef.current = true;
       setActiveId(res.target.id);
       setStep('dashboard');
-      setAutoRunId(res.target.id);
+      setAutoRunId(res.collected ? res.target.id : null);
+      if (res.collected) setAsideAvailable(res.collected.aside_available);
       setUrlInput('');
       setUrlError('');
       setFetchFailed(false);
@@ -305,7 +318,7 @@ export const TargetsSpace: React.FC<Props> = ({
       setPostingText('');
       setQuestionsRaw('');
       setShowManual(false);
-      onNotify(`${res.target.company} 등록을 마쳤어요. 기업 분석을 시작해요.`);
+      onNotify(res.collected ? `${res.target.company} 등록을 마쳤어요. 기업 분석을 시작해요.` : `${res.target.company} 등록을 마쳤어요. 기업 분석 화면에서 자료를 모을 수 있어요.`);
     } catch (e: any) {
       if (e?.name === 'AbortError' || abortCtrl.signal.aborted) {
         onNotify('공고 등록을 중단했어요. 입력한 내용은 그대로 남아 있어요.');
@@ -329,12 +342,12 @@ export const TargetsSpace: React.FC<Props> = ({
   };
 
   const handleCreateWithoutUrl = () => {
-    setUrlInput('');
-    setUrlError('');
-    setFetchFailed(false);
     if (company.trim() || postingText.trim()) {
       void handleCreate('manual', true);
     } else {
+      setUrlInput('');
+      setUrlError('');
+      setFetchFailed(false);
       setConfirmHint('주소 칸을 비웠어요. 회사 이름이나 공고 본문을 적은 뒤 아래 단추를 눌러 만들어 주세요.');
       window.setTimeout(() => companyInputRef.current?.focus(), 40);
     }
@@ -494,6 +507,8 @@ export const TargetsSpace: React.FC<Props> = ({
               agentId={agentId}
               theme={theme}
               autoRun={autoRunId === detail.id}
+              asideAvailable={asideAvailable}
+              onAsideAvailability={setAsideAvailable}
               onConsumedAutoRun={() => setAutoRunId(null)}
               onReload={reloadActive}
               onGoWrite={() => setStep('write')}
@@ -532,17 +547,17 @@ export const TargetsSpace: React.FC<Props> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span className="pill pill-accent">
-              <Globe size={11} aria-hidden="true" /> DART(금융감독원 전자공시) · KIND(거래소 공시) · IR(투자자 정보) 자동 분석
+              <Globe size={11} aria-hidden="true" /> {asideAvailable === false ? '공고 직접 입력' : 'DART(금융감독원 전자공시) · KIND(거래소 공시) · IR(투자자 정보) 자동 분석'}
             </span>
             <span style={{ fontSize: 12, color: 'var(--mute)' }}>
               내 경험 {sources.length}개 가운데 맞는 경험을 자동으로 골라 연결해요
             </span>
           </div>
           <h1 className="display-title" style={{ margin: '4px 0 0', fontSize: 22 }}>
-            지원할 공고 링크만 붙여 넣으세요
+            {asideAvailable === false ? '지원할 회사와 공고를 입력하세요' : '지원할 공고 링크만 붙여 넣으세요'}
           </h1>
           <p style={{ margin: 0, fontSize: 13.5, color: 'var(--soft)' }}>
-            회사 이름·직무·마감일 정리부터 공시·실적 기반 기업 분석, 맞춤 이력서·포트폴리오 초안까지 한 번에 준비해요.
+            {asideAvailable === false ? '회사 이름만 먼저 저장하고, 공고와 기업 자료는 나중에 추가해도 돼요.' : '회사 이름·직무·마감일 정리부터 공시·실적 기반 기업 분석, 맞춤 이력서·포트폴리오 초안까지 한 번에 준비해요.'}
           </p>
         </div>
 
@@ -586,6 +601,8 @@ export const TargetsSpace: React.FC<Props> = ({
           </button>
         </div>
 
+        {asideAvailable === false && <ResearchAvailability manualEntry />}
+
         {urlError && (
           <div
             role="alert"
@@ -606,7 +623,7 @@ export const TargetsSpace: React.FC<Props> = ({
           <div className="live-steps" role="status" aria-live="polite">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <strong style={{ fontSize: 12.5, color: 'var(--ink)' }}>
-                공고를 등록하고 있어요 ({createElapsed}초 지남 · 보통 30초~1분 정도 걸려요)
+                공고 등록 요청 중 ({createElapsed}초 지남)
               </strong>
               <button
                 type="button"
@@ -616,17 +633,11 @@ export const TargetsSpace: React.FC<Props> = ({
                 <X size={12} aria-hidden="true" /> 중단하기
               </button>
             </div>
-            {createSteps.map((stepText, idx) => (
-              <div key={stepText} style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: idx > createStepIdx ? 0.55 : 1 }}>
-                {idx < createStepIdx ? (
-                  <Check size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} aria-hidden="true" />
-                ) : idx === createStepIdx ? (
-                  <span className="stream-dot" aria-hidden="true" />
-                ) : (
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', border: '1.5px solid var(--rule-strong)', display: 'inline-block', margin: '0 3px', flexShrink: 0 }} aria-hidden="true" />
-                )}
-                <span>{stepText}</span>
-              </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="stream-dot" aria-hidden="true" /> 승인과 자료 수집이 끝날 때까지 기다려 주세요.
+            </div>
+            {createSteps.map(stepText => (
+              <div key={stepText} style={{ fontSize: 12.5, paddingLeft: 16, color: 'var(--soft)' }}>{stepText}</div>
             ))}
           </div>
         )}
@@ -640,7 +651,7 @@ export const TargetsSpace: React.FC<Props> = ({
             onClick={() => setShowManual((v) => !v)}
           >
             {showManual ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            로그인이 필요한 공고이거나 링크가 없다면 직접 입력하기
+            회사 이름과 공고 직접 입력하기
           </button>
 
           {showManual && (
@@ -769,6 +780,11 @@ export const TargetsSpace: React.FC<Props> = ({
                 </div>
               </div>
 
+              {fetchFailed && urlInput.trim() && (
+                <p style={{ margin: 0, fontSize: 12.5, color: 'var(--soft)' }}>
+                  아래 등록 단추를 누르면 입력한 공고 주소도 함께 저장해요.
+                </p>
+              )}
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                 <button
                   type="button"

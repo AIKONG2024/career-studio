@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Database, KeyRound, Sparkles, User, X } from 'lucide-react';
 import { api } from '../api';
-import { StudioUpdate } from './StudioUpdate';
+import { StudioUpdate, type StudioUpdateController } from './StudioUpdate';
 import { formatSaveError } from '../utils/saveGuard';
 import { DartKeySection, type SettingsWithDartFlag } from './DartKeySection';
 import {
@@ -28,6 +28,7 @@ import { AiAgentPickerSection, emitAgentsUpdated } from './AiSetupGuidePanel';
 
 interface Props {
   open: boolean;
+  studioUpdate?: StudioUpdateController;
   settings: V3Settings;
   agents: AgentInfo[];
   dbDir: string;
@@ -50,6 +51,7 @@ export const SettingsModal: React.FC<Props> = (props) =>
 
 const SettingsDialog: React.FC<Props> = ({
   open,
+  studioUpdate,
   settings,
   agents,
   dbDir,
@@ -331,7 +333,7 @@ const SettingsDialog: React.FC<Props> = ({
           {/* 승인한 작업 목록 · 취소 */}
           <ApprovedWorkSection open={open} onNotify={onNotify} />
 
-          <StudioUpdate />
+          {studioUpdate && <StudioUpdate update={studioUpdate} />}
 
           {/* 내 자료 자동 백업 */}
           <BackupSettingsSection open={open} onNotify={onNotify} />

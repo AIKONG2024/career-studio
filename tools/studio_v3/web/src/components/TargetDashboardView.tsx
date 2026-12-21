@@ -34,6 +34,7 @@ import { SaveStatusBadge } from './SaveStatusBadge';
 import { TargetIntelCheckBanner } from './TargetIntelCheckBanner';
 import { BrokenAiReply, extractAiReplyIssue, type AiReplyIssue } from './BrokenAiReply';
 import { DashboardSourcePicker } from './DashboardSourcePicker';
+import { ResearchAvailability, ResearchPriorityNote } from './ResearchAvailability';
 import './TargetsExtra.css';
 
 interface Props {
@@ -43,6 +44,8 @@ interface Props {
   agentId: string;
   theme: ThemeMode;
   autoRun?: boolean;
+  asideAvailable?: boolean;
+  onAsideAvailability?: (available: boolean) => void;
   onConsumedAutoRun?: () => void;
   onReload: () => Promise<void>;
   onGoWrite: () => void;
@@ -65,6 +68,8 @@ export const TargetDashboardView: React.FC<Props> = ({
   agentId,
   theme,
   autoRun,
+  asideAvailable,
+  onAsideAvailability,
   onConsumedAutoRun,
   onReload,
   onGoWrite,
@@ -343,11 +348,11 @@ export const TargetDashboardView: React.FC<Props> = ({
     setIntelReplyIssue(null);
     setRequestExclusions([]);
     const existingSources = (collected?.sources || []).filter((s: any) => !s?.other_company);
-    const willReuse = Boolean(reuseCollected && existingSources.length > 0);
+    const willReuse = Boolean(reuseCollected && collected);
     setSteps(
       willReuse
         ? [
-            `모아 둔 기업 자료 ${existingSources.length}건을 그대로 써요 (새로 모으지 않아요)`,
+            existingSources.length ? `모아 둔 기업 자료 ${existingSources.length}건을 그대로 써요` : '공고 본문과 현재 확보된 자료를 사용해요',
             'AI에게 보낼 자료를 확인해 주세요.',
           ]
         : ['DART · KIND 공시와 최근 실적 · 공식 IR 자료를 모으고 있어요…']
@@ -364,13 +369,14 @@ export const TargetDashboardView: React.FC<Props> = ({
         const res = await api.collectTargetIntel(reqTargetId);
         if (isStale()) return;
         col = res.collected;
+        if (col) onAsideAvailability?.(col.aside_available);
         // 수집으로 DB의 재료가 바뀌었으므로 화면도 최신 자료로 갱신한 뒤 검토한다.
         await onReload();
         if (isStale()) return;
         const c = col?.counts || { dart: 0, kind: 0, fetched_pages: 0 };
         const firstStep =
           col && !col.aside_available && !c.fetched_pages
-            ? '웹 자동 수집 도구(Aside)가 없어 공고 글과 OpenDART 자료를 모아 두었어요'
+            ? (col.opendart_enabled ? 'OpenDART에서 받은 자료가 있으면 저장한 공고와 함께 사용해요' : 'Aside가 없어 웹 자료를 받지 못했어요. 저장된 공고와 직접 추가한 자료를 사용해요')
             : `DART ${c.dart}건 · KIND ${c.kind}건 · 실적·공식 원문 ${c.fetched_pages}건을 모았어요`;
         setSteps([
           firstStep,
@@ -489,7 +495,7 @@ export const TargetDashboardView: React.FC<Props> = ({
     if (autoRun && !autoRanRef.current && !intel && !running) {
       autoRanRef.current = true;
       onConsumedAutoRun?.();
-      runAnalysis(Boolean(collected && (collected.sources || []).length > 0));
+      runAnalysis(Boolean(collected));
     }
   }, [autoRun, intel, running]);
 
@@ -635,6 +641,10 @@ export const TargetDashboardView: React.FC<Props> = ({
           <a href={sminfoUrl} target="_blank" rel="noreferrer" className="btn sm" style={{ minHeight: 28 }} title="비상장·중소기업 현황정보시스템(SMINFO)">SMINFO <ExternalLink size={10} aria-hidden="true" /></a>
         </div>
       </div>
+
+      {(asideAvailable === false || (asideAvailable === undefined && collected?.aside_available === false)) && <ResearchAvailability />}
+
+      {collected && 'research_priorities' in collected && <ResearchPriorityNote priorities={collected.research_priorities} />}
 
       {/* 공고 기본 정보 수정 서랍 (URL 오추출·직무군 변경 대응) */}
       {editingMeta && (
@@ -811,13 +821,13 @@ export const TargetDashboardView: React.FC<Props> = ({
             <button type="button" className="fix4b-btn" onClick={openUserAdder}>
               <Plus size={13} aria-hidden="true" /> 내가 찾은 자료 먼저 더하기
             </button>
-            {collectedMatchedCount > 0 ? (
+            {collected ? (
               <>
                 <button type="button" className="fix4b-btn" onClick={() => runAnalysis(false)}>
                   <RefreshCw size={12} aria-hidden="true" /> 자료부터 새로 모으기
                 </button>
                 <button type="button" className="btn solid" onClick={() => runAnalysis(true)}>
-                  <Sparkles size={13} aria-hidden="true" /> 모아 둔 자료로 기업 분석 시작
+                  <Sparkles size={13} aria-hidden="true" /> {collectedMatchedCount > 0 ? '모아 둔 자료로 기업 분석 시작' : '현재 자료로 기업 분석 시작'}
                 </button>
               </>
             ) : (

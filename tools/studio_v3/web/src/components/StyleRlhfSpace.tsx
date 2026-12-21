@@ -16,6 +16,7 @@ import { api } from '../api';
 import { formatYearSeason, rlhfExtraApi, type ExtendedRlhfProfile } from '../api_rlhf';
 import { formatSaveError } from '../utils/saveGuard';
 import { StyleProfilePanel } from './StyleProfilePanel';
+import { StylePackDownload } from './StylePackDownload';
 import type { CorpusDetail, CorpusListResponse, RlhfHighlight, RlhfHighlightTag } from '../types';
 import './StyleRlhfSpace.css';
 
@@ -63,6 +64,7 @@ export const StyleRlhfSpace: React.FC<Props> = ({ onNotify }) => {
 
   const detailRef = useRef<CorpusDetail | null>(null);
   const memoDraftRef = useRef('');
+  const listRequest = useRef(0);
   detailRef.current = detail;
   memoDraftRef.current = memoDraft;
 
@@ -77,6 +79,7 @@ export const StyleRlhfSpace: React.FC<Props> = ({ onNotify }) => {
 
   const loadList = useCallback(
     async (targetPage = page, selectFirstIfNone = true) => {
+      const request = ++listRequest.current;
       setListLoading(true);
       setListError('');
       try {
@@ -91,6 +94,7 @@ export const StyleRlhfSpace: React.FC<Props> = ({ onNotify }) => {
           page: targetPage,
           page_size: 24,
         });
+        if (request !== listRequest.current) return;
         setListData(res);
         if (selectFirstIfNone && res.items.length > 0) {
           setActiveKey((prev) => (prev && res.items.some((x) => x.item_key === prev) ? prev : res.items[0].item_key));
@@ -99,11 +103,12 @@ export const StyleRlhfSpace: React.FC<Props> = ({ onNotify }) => {
           setDetail(null);
         }
       } catch (e: any) {
+        if (request !== listRequest.current) return;
         const msg = e?.message || '합격 글 목록을 불러오지 못했어요.';
         setListError(msg);
         onNotify(msg, true);
       } finally {
-        setListLoading(false);
+        if (request === listRequest.current) setListLoading(false);
       }
     },
     [page, roleGroup, qtype, year, subtitle, status, searchQuery, sort, onNotify]
@@ -276,6 +281,7 @@ export const StyleRlhfSpace: React.FC<Props> = ({ onNotify }) => {
     const onKey = (e: KeyboardEvent) => {
       const targetEl = e.target as HTMLElement | null;
       const tag = targetEl?.tagName;
+      if (targetEl?.closest('dialog[open]')) return;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
@@ -339,7 +345,7 @@ export const StyleRlhfSpace: React.FC<Props> = ({ onNotify }) => {
         <div className="pane-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
             <strong style={{ fontSize: 14 }}>문체 고르기</strong>
-            <span className="style-pill">
+            <span className="style-pill" aria-live="polite">
               {listData
                 ? `${listData.filtered_total.toLocaleString()} / ${totalCorpus.toLocaleString()}편`
                 : listError
@@ -367,6 +373,13 @@ export const StyleRlhfSpace: React.FC<Props> = ({ onNotify }) => {
           <span>
             건너뛰어도 자소서를 바로 쓸 수 있어요. 닮고 싶은 글을 <strong>3편 이상</strong> 고르면 자소서 초안의 호흡에 자동 반영돼요.
           </span>
+          <StylePackDownload
+            empty={listData !== null && totalCorpus === 0}
+            onInstalled={() => {
+              void loadList(page, true);
+              void loadProfile();
+            }}
+          />
         </div>
 
         {/* 진행 현황 요약 바 */}
