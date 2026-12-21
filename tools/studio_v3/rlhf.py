@@ -330,6 +330,14 @@ def _resolve_corpus_paths(db: v3_db.CareerDB = None) -> tuple:
         if local_lk.is_file():
             local_qm = db.root / "분석" / "문항.jsonl"
             return local_lk, (local_qm if local_qm.is_file() else pathlib.Path(QMETA_PATH))
+    if pathlib.Path(LK_PATH).is_file():
+        return pathlib.Path(LK_PATH), pathlib.Path(QMETA_PATH)
+    if db is not None:
+        # 기존 수동 자료를 우선하고, 없으면 다운로드 전용 캐시를 사용한다.
+        import style_pack
+        installed = style_pack.installed_root(db)
+        if installed is not None:
+            return installed / style_pack.LK_MEMBER, installed / style_pack.QMETA_MEMBER
     return pathlib.Path(LK_PATH), pathlib.Path(QMETA_PATH)
 
 

@@ -22,6 +22,7 @@ import company_intel as v2_intel  # noqa: E402
 import exp_company  # noqa: E402
 import exp_fetch  # noqa: E402
 import posting_parser  # noqa: E402
+import research_plan  # noqa: E402
 
 # Aside 조사(310, 311, 312) 기반 직무군별 DART·공시 핵심 확인 포인트
 ROLE_MUST_KNOW_LENS = {
@@ -638,7 +639,7 @@ def fetch_posting_from_url(url: str) -> dict:
     return posting_parser.extract_posting_metadata(url, got)
 
 
-def collect_target_intel(db, tid: str) -> dict:
+def collect_target_intel(db, tid: str, research_priorities=None) -> dict:
     """대상 기업(target_id)의 DART · KIND · 재무/실적 · 사업구조 · 공식 IR/뉴스룸 자료를 Aside(및 선택 OpenDART)로
     수집하고 career_db/raw_intel/<target_id>/ 아래 영문 ASCII 파일명으로 원문 저장한다."""
     det = db.get_target_detail(tid)
@@ -648,6 +649,8 @@ def collect_target_intel(db, tid: str) -> dict:
     if not clean_co or clean_co in ("새 기업", "회사 미정"):
         raise ValueError("회사 이름이 아직 비어 있어요. 위쪽 '정보 수정'에서 실제 회사 이름을 넣은 뒤 기업 분석을 시작해 주세요.")
     aliases = _company_aliases(clean_co)
+    priorities = research_plan.validate_priorities(research_priorities)
+    aside_available = v2_intel.has_aside()
 
     existing_user_sources = [
         dict(s)
@@ -704,7 +707,8 @@ def collect_target_intel(db, tid: str) -> dict:
     seen = set()
     seen_titles = set()
 
-    for kind, q in search_specs:
+    ordered_specs = research_plan.ordered_search_specs(search_specs, priorities)
+    for kind, q in ordered_specs if aside_available else []:
         limit_n = 4 if kind in ("재무·종목", "KIND") else 6
         for r in v2_intel._aside_search(q, timeout=50)[:limit_n]:
             u = (r.get("url") or "").strip()
@@ -811,7 +815,7 @@ def collect_target_intel(db, tid: str) -> dict:
     ir_candidates.sort(key=lambda x: _score(x, boost_finance=True))
     news_candidates.sort(key=lambda x: _score(x, boost_finance=False))
 
-    # 버킷 할당: 재무·실적 2건 + 사업구조·IR 1건 + 최신 전략·직무 2건 (최대 5건)
+    # 기존 최대 5건에서 공고 판독기가 정한 우선순위가 있으면 목적별 읽기 수를 조절한다.
     chosen_fetch = []
     used_urls = set()
 
@@ -826,11 +830,13 @@ def collect_target_intel(db, tid: str) -> dict:
             if cnt >= k:
                 break
 
-    _pick(fin_candidates, 2)
-    _pick(ir_candidates, 1)
-    _pick(news_candidates, 2)
+    pools = {"finance": fin_candidates, "business": ir_candidates, "strategy": news_candidates}
+    allocations = research_plan.fetch_allocations(priorities)
+    for purpose, count in allocations:
+        _pick(pools[purpose], count)
     if len(chosen_fetch) < 5:
-        _pick(fin_candidates + ir_candidates + news_candidates, 5 - len(chosen_fetch))
+        remaining = [candidate for purpose, _ in allocations for candidate in pools[purpose]]
+        _pick(remaining, 5 - len(chosen_fetch))
 
     fetched_pages = 0
     for idx, cand in enumerate(chosen_fetch, 1):
@@ -895,7 +901,7 @@ def collect_target_intel(db, tid: str) -> dict:
     bundle = {
         "company": clean_co,
         "collected_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "aside_available": v2_intel.has_aside(),
+        "aside_available": aside_available,
         "opendart_enabled": bool(opendart.get("corp_code")),
         "opendart_note": opendart.get("error") or "",
         "dart_url": dart_url,
@@ -909,6 +915,8 @@ def collect_target_intel(db, tid: str) -> dict:
         },
         "sources": saved_sources,
     }
+    if priorities and aside_available:
+        bundle["research_priorities"] = list(priorities)
     stock_alias = opendart.get("stock_name") or opendart.get("corp_name") or ""
     bundle = filter_collected_bundle(bundle, company=clean_co, stock_name=stock_alias)
     db.update_target(tid, {"collected": bundle})
