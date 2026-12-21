@@ -21,6 +21,7 @@ import traceback
 import webbrowser
 
 ENGINE = pathlib.Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
 for _p in (ENGINE / "tools", ENGINE / "tools" / "studio_v3", ENGINE / "tools" / "studio", ENGINE / "tools" / "exp"):
     _s = str(_p)
     if _s not in sys.path:
@@ -286,6 +287,8 @@ def run_studio(args) -> int:
         return 1
 
     url = "http://%s:%d/" % (S.HOST, port)
+    srv.restart_allowed = srv.updates.enabled and not S.is_practice(root)
+    srv.updates.start()
     srv.backup.start()
 
     shutting_down = threading.Event()
@@ -340,7 +343,57 @@ def run_studio(args) -> int:
                 pf.unlink()
         except (OSError, ValueError):
             pass
+    if srv.restart_target:
+        return _restart_installed(srv.updates.base, root, port, srv.restart_target, args, S)
     return 0
+
+
+def _restart_installed(base, root, port, target, args, S):
+    """현재 서버가 닫힌 뒤 같은 설치 실행기만 실행하고 시작 실패 시 이전 판을 연다."""
+    from release import upgrade
+    if not upgrade.installed(base) or S.is_practice(root):
+        return 1
+    command = [sys.executable, "-X", "utf8", "-B", "-s",
+               str(base / "tools/release/launch.py"),
+               "--root", str(root), "--port", str(port), "--no-open"]
+    if args.gui:
+        command.append("--gui")
+    if args.verbose:
+        command.append("--verbose")
+    env = dict(os.environ, JASO_STUDIO_BASE=str(base), JASO_STUDIO_RESTART_CHILD="1")
+
+    def start_and_wait():
+        # 프로그램 경로, 금고, 포트 모두 앞서 열린 서버에서 가져온다.
+        try:
+            child = subprocess.Popen(command, env=env)
+        except OSError:
+            return None, False
+        deadline = time.monotonic() + OPEN_WAIT
+        warned = False
+        while child.poll() is None:
+            if not warned and time.monotonic() >= deadline:
+                warned = True
+                _say("다시 여는 데 시간이 걸려요. 같은 설치 폴더에서 실행 상태를 확인해 주세요.", is_error=True)
+            if localweb.is_ours(port, S.SERVER_NAME, "/api/studio/health", pid=child.pid):
+                return child, True
+            time.sleep(0.15)
+        return child, False
+
+    try:
+        child, ready = start_and_wait()
+        if not ready and (child is None or child.poll() is not None):
+            _say("새 판을 시작하지 못했어요. 이전 판을 다시 열어요.", is_error=True)
+            upgrade.rollback(base, target["sha256"])
+            child, ready = start_and_wait()
+        if child is None:
+            return 1
+        # 아직 시작 중인 프로세스에 손대지 않는다. 원래 실행 창을 유지한다.
+        return child.wait()
+    except KeyboardInterrupt:
+        return 0
+    except (OSError, ValueError, RuntimeError):
+        _say("자동으로 다시 열지 못했어요. 같은 설치 폴더에서 열어 주세요.", is_error=True, gui=bool(args.gui))
+        return 1
 
 
 def main(argv=None) -> int:
@@ -378,12 +431,28 @@ def main(argv=None) -> int:
                 print("꺼져 있어요 (자료 폴더: %s)" % root)
             return 0
 
+        # 포트 충돌·금고 권한 오류 등 명시된 환경 오류 때문에 새 판을 제외하지 않는다.
         return run_studio(args)
     except Exception as e:
         tb = traceback.format_exc()
         lp = _write_log("ERROR", tb)
+        if globals().get("_STUDIO_UPDATED") and not os.environ.get("JASO_STUDIO_RESTART_CHILD"):
+            _rollback_current()
         _say("커리어 스튜디오를 여는 중 예상치 못한 문제가 생겼어요: %s\n자세한 기록: %s" % (e, lp), is_error=True, gui=bool(args.gui))
         return 1
+
+
+def _rollback_current():
+    from release import upgrade
+    base = upgrade.installation_base(ENGINE)
+    if not upgrade.installed(base):
+        return
+    try:
+        meta = upgrade._pointer(base)
+        if meta and (upgrade.store(base) / meta["sha256"] / "engine").resolve() == ENGINE:
+            upgrade.rollback(base, meta["sha256"])
+    except (OSError, ValueError, RuntimeError):
+        pass
 
 
 if __name__ == "__main__":
