@@ -9,6 +9,7 @@
 
 결과는 저장하지 않고 매번 다시 센다.
 """
+import importlib.machinery
 import importlib.util
 import pathlib
 import re
@@ -17,15 +18,16 @@ import sysconfig
 
 # tools/studio_v3 가 sys.path[0] 일 때 파이썬 표준 라이브러리 numbers(decimal 등이 씀)가 가려지지 않게 보강한다.
 def _export_stdlib_numbers():
-    stdlib_file = pathlib.Path(sysconfig.get_paths()["stdlib"]) / "numbers.py"
-    if not stdlib_file.is_file():
-        return
-    spec = importlib.util.spec_from_file_location("_stdlib_numbers", str(stdlib_file))
-    if spec and spec.loader:
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        for _name in getattr(mod, "__all__", ("Number", "Complex", "Real", "Rational", "Integral")):
-            globals()[_name] = getattr(mod, _name)
+    # Windows 내장 Python은 Lib/numbers.py 대신 python312.zip 안에
+    # numbers.pyc를 둔다. 앱 폴더를 다시 찾지 않도록 표준 경로만 검색한다.
+    archive = pathlib.Path(sys.base_prefix) / ("python%d%d.zip" % sys.version_info[:2])
+    spec = importlib.machinery.PathFinder.find_spec("numbers", [sysconfig.get_path("stdlib"), str(archive)])
+    if spec is None or spec.loader is None:
+        raise ImportError("Python 표준 라이브러리 numbers를 찾지 못했어요.")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for name in mod.__all__:
+        globals()[name] = getattr(mod, name)
 
 
 if __name__ == "numbers":
