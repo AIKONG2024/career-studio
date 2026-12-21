@@ -99,7 +99,19 @@ jobs:
             $page = Invoke-WebRequest $url -TimeoutSec 10 -NoProxy
             if ($page.StatusCode -ne 200 -or $page.Content -notmatch '/assets/') { throw 'Missing Studio UI' }
             $studioId = [int](Get-Content $pidFile -First 1)
-            Write-Host 'Windows bundle is serving the Studio UI and API'
+            $status = Invoke-RestMethod ($url + 'api/v3/updates/status') -TimeoutSec 15 -NoProxy
+            $metadata = Get-Content -LiteralPath studio.json -Raw | ConvertFrom-Json
+            if (!$status.enabled -or $status.version -ne $metadata.version) { throw 'Windows update version mismatch' }
+            $pack = Invoke-RestMethod ($url + 'api/v3/rlhf/style-pack') -TimeoutSec 10 -NoProxy
+            if ($pack.phase -ne 'idle') { throw 'Unexpected style pack state on a clean install' }
+            $posting = Invoke-RestMethod ($url + 'api/v3/targets/from-url') -TimeoutSec 10 -NoProxy
+            if ($posting.aside_available -isnot [bool]) { throw 'Missing Aside availability check' }
+            $headers = @{'X-Jaso-Studio' = '1'}
+            $payload = @{company = 'Synthetic'; role = 'Tester'; posting_text = 'QA'; collect_intel = $true} | ConvertTo-Json
+            $blocked = Invoke-WebRequest ($url + 'api/v3/targets/from-url') -Method Post -ContentType 'application/json' -Headers $headers -Body $payload -SkipHttpErrorCheck -TimeoutSec 30 -NoProxy
+            $notice = $blocked.Content | ConvertFrom-Json
+            if ($blocked.StatusCode -ne 428 -or $notice.code -ne 'need_approval' -or !$notice.preview) { throw 'Missing outbound approval' }
+            Write-Host 'Windows UI, version, style pack, Aside detection and approval checks passed.'
           } finally {
             & (Join-Path $bundle '커리어 스튜디오 끄기.bat')
             for ($i = 0; $i -lt 20 -and (Test-Path $pidFile); $i++) { Start-Sleep -Seconds 1 }
@@ -125,24 +137,29 @@ jobs:
           RELEASE_NOTES: |-
             ## 설치와 업데이트
 
-            - 처음 설치할 때는 아래 **Assets**에서 Windows는 `Studio-Windows.zip`, Mac은 `Studio-Mac.zip`을 받아 모두 압축 해제하세요. 풀린 폴더에서 **커리어 스튜디오 열기**를 실행하세요.
-            - 이미 설치했다면 **설정 → 업데이트 확인**을 이용하세요. 개인 금고와 문체 예시는 공개 설치 파일에 포함되지 않습니다.
+            - 처음 쓰는 분은 아래 **Assets**에서 Windows는 `Studio-Windows.zip`, Mac은 `Studio-Mac.zip`을 받으세요. 압축을 모두 풀고 **커리어 스튜디오 열기**를 실행하세요.
+            - 0.2.3을 쓰고 있다면 **설정 → 업데이트 확인 → 업데이트 준비**를 누르세요. 작업을 저장한 뒤 **커리어 스튜디오 끄기**를 실행하고 같은 폴더에서 다시 여세요. 브라우저 탭만 닫으면 이전 버전이 계속 실행됩니다.
+            - 새 버전부터는 상단의 **업데이트** 버튼을 이용할 수 있습니다. 업데이트에 Google 로그인이나 Aside 설치는 필요 없습니다. 개인 금고와 문체 예시는 공개 설치 파일에 포함되지 않습니다.
+            - 새 버전은 실행할 때 확인합니다. 6시간 안에 다시 열면 이전 확인 결과를 사용합니다. 설정에서 자동 확인을 끄거나 바로 확인할 수 있습니다. 저장 중이거나 여러 창을 열었다면 작업을 마치고 프로그램을 다시 열어 적용하세요.
+
+            ## 공고와 기업 자료
+
+            링크로 공고를 읽고 기업 자료를 자동으로 찾으려면 Aside 앱과 명령줄 도구가 필요합니다. 관련 자료를 보내기 전에 승인 화면을 확인하세요. Aside가 없는 컴퓨터에서는 **회사 이름과 공고 직접 입력하기**를 누르세요. 회사 이름만 먼저 저장하고 공고와 기업 자료를 나중에 붙여 넣어도 됩니다.
 
             ## 문체 예시 추가하기 (선택)
 
-            1. [커리어 스튜디오 문체 자료실](https://script.google.com/macros/s/AKfycbwL6txNQgk_YZXNV0yd6pouFANZYIyDcRQprNCR0PA1jJbKyO8O_0rtm9oGYs9793sRQQ/exec)을 열고, 자료를 전달한 분에게 따로 받은 비밀번호를 입력하세요. Google 로그인은 필요 없습니다. **비밀번호 확인**을 누르고 잠시 기다리세요. 준비에 1분 이상 걸릴 수 있습니다. **ZIP 파일 내려받기**가 나타나면 눌러 저장하세요.
-            2. 작업을 저장하고 **커리어 스튜디오 끄기**를 실행하세요. 브라우저 탭을 닫아도 프로그램은 계속 실행됩니다.
-            3. 예시 ZIP을 별도 폴더에 풀고, **모범**과 **분석** 두 폴더를 함께 복사하세요.
-            4. 평소 쓰는 **커리어 스튜디오 열기** 파일 옆의 `engine` 폴더에 붙여넣으세요. 기존 자료가 있다면 먼저 따로 보관하세요. 아래 두 파일의 위치를 확인하세요.
+            1. **도구 → 문체 고르기**에서 **문체 예시 받기**를 누르세요.
+            2. 자료를 전달한 분에게 따로 받은 비밀번호를 입력하고 **다운로드**를 누르세요. 자료를 받고 목록을 준비하는 데 몇 분이 걸릴 수 있습니다.
+            3. 예시가 자동으로 연결되면 직무와 문항을 골라 보세요. 파일을 옮기거나 스튜디오를 재시작할 필요가 없습니다.
 
-               ```text
-               engine/모범/정리/LK.jsonl
-               engine/분석/문항.jsonl
-               ```
+            이미 예시가 보이면 다시 받지 않아도 됩니다. 개인 학습에만 사용하고 자료와 비밀번호를 다른 사람에게 전달하지 마세요.
 
-            5. 스튜디오를 다시 열고 **도구 → 문체 고르기**에서 목록을 확인하세요. 처음에는 목록을 만드는 데 시간이 걸릴 수 있습니다.
+            <details>
+            <summary>이전 버전에서 직접 파일을 받으려면</summary>
 
-            설정에서 업데이트할 때는 처음 설치한 폴더를 그대로 두세요. 새 폴더에 다시 설치하면 예시도 다시 복사해 주세요. 자료는 개인 학습에만 사용하세요. 자료와 비밀번호를 다른 사람에게 전달하지 마세요.
+            [문체 자료실](https://script.google.com/macros/s/AKfycbwL6txNQgk_YZXNV0yd6pouFANZYIyDcRQprNCR0PA1jJbKyO8O_0rtm9oGYs9793sRQQ/exec)에서 비밀번호를 확인하고 ZIP 파일을 받으세요. 스튜디오를 완전히 끈 뒤 ZIP을 별도 폴더에 풀고 `모범`, `분석` 두 폴더를 **커리어 스튜디오 열기** 파일 옆의 `engine`에 복사하세요. 기존 파일은 먼저 따로 보관하세요. `engine/모범/정리/LK.jsonl`과 `engine/분석/문항.jsonl`이 있는지 확인하고 다시 여세요.
+
+            </details>
         run: |
           version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' studio.json)
           test "$(sha256sum studio-engine.zip | cut -d' ' -f1)" = "$(jq -r '.sha256' studio.json)"
