@@ -111,6 +111,10 @@ def _overlap_root(db: v3_db.CareerDB) -> pathlib.Path:
     - 나눠 준 묶음처럼 모범/정리/ 는 엔진 폴더(ROOT)에만 있고 자료 폴더는 금고일 때는,
       금고 안 캐시 폴더(db.cache_dir/overlap_stage)를 거점으로 삼아 엔진 폴더에는 아무것도 쓰지 않는다.
     """
+    import style_pack
+    installed = style_pack.installed_root(db)
+    if installed is not None and v3_rlhf._resolve_corpus_paths(db)[0] == installed / style_pack.LK_MEMBER:
+        return installed
     if (db.root / "모범" / "정리").is_dir():
         return db.root
     src_corpus = pathlib.Path(os.environ.get("JASO_STUDIO_BASE") or ROOT) / "모범" / "정리"
@@ -544,7 +548,11 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
     def _dispatch(self, method: str):
         self._body_bytes_read = 0
         self._body_finalized = False
+        tracked = False
         try:
+            tracked = self.server.begin_update_request()
+            if not tracked:
+                raise ApiError(503, "restarting", "새 판으로 다시 여는 중이에요.")
             parsed = urllib.parse.urlsplit(self.path)
             try:
                 path = urllib.parse.unquote(parsed.path, errors="strict")
@@ -616,6 +624,8 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
             self.send_json(500, {"error": "서버 안에서 오류가 났어요. 서버 기록을 확인해 주세요.", "code": "server"})
         finally:
             self._finalize_request_body()
+            if tracked:
+                self.server.end_update_request()
 
     def _serve_static(self, segs: list):
         if segs == ["favicon.ico"]:
@@ -672,6 +682,7 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
         extra = None
         if target.suffix == ".html":
+            self.server.note_update_page()
             ctype = "text/html; charset=utf-8"
             extra = html_extra
         elif target.suffix in (".js", ".mjs"):
@@ -688,15 +699,30 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
         if head == "updates" and n == 2:
             from release import upgrade
             action = segs[1]
-            if (action == "status" and method == "GET") or (action in ("check", "install") and method == "POST"):
-                body = self._read_json() if method == "POST" else {}
-                try:
-                    result = upgrade.request(action, body.get("digest"))
-                except upgrade.UpdateError as exc:
-                    raise ApiError(400, "update", str(exc))
-                except (OSError, ValueError, RuntimeError, upgrade.zipfile.BadZipFile):
-                    raise ApiError(400, "update", "새 판을 준비하지 못했어요. 기존 판은 그대로예요.")
-                return self.send_json(200, result)
+            updates = self.server.updates
+            try:
+                if action == "status" and method == "GET":
+                    result = updates.status()
+                elif action in ("check", "install", "preference", "session", "restart") and method == "POST":
+                    body = self._read_json()
+                    if not isinstance(body, dict):
+                        raise upgrade.UpdateError("업데이트 요청이 올바르지 않아요.")
+                    if action in ("check", "install"):
+                        result = updates.run(action, body.get("digest"))
+                    elif action == "preference":
+                        result = updates.preference(body.get("enabled"))
+                    elif action == "session":
+                        self.server.note_update_tab(body.get("tab"))
+                        result = updates.status()
+                    else:
+                        result = self.server.prepare_update_restart(body.get("tab"))
+                else:
+                    raise ApiError(404, "not_found", "경로를 찾을 수 없어요.")
+            except upgrade.UpdateError as exc:
+                raise ApiError(400, "update", str(exc))
+            except (OSError, ValueError, RuntimeError, upgrade.zipfile.BadZipFile):
+                raise ApiError(400, "update", "새 판을 준비하지 못했어요. 기존 판은 그대로예요.")
+            return self.send_json(200, dict(result, instance=self.server.started))
 
         if head == "health" and n == 1 and method == "GET":
             return self.send_json(200, {
@@ -971,6 +997,9 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                     posting_text=b.get("posting_text") or "",
                     questions_raw=b.get("questions_raw") or "",
                 ))
+            if n == 2 and segs[1] == "from-url" and method == "GET":
+                # 로컬 실행 파일 유무만 확인한다. 공고나 외부 사이트를 열지 않는다.
+                return self.send_json(200, {"aside_available": v3_intel.v2_intel.has_aside()})
             if n == 2 and segs[1] == "from-url" and method == "POST":
                 b = self._read_json()
                 url = (b.get("url") or "").strip()
@@ -1001,6 +1030,7 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                     )
                 steps = []
                 fetched = None
+                research_priorities = None
                 if url and not posting_text:
                     try:
                         fetched = v3_intel.fetch_posting_from_url(url)
@@ -1012,13 +1042,14 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                         )
                         is_no_aside = getattr(fe, "code", "") == "no_aside"
                         hint_msg = (
-                            "공고 주소를 자동으로 읽어 오는 도구(Aside)가 없어 내용을 가져오지 못했어요. 아래에 회사 이름과 공고 글을 붙여 넣은 뒤 '주소 없이 만들기'를 눌러 주세요."
+                            "Aside 실행 도구를 찾지 못했어요. 설치 후 다시 시도하거나 아래에 회사 이름·공고 본문을 붙여 넣어 주소를 보존한 채 등록할 수 있어요. 주소를 빼려면 '주소 없이 만들기'를 눌러 주세요."
                             if is_no_aside
-                            else "이 공고 주소에서 내용을 받아오지 못했어요(로그인이 필요하거나 막힌 페이지일 수 있어요). 아래에 회사 이름이나 공고 본문을 넣은 뒤 '주소 없이 만들기'를 눌러 주세요."
+                            else "이 공고 주소에서 내용을 받아오지 못했어요(로그인이 필요하거나 막힌 페이지일 수 있어요). 아래에 회사 이름이나 공고 본문을 넣어 주소를 보존한 채 등록하거나, 원하면 '주소 없이 만들기'를 눌러 주세요."
                         )
                         return self.send_json(200, {
                             "needs_confirm": True,
                             "fetch_failed": True,
+                            **({"aside_available": False} if is_no_aside else {}),
                             "extracted": {
                                 "url": url,
                                 "company": company,
@@ -1047,7 +1078,9 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                                 role,
                                 _ag,
                                 _wd,
+                                include_research=bool(b.get("collect_intel", True)),
                             )
+                            research_priorities = ai_id.get("research_priorities")
                             if ai_id.get("company") and (not company or v3_pp.is_invalid_company(company)):
                                 company = ai_id["company"]
                             if ai_id.get("role") and (not role or v3_pp.is_invalid_role(role, company)):
@@ -1112,7 +1145,7 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                 # 회사 이름이 아직 없는 것으로 치는 이름은 outbound.py 한 곳(NO_COMPANY_NAMES)에 둔다
                 if _needs_outbound and bool(b.get("collect_intel", True)) and det["company"] not in v3_outbound.NO_COMPANY_NAMES:
                     try:
-                        collected = v3_intel.collect_target_intel(db, det["id"])
+                        collected = v3_intel.collect_target_intel(db, det["id"], research_priorities=research_priorities)
                         c = collected["counts"]
                         steps.append("DART %d건 · KIND %d건 · 공식 원문 %d건 수집 완료" % (c["dart"], c["kind"], c["fetched_pages"]))
                     except Exception as e:
@@ -1137,6 +1170,7 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
                 tid, sub = segs[1], segs[2]
                 if sub == "collect-intel" and method == "POST":
                     self._require_outbound_approval("target", tid)
+                    # 이 자료 재수집 승인에는 조사 판단용 AI 호출이 없다. 기존 검색 규칙으로만 모은다.
                     col = v3_intel.collect_target_intel(db, tid)
                     return self.send_json(200, {"collected": col, "target": db.get_target_detail(tid)})
                 if sub == "intel-sources" and method == "POST":
@@ -1450,6 +1484,18 @@ class StudioV3Handler(http.server.BaseHTTPRequestHandler):
 
         # --- RLHF 1단계(합격작 문체 선별) · 2단계(내 초안 👍/👎 & A/B 선택)
         if head == "rlhf":
+            if n == 2 and segs[1] == "style-pack":
+                import style_pack
+                if method == "GET":
+                    return self.send_json(200, style_pack.status(db))
+                if method == "POST":
+                    password = self._read_json().get("password")
+                    def prepare():
+                        v3_rlhf.query_corpus(db, page_size=1)
+                    return self.send_json(200, style_pack.start(
+                        db, password, prepare,
+                        corpus_available=v3_rlhf._resolve_corpus_paths(db)[0].is_file(),
+                    ))
             if n == 2 and segs[1] == "corpus" and method == "GET":
                 return self.send_json(
                     200,
@@ -2504,13 +2550,87 @@ class StudioV3Server(http.server.ThreadingHTTPServer):
         self.logger = v3_log.make_server_logger(self.db.db_dir / "logs", logger_id=self.started)
         # 연습 자리에서는 스스로 백업하지 않는다. 연습 자리인지는 --root 를 줬는지가 아니라 자리로 가린다(is_practice):
         # 뒤로 띄우기(localweb.start_bg)는 실제 자리로 띄울 때에도 늘 --root 를 넘긴다
+        practice = is_practice(self.db.root) if practice is None else bool(practice)
         self.backup = StudioAutoBackup(
             self.db.root,
-            practice=is_practice(self.db.root) if practice is None else bool(practice),
+            practice=practice,
             data_lock=self.db._lock,
         )
+        from release import upgrade
+        installed_for_update = upgrade.eligible(ROOT, upgrade.installation_base(ROOT))
+        self.updates = upgrade.UpdateState(root=ROOT, practice=practice or (
+            installed_for_update and is_practice(self.db.root)
+        ))
+        self.update_lock = threading.Lock()
+        self.update_requests = 0
+        self.update_tabs = set()
+        self.update_pages = 0
+        self.restart_allowed = False  # 설치본 launch.py만 켠다.
+        self.restart_target = None
+        self.restart_scheduled = False
         v3_rlhf.warm_corpus_cache_async(self.db)
         super().__init__(("127.0.0.1", port), StudioV3Handler)
+
+    def begin_update_request(self):
+        with self.update_lock:
+            if self.restart_target:
+                return False
+            self.update_requests += 1
+            return True
+
+    def end_update_request(self):
+        with self.update_lock:
+            self.update_requests -= 1
+            if self.restart_target and not self.restart_scheduled and self.update_requests == 0:
+                self.restart_scheduled = True
+                threading.Thread(target=self.shutdown, name="업데이트 재시작", daemon=True).start()
+
+    def note_update_page(self):
+        with self.update_lock:
+            self.update_pages += 1
+
+    def note_update_tab(self, tab):
+        from release import upgrade
+        if not isinstance(tab, str) or len(tab) != 32 or any(c not in "0123456789abcdef" for c in tab):
+            raise upgrade.UpdateError("브라우저 창을 확인할 수 없어요.")
+        with self.update_lock:
+            # 닫혔거나 잠든 창도 서버가 그 안전을 확인할 수 없으므로 기억한다.
+            if len(self.update_tabs) < 2:
+                self.update_tabs.add(tab)
+
+    def prepare_update_restart(self, tab):
+        import style_pack
+        from release import upgrade
+        info = self.updates.status()
+        def defer(reason):
+            return dict(info, restart=False, reason=reason)
+        if not self.restart_allowed or not self.updates.enabled:
+            return defer("설치 실행기로 다시 열 때 적용할 수 있어요.")
+        if info.get("busy") or not info.get("pending"):
+            return defer("받은 새 판을 확인하지 못했어요.")
+        with self.update_lock:
+            if not isinstance(tab, str) or self.update_tabs != {tab} or self.update_pages != 1:
+                return defer("다른 창이 있거나 창 상태를 확인할 수 없어요.")
+            if self.update_requests != 1:
+                return defer("다른 요청을 처리 중이에요.")
+            if style_pack.status(self.db)["phase"] in style_pack.ACTIVE_PHASES:
+                return defer("문체 예시를 준비하고 있어요.")
+            if self.bg_runs.list_runs()["active"] or v3_ai.RUNS.active_count():
+                return defer("AI 작업이 진행 중이에요.")
+            if not self.backup.lock.acquire(blocking=False):
+                return defer("자료 백업이 진행 중이에요.")
+            try:
+                meta = upgrade._pointer(self.updates.base)
+                if not meta or meta["version"] != info["pending"] or meta["sha256"] != info.get("pending_digest"):
+                    return defer("받은 새 판이 달라졌어요.")
+                upgrade._checked_dir(self.updates.base, meta)
+                self.restart_target = meta
+                return dict(info, restart=True)
+            except (OSError, ValueError, RuntimeError, upgrade.zipfile.BadZipFile):
+                return defer("받은 새 판의 파일을 확인하지 못했어요.")
+            finally:
+                if not self.restart_target:
+                    self.backup.lock.release()
 
     def handle_error(self, request, client_address):
         exc = sys.exc_info()[1]
@@ -2620,6 +2740,7 @@ def main(argv=None) -> int:
     except OSError as e:
         print("띄우지 못했어요: 포트 %d 을 쓸 수 없어요(%s). 다른 포트는 --port 로 주세요." % (args.port, e.strerror or e))
         return 1
+    srv.updates.start()
     srv.backup.start()          # 떠 있는 동안 한 시간마다 보고, 백업이 밀렸으면 스스로 백업한다(연습 자리에서는 하지 않는다)
     return localweb.serve_forever(srv, pid_file=pid_path(root))
 
