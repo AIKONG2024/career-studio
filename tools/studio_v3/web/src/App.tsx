@@ -7,6 +7,7 @@ import { loadLocation, saveLocationPatch } from './utils/locationMemory';
 import { AiConnectionHelper } from './components/AiConnectionHelper';
 import { OutboundApprovalModal } from './components/OutboundApprovalModal';
 import { SettingsModal } from './components/SettingsModal';
+import { StudioUpdateButton, StudioUpdateRestart, useStudioUpdate } from './components/StudioUpdate';
 import { TrashDrawerButton } from './components/TrashModal';
 import { ToolsMenu } from './components/ToolsMenu';
 import { EmptyStartGuide } from './components/EmptyStartGuide';
@@ -67,6 +68,14 @@ export const App: React.FC = () => {
     resolve: (approved: boolean) => void;
   } | null>(null);
   const approvalQueueRef = useRef<{ preview: OutboundPreview; resolve: (approved: boolean) => void }[]>([]);
+
+  const studioUpdate = useStudioUpdate(() => {
+    if (loading) return '자료를 불러오고 있어요.';
+    if (settingsOpen) return '설정을 저장하거나 닫아 주세요.';
+    if (approvalReq || approvalQueueRef.current.length) return 'AI 작업 승인 창을 먼저 마무리해 주세요.';
+    if (space === 'style') return '문체 화면을 마무리한 뒤 다시 시도해 주세요.';
+    return '';
+  });
 
   const settleApproval = useCallback((approved: boolean) => {
     setApprovalReq((cur) => {
@@ -243,6 +252,7 @@ export const App: React.FC = () => {
   }, [space, syncTitle]);
 
   return (
+    <>
     <div className="v3-root">
       {/* 초심플 상단 바 (46px): 브랜드 | 2공간 전환 | 도구 + 테마 + 설정 */}
       <header className="v3-topbar">
@@ -298,6 +308,7 @@ export const App: React.FC = () => {
             }}
             onNotify={notify}
           />
+          <StudioUpdateButton update={studioUpdate} />
           <button
             type="button"
             className="icon-btn"
@@ -376,6 +387,7 @@ export const App: React.FC = () => {
 
       <SettingsModal
         open={settingsOpen}
+        studioUpdate={studioUpdate}
         settings={settings}
         agents={agents}
         dbDir={dbDir}
@@ -413,5 +425,7 @@ export const App: React.FC = () => {
         onDefaultRetry={reloadWorkspace}
       />
     </div>
+    <StudioUpdateRestart update={studioUpdate} />
+    </>
   );
 };

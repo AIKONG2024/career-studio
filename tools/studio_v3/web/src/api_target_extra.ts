@@ -1,6 +1,5 @@
-import { ApprovalCancelledError, BASE, enc, req, requestOutboundApproval } from './api';
+import { BASE, enc, req } from './api';
 import type { CollectedBundle, TargetItem } from './types';
-import type { OutboundPreview } from './types_outbound';
 
 export interface FromUrlPayload {
   url?: string;
@@ -33,36 +32,7 @@ export async function createTargetFromUrlAbortable(
   payload: FromUrlPayload,
   signal?: AbortSignal
 ): Promise<FromUrlResult> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const res = await fetch(`${BASE}/targets/from-url`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Jaso-Studio': '1' },
-      body: JSON.stringify(payload),
-      signal,
-    });
-    const text = await res.text();
-    let data: any = {};
-    try {
-      data = text ? JSON.parse(text) : {};
-    } catch {
-      data = {};
-    }
-    if (res.status === 428 && data?.error?.code === 'approval_required' && data?.preview && attempt === 0) {
-      const ok = await requestOutboundApproval(data.preview as OutboundPreview);
-      if (!ok) throw new ApprovalCancelledError();
-      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      continue;
-    }
-    if (!res.ok) {
-      const msg = data?.error?.message || `요청을 처리하지 못했어요 (${res.status}).`;
-      const err: any = new Error(msg);
-      err.status = res.status;
-      err.code = data?.error?.code;
-      throw err;
-    }
-    return data as FromUrlResult;
-  }
-  throw new ApprovalCancelledError();
+  return req<FromUrlResult>('POST', '/targets/from-url', payload, signal);
 }
 
 export function addUserIntelText(

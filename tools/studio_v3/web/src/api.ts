@@ -179,15 +179,25 @@ export function keepalivePut(path: string, body: any): void {
   }
 }
 
-export async function req<T>(method: string, path: string, body?: any, _retried = false): Promise<T> {
+export async function req<T>(
+  method: string,
+  path: string,
+  body?: any,
+  signal?: AbortSignal,
+  _retried = false
+): Promise<T> {
+  // 승인 창이 열린 동안 중단한 요청도 다시 보내지 않는다.
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
+      signal,
       headers: { 'Content-Type': 'application/json', 'X-Jaso-Studio': '1' },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (e: any) {
+    if (e?.name === 'AbortError') throw e;
     throw normalizeNetworkError(e, '서버와 연결이 끊겼어요. 커리어 스튜디오가 켜져 있는지 확인해 주세요.');
   }
   const text = await res.text();
@@ -212,7 +222,7 @@ export async function req<T>(method: string, path: string, body?: any, _retried 
       platform: data.platform,
     });
     if (recovered) {
-      return req<T>(method, path, body, true);
+      return req<T>(method, path, body, signal, true);
     }
     throw new AgentNotInstalledError({
       agent_id: data.agent_id || 'claude',
@@ -232,7 +242,7 @@ export async function req<T>(method: string, path: string, body?: any, _retried 
   ) {
     const ok = await requestOutboundApproval(data.preview as OutboundPreview);
     if (ok) {
-      return req<T>(method, path, body, true);
+      return req<T>(method, path, body, signal, true);
     }
     throw new ApprovalCancelledError();
   }
