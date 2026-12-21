@@ -6,7 +6,7 @@ const urlS_ = ARGS.engine === 'naver'
 const tabS_ = await openTab(urlS_);
 let resS_;
 try {
-  resS_ = await tabS_.evaluate((engine, maxText) => {
+  resS_ = await tabS_.evaluate(({engine, maxText}) => {
     const out = [];
     const seen = new Set();
     const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
@@ -46,7 +46,7 @@ try {
       text_length: rawText.length,
       truncated: rawText.length > limit,
     };
-  }, ARGS.engine, ARGS.maxText || 100000);
+  }, {engine: ARGS.engine, maxText: ARGS.maxText || 100000});
 } finally {
   await closeTab(tabS_);
 }
