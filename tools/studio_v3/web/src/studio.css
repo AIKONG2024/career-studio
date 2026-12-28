@@ -1,0 +1,487 @@
+/* 스튜디오 공통 규칙: Liquid Glass 재질 × 떠 있는 조작부. 값은 styles.css 의 토큰 한 곳에서 온다. */
+:root {
+  --paper: var(--bg);
+  --studio-nav: var(--glass);
+  --studio-border: var(--rule);
+  --studio-shadow: var(--shadow-paper);
+  --studio-focus: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  /* 떠 있는 판의 면. 채움 뒤로 대각선 테두리 빛이 비친다. 가상 요소가 없어 스크롤하는 판에도 그대로 쓴다. */
+  --glass-thick: color-mix(in srgb, var(--glass-base) var(--glass-alpha-thick), transparent);
+  --glass-panel: linear-gradient(var(--glass-thick), var(--glass-thick)) padding-box, var(--rim) border-box;
+  --prism-line: linear-gradient(90deg, var(--prism-1), var(--prism-2), var(--prism-3));
+  --prism-ring: conic-gradient(from var(--ang), transparent 0 35%, var(--prism-1) 58%, var(--prism-2) 74%, var(--prism-3) 90%, transparent);
+  --aurora:
+    radial-gradient(46vmax 15vmax at 50% -5%, var(--aurora-1), transparent 74%),
+    radial-gradient(34vmax 24vmax at 18% 104%, var(--aurora-2), transparent 74%),
+    radial-gradient(34vmax 24vmax at 84% 106%, var(--aurora-3), transparent 74%);
+}
+
+/* ───────── 유리 재질 ─────────
+   ::before 가 재질, ::after 가 테두리 빛이다. .glass 의 부모에는 opacity · filter · mask · backdrop-filter 를
+   걸지 않고, .glass 안에 .glass 를 넣지 않는다(안쪽은 --fill-1/2/3). */
+.glass {
+  --_fill: color-mix(in srgb, var(--glass-base) var(--glass-alpha), transparent);
+  --_filter: var(--glass-filter);
+  --_shadow: var(--shadow-float);
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--r, var(--r-panel));
+  color: var(--ink);
+}
+.glass--thick {
+  --_fill: var(--glass-thick);
+  --_filter: var(--glass-filter-thick);
+  --_shadow: var(--shadow-raised);
+}
+.glass::before, .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.glass::before {
+  z-index: -1;
+  background:
+    radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgb(255 255 255 / calc(var(--glow) * .45)), transparent 75%),
+    var(--_fill);
+  -webkit-backdrop-filter: var(--_filter);
+  backdrop-filter: var(--_filter);
+  box-shadow: var(--edge), var(--_shadow);
+  transition: --glow 320ms var(--ease);
+}
+.glass::after, .glass-prism-ring::after {
+  padding: 1px;
+  background: var(--rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+/* 누르면 손끝에서 빛이 퍼진다. --x, --y 는 WorkspaceNav 의 usePressLight 가 넣는다. */
+.glass--press { transition: scale 780ms var(--spring-bouncy); }
+.glass--press:active { scale: 1.04; transition: scale var(--speed-press) var(--ease); }
+/* 올려 두면 빛이 손끝을 따라온다 */
+@media (hover: hover) and (pointer: fine) { .glass--press:hover::before { --glow: .55; } }
+.glass--press:active::before { --glow: 1; transition-duration: var(--speed-press); }
+.studio-shell button.glass--press:not(:disabled):active { transform: none; }
+
+/* AI가 쓰는 동안 도는 프리즘 테두리 */
+.glass-prism-ring { position: relative; }
+.glass-prism-ring::after {
+  content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; pointer-events: none;
+  padding: 1.5px; background: var(--prism-ring); animation: prism-spin 3.2s linear infinite;
+}
+@keyframes prism-spin { to { --ang: 360deg; } }
+
+/* 은은한 오로라. 화면 전체 바탕은 .studio-shell 이 같은 값을 배경으로 깐다. */
+.studio-aurora { position: absolute; inset: 0; pointer-events: none; background: var(--aurora); }
+
+/* ───────── 떠 있는 판 ─────────
+   창, 고르기 판, 알림이 모두 같은 두꺼운 유리다. 앞에 :root 를 붙여 파일마다의 바탕을 이긴다.
+   설정 창(.sd-dialog)은 제 파일이 정한다. */
+:root :is(
+  .modal-box:where(:not(.sd-dialog)), .outbound-modal-box, .appsheet-dialog, .trash-dialog, .dim-modal, .src-quick-dialog, .backup-done,
+  .request-confirm, .fc-dialog, .evd-dialog, .ink-stage, .quick-find, .choose-doc,
+  .bg-runs-popover, .focus-lp-popover, .studio-update-message, .notice-brief-list,
+  .td-menu-panel, .app-actions-panel, .cd-menu-panel, .lg-menu,
+  .notice-card, .bg-toast-card, .toast, .proposal-arrival-dock, .ink-island
+) {
+  background: var(--glass-panel);
+  -webkit-backdrop-filter: var(--glass-filter-thick);
+  backdrop-filter: var(--glass-filter-thick);
+  border: 1px solid transparent;
+  box-shadow: var(--specular), var(--shadow-raised);
+}
+/* 유리 안의 바탕은 색이 아니라 채움이다 */
+:root :is(
+  .modal-box:where(:not(.sd-dialog)), .outbound-modal-box, .appsheet-dialog, .trash-dialog, .dim-modal, .src-quick-dialog, .backup-done,
+  .request-confirm, .fc-dialog, .evd-dialog, .quick-find, .choose-doc,
+  .bg-runs-popover, .focus-lp-popover, .notice-brief-list, .notice-card, .bg-toast-card,
+  .td-menu-panel, .app-actions-panel, .cd-menu-panel, .lg-menu
+) { --soft-bg: var(--fill-1); --deep-bg: var(--fill-2); }
+:root :is(.modal-box:where(:not(.sd-dialog)), .outbound-modal-box, .appsheet-dialog, .trash-dialog, .dim-modal, .src-quick-dialog, .backup-done, .request-confirm, .fc-dialog, .evd-dialog, .ink-stage, .quick-find, .choose-doc) { border-radius: var(--r-frame); }
+:root :is(.bg-runs-popover, .focus-lp-popover, .notice-brief-list, .td-menu-panel, .app-actions-panel, .cd-menu-panel, .lg-menu) { border-radius: var(--r-panel); }
+:root :is(.notice-card, .bg-toast-card, .toast, .studio-update-message, .proposal-arrival-dock) { border-radius: var(--r-tile); }
+/* 알림 묶음은 스크롤하는 상자라 큰 그림자가 네모나게 잘린다. 여백 5px 안에 드는 그림자만 쓴다 */
+:root :is(.notice-card, .bg-toast-card) { box-shadow: var(--specular), var(--edge), 0 1px 4px rgba(15, 23, 42, 0.16); }
+/* 성공과 실패는 색 띠가 아니라 안쪽 고리로 알린다. 뜻은 아이콘과 글이 함께 전한다. */
+:root :is(.notice-card, .bg-toast-card, .toast):is(.is-err, .err) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 62%, transparent), var(--edge), 0 1px 4px rgba(15, 23, 42, 0.16); }
+
+@media (max-width: 560px) {
+  :root :is(.fc-dialog, .evd-dialog) { border-radius: var(--r-frame) var(--r-frame) 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass--press:active { scale: none; }
+  .glass-prism-ring::after { animation: none; }
+}
+@media (forced-colors: active) {
+  .glass { border: 1px solid CanvasText; }
+  .glass::after, .glass-prism-ring::after { display: none; }
+  .studio-aurora { display: none; }
+}
+
+/* ───────── 움직임 ─────────
+   값은 styles.css 의 --ease-*, --spring-* 한 곳에서 온다. 손을 따라가는 것은 utils/appleGoogleMotion.ts 가 맡는다.
+   유리의 부모에는 여기서도 opacity · filter · mask 를 걸지 않는다. */
+@property --edge-a { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --edge-b { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --turn { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --snake { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --aurora-level { syntax: "<number>"; inherits: false; initial-value: 0.7; }
+
+@keyframes materialize { from { opacity: 0; scale: .96; -webkit-backdrop-filter: blur(0) saturate(100%); backdrop-filter: blur(0) saturate(100%); } }
+@keyframes glass-grow { from { scale: .96; } }
+@keyframes soft-in { from { opacity: 0; } }
+@keyframes menu-in { from { opacity: 0; scale: .8; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes item-in { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes edge-a { to { --edge-a: 48px; } }
+@keyframes edge-b { from { --edge-b: 48px; } }
+@keyframes turn { to { --turn: 360deg; } }
+@keyframes snake { to { --snake: -100; } }
+@keyframes sweep { from { background-position: 100% 100%; } 70%, to { background-position: 0 0; } }
+@keyframes text-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes skeleton { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+/* 유리가 맺히듯 나타난다. 한 번 뜨는 판에만 쓴다.
+   끝난 뒤 transform 이 남으면 안쪽 창이 판에 갇히므로 fill 은 두지 않는다. */
+.glass-materialize { animation: materialize 300ms var(--ease-soft); }
+/* .glass 는 재질이 ::before 에 있어 판이 아니라 층마다 투명도를 움직인다 */
+.glass.glass-materialize { animation-name: glass-grow; }
+.glass.glass-materialize::before, .glass.glass-materialize::after, .glass.glass-materialize > * { animation: soft-in 300ms var(--ease-soft); }
+
+/* 포인터를 따라 도는 1px 굴절 테두리와 면 광택. .glass 와 가상 요소가 겹치므로 유리 안에서는 빈 자식 하나에 건다. */
+.specular { position: relative; }
+.specular::before, .specular::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  opacity: 0; transition: opacity 300ms var(--ease-lift);
+}
+.specular::before {
+  --_lit: color-mix(in srgb, #fff 82%, var(--prism-1));
+  padding: 1px;
+  background: conic-gradient(from calc(var(--angle, 0) * 1deg),
+    var(--_lit), rgb(255 255 255 / .25) 72deg, rgb(255 255 255 / .08), rgb(255 255 255 / .25) 288deg, var(--_lit));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.specular::after {
+  background: radial-gradient(ellipse 100% 100% at calc(50% + var(--roll, 0) * 50%) calc(50% + var(--pitch, 0) * 50%),
+    color-mix(in srgb, #fff 70%, var(--prism-1)), color-mix(in srgb, #fff 50%, transparent) 20%, transparent 50%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .specular:hover::before, :hover > i.specular::before { opacity: var(--rim-o, .6); }
+  .specular:hover::after, :hover > i.specular::after { opacity: var(--sheen-o, .14); }
+}
+
+/* 스크롤한 만큼 가장자리가 흐려진다(8단). 안에 유리가 있는 상자에는 걸지 않는다. */
+.scroll-edge { overflow-y: auto; scroll-padding-block: 48px; }
+@supports (animation-timeline: scroll()) {
+  .scroll-edge {
+    mask-image:
+      linear-gradient(transparent, rgb(0 0 0 / .04) calc(var(--edge-a) * .15), rgb(0 0 0 / .15) calc(var(--edge-a) * .3),
+        rgb(0 0 0 / .35) calc(var(--edge-a) * .45), rgb(0 0 0 / .6) calc(var(--edge-a) * .6),
+        rgb(0 0 0 / .82) calc(var(--edge-a) * .75), rgb(0 0 0 / .96) calc(var(--edge-a) * .9), #000 var(--edge-a)),
+      linear-gradient(0deg, transparent, rgb(0 0 0 / .04) calc(var(--edge-b) * .15), rgb(0 0 0 / .15) calc(var(--edge-b) * .3),
+        rgb(0 0 0 / .35) calc(var(--edge-b) * .45), rgb(0 0 0 / .6) calc(var(--edge-b) * .6),
+        rgb(0 0 0 / .82) calc(var(--edge-b) * .75), rgb(0 0 0 / .96) calc(var(--edge-b) * .9), #000 var(--edge-b));
+    mask-composite: intersect;
+    animation: edge-a linear both, edge-b linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0px 48px, calc(100% - 48px) 100%;
+  }
+}
+
+/* 도는 프리즘 후광과 1.5px 테두리. 안쪽은 파내서 반투명한 판에 색이 비치지 않는다. */
+.prism-halo {
+  --_ring: conic-gradient(from var(--turn), var(--prism-1), var(--prism-2) 110deg, var(--prism-3) 200deg, var(--prism-2) 290deg, var(--prism-1));
+}
+.prism-halo:not(.ink-island) { position: relative; }
+.prism-halo::before, .prism-halo::after {
+  content: ""; position: absolute; z-index: 0; inset: calc(var(--_w) * -1); padding: var(--_w); border-radius: var(--halo-r, var(--r-pill)); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0; transition: opacity 350ms ease;
+}
+.prism-halo::before { --_w: var(--halo-w, 28px); background: var(--_ring) content-box; filter: blur(calc(var(--_w) / 2)); }
+.prism-halo::after { --_w: 1.5px; background: var(--_ring); }
+.prism-halo:is(:hover, :focus-within, [data-busy="true"]) { animation: turn 6s linear infinite; }
+.prism-halo:is(:hover, :focus-within, [data-busy="true"])::before { opacity: .65; }
+.prism-halo:is(:hover, :focus-within, [data-busy="true"])::after { opacity: .9; }
+
+/* 빛이 비스듬히 한 번 지나간다: 1.4초 지나고 0.6초 쉰다. --sweep-count 를 1로 두면 한 번만 돈다. */
+.shimmer-sweep { position: relative; isolation: isolate; }
+.shimmer-sweep::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(-65deg, transparent 40%, var(--sweep, color-mix(in srgb, var(--prism-2) 16%, transparent)) 50%, transparent 60%) 0 0 / 400% 400%;
+  animation: sweep 2s linear var(--sweep-count, infinite);
+}
+.skeleton-shimmer {
+  background: linear-gradient(90deg, transparent, var(--fill-3) 50%, transparent) 0 0 / 200% 100%;
+  animation: skeleton 1.8s ease-in-out infinite;
+}
+/* 쓰는 중인 글자. 가장 옅은 순간에도 --mute 라 4.5:1 을 넘는다. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .thinking-shimmer {
+    background: linear-gradient(90deg, var(--mute) 38%, var(--accent) 47%, var(--ink) 53%, var(--mute) 62%) 0 0 / 200% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    animation: text-shimmer 2s linear infinite;
+  }
+}
+
+/* 항목이 45ms 씩 늦게 내려앉는다. 여섯 번째부터는 225ms 로 같다. */
+.tab-enter > * { animation: item-in 320ms var(--ease-soft) calc(var(--i, 0) * 45ms) backwards; }
+.tab-enter > :nth-child(2) { --i: 1; }
+.tab-enter > :nth-child(3) { --i: 2; }
+.tab-enter > :nth-child(4) { --i: 3; }
+.tab-enter > :nth-child(5) { --i: 4; }
+.tab-enter > :nth-child(n + 6) { --i: 5; }
+
+/* 누름은 transform, 올림은 scale 이라 한 요소에 함께 걸 수 있다. 누를 때 100ms, 뗄 때 스프링. */
+.press, .lift { transition: transform var(--spring-move-fast), scale 300ms var(--ease-lift); }
+.press:not(:disabled):active, .studio-shell button.press:not(:disabled):active { transform: scale(var(--press, .98)); transition: transform 100ms ease-out, scale 300ms var(--ease-lift); }
+@media (hover: hover) { .lift:hover { scale: var(--lift, 1.015); } }
+
+/* 창: 180ms 투명도와 220ms 크기. 배경막은 200ms 로 흐려진다. 메뉴: 120ms 에 0.8배에서 펼친다. */
+:root :is(
+  .modal-box:where(:not(.sd-dialog)), .appsheet-dialog, .trash-dialog, .dim-modal, .src-quick-dialog, .backup-done, .fc-dialog, .evd-dialog
+) { transition: opacity 180ms var(--ease-standard), scale 220ms var(--ease-standard); }
+@starting-style {
+  :root :is(
+    .modal-box:where(:not(.sd-dialog)), .appsheet-dialog, .trash-dialog, .dim-modal, .src-quick-dialog, .backup-done, .fc-dialog, .evd-dialog
+  ) { opacity: 0; scale: .985; }
+}
+.modal-backdrop { transition: background-color 200ms ease; }
+.studio-shell :where(dialog:not(.sd-dialog))::backdrop, .ink-stage::backdrop { transition: opacity 200ms ease; }
+@starting-style {
+  .modal-backdrop { background-color: transparent; }
+  .studio-shell :where(dialog:not(.sd-dialog))[open]::backdrop, .ink-stage[open]::backdrop { opacity: 0; }
+}
+:root :is(.bg-runs-popover, .focus-lp-popover, .notice-brief-list, .lg-menu),
+:root details[open] > :is(.td-menu-panel, .app-actions-panel, .cd-menu-panel) {
+  transform-origin: top right;
+  animation: menu-in 120ms cubic-bezier(0, 0, .2, 1);
+}
+:root .notice-brief-list { transform-origin: top; }
+/* 접는 메뉴는 크기를 줄이지 않고 투명도만 100ms 에 뺀다 */
+@supports selector(::details-content) {
+  :root details:has(> :is(.td-menu-panel, .app-actions-panel, .cd-menu-panel))::details-content { transition: content-visibility 125ms allow-discrete; }
+  :root details > :is(.td-menu-panel, .app-actions-panel, .cd-menu-panel) { transition: opacity 100ms linear; }
+  :root details:not([open]) > :is(.td-menu-panel, .app-actions-panel, .cd-menu-panel) { opacity: 0; pointer-events: none; }
+}
+:root :is(.notice-card, .bg-toast-card, .toast, .proposal-arrival-dock) { animation: toast-in 300ms var(--ease-standard); }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-materialize, .glass.glass-materialize::before, .glass.glass-materialize::after, .glass.glass-materialize > *,
+  .tab-enter > *, .prism-halo.prism-halo.prism-halo, .skeleton-shimmer { animation: none; }
+  .shimmer-sweep::before { content: none; }
+  .lift:hover { scale: none; }
+  .press:not(:disabled):active, .studio-shell button.press:not(:disabled):active { transform: none; }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .scroll-edge { mask-image: none; }
+  .specular::before, .specular::after, .prism-halo::before { content: none; }
+}
+@media (forced-colors: active) { .prism-halo::after, .shimmer-sweep::before { content: none; } .skeleton-shimmer { background: none; } }
+:root[data-glass="solid"] .specular::after { content: none; }
+@media (prefers-reduced-transparency: reduce) { .specular::after { content: none; } }
+
+body { letter-spacing: -0.008em; font-synthesis: none; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+:root { scroll-padding: 12px; scrollbar-color: var(--rule-strong) transparent; }
+.studio-shell button { touch-action: manipulation; }
+.studio-shell button svg { flex-shrink: 0; }
+.studio-shell button:not(:disabled):active { transform: scale(0.975); transition-duration: 100ms; transition-timing-function: ease-out; }
+.studio-shell .btn.accent:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 6px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.studio-shell .btn.accent:not(:disabled):hover { background-color: var(--accent-deep); border-color: var(--accent-deep); }
+::selection { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.studio-shell { display: flex; flex-direction: column; overflow: hidden; height: 100vh; height: 100dvh; background: var(--aurora), var(--canvas); }
+/* 방마다 다시 칠한 바탕이 있어도 오로라가 남게 한다. AI 가 쓰는 동안 빛이 0.7에서 1로 차오른다.
+   유리의 부모라 opacity 대신 색의 세기를 움직인다. */
+:root .studio-shell.v3-root {
+  --_l: calc(var(--aurora-level) * 100%);
+  transition: --aurora-level 900ms var(--ease-slide);
+  background:
+    radial-gradient(46vmax 15vmax at 50% -5%, color-mix(in srgb, var(--aurora-1) var(--_l), transparent), transparent 74%),
+    radial-gradient(34vmax 24vmax at 18% 104%, color-mix(in srgb, var(--aurora-2) var(--_l), transparent), transparent 74%),
+    radial-gradient(34vmax 24vmax at 84% 106%, color-mix(in srgb, var(--aurora-3) var(--_l), transparent), transparent 74%),
+    var(--canvas);
+}
+:root .studio-shell.v3-root[data-generating="true"] { --aurora-level: 1; }
+.studio-body { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.studio-body .v3-main { min-width: 0; scrollbar-gutter: auto; }
+.studio-shell :where(button, input[type="checkbox"], select, summary) { -webkit-tap-highlight-color: transparent; }
+.studio-shell :where(input, textarea)::placeholder { color: var(--faint); opacity: 0.94; }
+.studio-shell :where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--accent); cursor: pointer; }
+.studio-shell :where(button:not([disabled])) { cursor: pointer; }
+.studio-shell :where(.btn, .icon-btn, .seg button, .chip) { letter-spacing: -0.012em; }
+.studio-shell .btn, .studio-shell .icon-btn { border-radius: var(--r-control); font-weight: 600; border-width: 1px; }
+.studio-shell .btn {
+  font-size: max(13px, calc(var(--font-base) - 1px));
+  min-height: 36px;
+  padding: 6px 14px;
+  line-height: 1.42;
+  transition: background var(--speed-hover, 140ms) var(--ease-out-quint), border-color var(--speed-hover, 140ms) var(--ease-out-quint), color var(--speed-hover, 140ms) var(--ease-out-quint), box-shadow var(--speed-hover, 140ms) var(--ease-out-quint), transform var(--spring-move-fast);
+}
+.studio-shell .btn:not(.solid, .accent, .danger, .ghost) { background: var(--bg); border-color: var(--rule-strong); color: var(--soft); }
+.studio-shell .btn.sm { min-height: 32px; font-size: max(12.5px, calc(var(--font-base) - 2px)); border-radius: var(--r-control); padding: 5px 11px; }
+.studio-shell .btn.ghost { border-color: transparent; color: var(--mute); }
+.studio-shell .btn:not(.accent, .solid, .danger):hover:not(:disabled),
+.studio-shell .icon-btn:hover:not(:disabled) { background: var(--deep-bg); color: var(--ink); border-color: var(--rule-strong); }
+.studio-shell .btn.solid {
+  border-color: var(--ink);
+  color: var(--bg);
+  background: var(--ink);
+  box-shadow: var(--cta-shadow);
+}
+.studio-shell .btn.solid:hover:not(:disabled) { background: var(--ink-hover); border-color: var(--ink-hover); }
+.studio-shell .btn.accent, .studio-shell .btn.solid { font-weight: 640; }
+.studio-shell .btn:disabled, .studio-shell .btn.solid:disabled, .studio-shell .btn.accent:disabled {
+  background: var(--deep-bg); color: var(--faint); border-color: var(--rule); opacity: 1; cursor: not-allowed; box-shadow: none; transform: none;
+}
+.studio-shell .icon-btn { border: 1px solid transparent; min-height: 32px; min-width: 32px; color: var(--mute); background: transparent; }
+.studio-shell .seg { gap: 2px; padding: 3px; background: var(--fill-1); border: 1px solid var(--rule); border-radius: 13px; max-width: 100%; }
+.studio-shell .seg button {
+  padding: 4px 11px; min-height: 30px; border: none; color: var(--mute); background: transparent; border-radius: 9px;
+  font-size: max(12.5px, calc(var(--font-base) - 1.5px)); font-weight: 560;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.studio-shell .seg button:hover:not(.active) { color: var(--ink); }
+.studio-shell .seg button.active {
+  color: var(--ink); background: var(--bg);
+  box-shadow: var(--specular), 0 0 0 1px var(--rule), 0 1px 3px rgba(15, 23, 42, 0.10);
+  font-weight: 660;
+}
+.studio-shell .input, .studio-shell .textarea, .studio-shell .select, .studio-shell .fix3b-sort-select {
+  border-radius: var(--r-control); padding: 9px 12px; border-width: 1px; border-color: var(--rule-strong);
+  box-shadow: none; color: var(--ink); background-color: var(--bg);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.studio-shell :is(.input, .textarea, .select):focus { border-color: var(--accent); box-shadow: var(--studio-focus); outline: none; }
+.studio-shell .display-title, .studio-shell .panel-title { font-family: var(--font-ui); font-weight: 700; letter-spacing: -0.025em; }
+.studio-shell .pill, .studio-shell .chip { border-radius: var(--r-pill); border-width: 1px; font-weight: 560; }
+.studio-shell .pill { line-height: 1.5; padding: 3px 9px; font-size: 12px; }
+.studio-shell .chip { padding: 6px 11px; font-size: 13px; }
+.studio-shell .save-pill { border-radius: var(--r-pill); font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.studio-shell .container { width: 100%; max-width: 1176px; padding: 32px clamp(20px, 4vw, 52px) 84px; gap: 24px; }
+.studio-shell .panel, .studio-shell .source-card, .studio-shell .magazine-sheet { border: 1px solid var(--rule); border-radius: var(--r-panel); box-shadow: var(--studio-shadow); }
+.studio-shell .source-card { padding: 19px 20px; gap: 12px; }
+.studio-shell .source-card:hover { border-color: var(--rule-strong); box-shadow: var(--shadow); transform: translateY(-1px); }
+.studio-shell .source-card.confirmed { border-left: 3px solid var(--ok); }
+.studio-shell .source-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.studio-shell .panel-title { line-height: 1.52; }
+.studio-shell .jump-bar { padding-block: 9px; border-bottom: 1px solid var(--rule); background: var(--bg); }
+.studio-shell .split-left { border-right: 1px solid var(--rule); min-width: 0; }
+.studio-shell .split-right { min-width: 0; padding: 22px clamp(16px, 2vw, 30px) 90px; }
+.studio-shell .pane-head { padding: 12px 16px; flex-wrap: wrap; background: var(--bg); }
+.studio-shell .bubble { border: 0; padding: 10px 14px; border-radius: 18px; line-height: 1.75; font-size: max(14px, var(--font-base)); }
+.studio-shell .bubble.ai { background: transparent; color: var(--ink); padding: 6px 4px; }
+.studio-shell .bubble.user { margin-left: auto; background: var(--deep-bg); color: var(--ink); border-bottom-right-radius: 4px; }
+.studio-shell .chat-scroll { padding: 18px; gap: 15px; }
+.studio-shell .chat-composer { border: none; background: var(--bg); padding: 8px 14px 16px; }
+.studio-shell .chat-composer textarea { line-height: 1.55; border-radius: 12px; padding: 10px 12px; }
+.studio-shell .chat-composer .btn { min-height: 36px; }
+.studio-shell .chat-composer .btn.solid { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.studio-shell .chat-composer .btn.solid:disabled { background: var(--deep-bg); color: var(--faint); border-color: var(--deep-bg); }
+.studio-shell .chat-chips { background: var(--bg); padding: 10px 14px; }
+.source-chat-memo > span { display: block; font-size: 12px; font-weight: 660; color: var(--accent); margin-bottom: 6px; }
+.source-chat-memo > div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-chat-memo details { font-size: 12px; margin-top: 9px; color: var(--soft); }
+.source-chat-memo summary { cursor: pointer; font-weight: 600; min-height: 24px; }
+.studio-shell .fix3b-preserve-hint { padding: 10px 16px; color: var(--mute); background: var(--soft-bg); }
+.studio-shell .fix4a-raw-card { padding: 14px 16px; border-radius: var(--r-tile); border: 1px solid var(--rule); background: var(--bg); }
+.studio-shell .fix4a-empty-dropzone { border-radius: var(--r-panel); padding: 42px 22px; }
+.studio-shell .magazine-sheet { padding: 26px 28px; }
+.studio-shell .v3-vsep { height: 15px; background: var(--rule-strong); }
+.studio-shell :where(dialog) { background: var(--bg); color: var(--ink); }
+.studio-shell :where(dialog)::backdrop { background: var(--scrim); -webkit-backdrop-filter: var(--scrim-filter); backdrop-filter: var(--scrim-filter); }
+.studio-shell :where(dialog, [aria-modal="true"]) { border-radius: var(--r-frame); }
+@media(min-width:1041px) {
+  .studio-shell .split-view { grid-template-columns:minmax(320px,37%) minmax(0,1fr); }
+}
+@media(max-width:1040px) {
+  .studio-shell .split-left { border-right:none; }
+  .studio-shell .container { padding:24px; }
+}
+@media(max-width:760px) {
+  .studio-body { min-height:0; width:100%; }
+  .studio-shell .container { padding:20px 14px 64px; gap:16px; }
+  .studio-shell .split-right { padding:14px 12px 66px; }
+  .studio-shell .seg { overflow-x:auto; }
+  .studio-shell .magazine-sheet { padding:18px 14px; }
+}
+.studio-shell .tools-menu-item.mobile-help-item { display:none; }
+@media(max-width:760px) {
+  .studio-shell .tools-menu-item.mobile-help-item { display:block; }
+  .studio-shell .tools-menu-dropdown,.studio-shell .bg-runs-popover {
+    position:fixed; inset:54px 10px auto auto; width:min(360px,calc(100vw - 20px)); min-width:0;
+    max-height:calc(100dvh - 72px); overflow-y:auto; border-radius:var(--r-panel);
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .studio-shell *,.studio-shell *::after,.studio-shell *::before { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
+}
+
+/* 지원서 한 장에 해당하는 글과 조작부를 하나의 너비에 맞춘다. */
+.studio-shell :is(.tools-menu-trigger,.trash-trigger-btn,.fix4b-btn,.res-exp-ctrl-btn,.port-preview-mode-btn,.resume-skill-chip) {
+  border-radius:var(--r-control); border-color:var(--rule-strong); line-height:1.4;
+}
+.studio-shell :is(.tools-menu-trigger,.trash-trigger-btn) { min-height:32px; background:var(--bg); font-weight:570; }
+.studio-shell .tools-menu-trigger.is-active { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+.studio-shell :is(.tools-menu-trigger,.trash-trigger-btn):hover { background:var(--soft-bg); color:var(--accent); }
+.studio-shell .write-room .split-right { container:editor / inline-size; }
+.studio-shell .write-paper { width:100%; max-width:740px; padding:clamp(16px,4.2cqw,32px); gap:20px; border:1px solid var(--rule); border-radius:var(--r-panel); box-shadow:var(--studio-shadow); }
+.studio-shell .write-paper :is(.sub-card,.res-exp-card,.cover-setup-line,.diff-preview) { border-radius:var(--r-chip); }
+.studio-shell .write-paper .res-exp-card { padding:16px; }
+.studio-shell .write-paper .cover-setup-line { padding:9px 12px; gap:8px; }
+.studio-shell .cover-question-head { display:flex; align-items:start; gap:16px; }
+.studio-shell .cover-target-count { display:flex; align-items:center; gap:5px; flex:none; padding-top:28px; }
+.studio-shell .cover-field-label { font-size:14px; font-weight:640; line-height:1.5; color:var(--soft); }
+.studio-shell .cover-title-field,.studio-shell .cover-body-field { gap:8px; }
+.studio-shell .write-room .cover-question-title,.studio-shell .write-room .cover-question-body { border-radius:var(--r-chip); border:1px solid var(--rule-strong); }
+.studio-shell .write-room .cover-question-title { font-size:clamp(17px,3.2cqw,21px); line-height:1.52; padding:8px 12px; letter-spacing:-.03em; font-weight:680; }
+.studio-shell .write-room .cover-question-body { padding:clamp(14px,3.5cqw,24px); color:var(--ink); font-size:clamp(16px,1.1rem,22px); word-break:keep-all; overflow-wrap:anywhere; letter-spacing:-.012em; line-height:1.85; }
+.studio-shell .write-room :is(.cover-question-body,.cover-question-title):hover { border-color:var(--mute); }
+.studio-shell .write-room :is(.cover-question-body,.cover-question-title):focus { outline:none; border-color:var(--accent); box-shadow:var(--studio-focus); }
+.studio-shell .write-room :is(.diff-preview,.proposal-anchor-wrap) { scroll-margin:16px; }
+.studio-shell .write-room .res-exp-head { gap:10px; }
+.studio-shell .write-room .res-exp-title { font-size:15px; font-weight:680; }
+.studio-shell .write-room .res-exp-card-name { font-size:15px; }
+.studio-shell .cover-setup-line button,.studio-shell .write-room .diff-preview { border-radius:9px; }
+.studio-shell .target-steps .seg { flex:none; }
+@container editor (max-width:575px) {
+  .studio-shell .cover-question-head { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+  .studio-shell .cover-target-count { justify-content:end; padding:0; }
+  .studio-shell .write-paper { padding:16px; gap:16px; border-radius:12px; }
+  .studio-shell .write-room .res-exp-card { padding:12px; }
+  .studio-shell .write-room .writing-tools .btn { padding-inline:8px; }
+  .studio-shell .write-room .writing-tools .btn svg:not(.exp-spin) { display:none; }
+}
+@media(max-width:780px) {
+  .studio-shell .target-steps { padding:0 9px !important; gap:6px !important; }
+  .studio-shell .target-detail-meta { gap:4px !important; }
+  .studio-shell .target-detail-meta > .btn { padding:0; min-width:30px; justify-content:center; }
+  .studio-shell .target-detail-meta :is(.v3-vsep,.pill,.subbar-role),.studio-shell .target-detail-meta > .btn span { display:none; }
+  .studio-shell .target-detail-company { display:block; font-size:14px !important; }
+  .studio-shell .target-steps .seg button { padding-inline:7px; }
+}
+@media(max-width:410px) {
+  .studio-shell .target-steps .seg button svg { display:none; }
+}
+.studio-shell .port-slide-strip { display:flex; align-items:center; gap:6px; flex:1 0 100%; min-width:0; padding:2px 0 8px; overflow:auto; scrollbar-width:thin; }
+.studio-shell .port-slide-strip button { flex:none; scroll-margin-inline:8px; }
+.studio-shell .port-preview-bar { border-radius:var(--r-chip); background:var(--bg); }
+.port-theme-picker { display:flex; align-items:center; gap:10px; font-weight:650; font-size:13px; }
+.studio-shell .port-theme-picker .select { width:auto; font:inherit; font-weight:500; padding:6px 24px 6px 10px; }
+.studio-shell .slide-16x9 { border-radius:8px; border:1px solid var(--rule); }
+.studio-shell .slide-16x9 .display-title { color:inherit; }
+.studio-shell .slide-16x9.is-cover .slide-16x9-inner { padding:7% 7% 3.5%; }
+.studio-shell .slide-16x9.is-cover .slide-16x9-inner>div:first-child { margin:auto 0; }
+.studio-shell .port-fit-hint { color:var(--mute); line-height:1.55; }
+
+.practice-label { flex:none; border:1px solid var(--accent); color:var(--accent);
+  border-radius:var(--r-pill); padding:3px 7px; font-size:12px; font-weight:650; white-space:nowrap; }
+@media (max-width:380px){.practice-label {padding:3px 4px;}}

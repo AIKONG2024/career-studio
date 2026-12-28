@@ -30,7 +30,7 @@ export interface AiAgentOptions {
 
 export interface V3Settings {
   agent: string;
-  theme: ThemeMode;
+  theme: ThemeMode | 'system';
   dart_api_key: string;
   ai_options?: {
     claude: AiAgentOptions;
@@ -106,6 +106,7 @@ export interface RevenueSegment {
 }
 
 export interface TargetIntel {
+  research_items?: import('./components/intelligence/CompanyBrief').ResearchBrief['items'];
   company_summary?: {
     name?: string;
     industry?: string;
@@ -155,27 +156,60 @@ export interface TargetIntel {
   };
 }
 
+export interface DartTableData {
+  company: string;
+  basis: string;
+  unit: string;
+  rcept_no: string;
+  years: { year: number; revenue: string; op: string; net: string }[];
+}
+
 export interface CollectedBundle {
+  review_needed?: boolean;
+  previous_financials?: boolean;
+  official_site?: { state: string; url: string; attempts: number; missed?: string[] };
   company: string;
   collected_at: string;
   aside_available: boolean;
   browser?: string;
   browser_available?: boolean;
   browser_notice?: string;
+  research_engine?: 'aside' | 'ai_web_search' | 'opendart_only';
+  research_agent?: string;
   research_followups?: string[];
+  unsafe_skipped?: number;
+  pdf_skipped?: { url: string; reason: string }[];
+  /** 마지막 모으기에서 아무것도 못 얻은 까닭. 모였으면 없어요 */
+  empty_reason?: string;
+  /** 그때 그대로 둔, 전에 모은 자료 수 */
+  kept_previous?: number;
+  opendart_has_key?: boolean;
+  opendart_candidates?: string[];
+  dart_table?: DartTableData;
+  /** OpenDART 가 준 종목코드와 회사 홈페이지 · IR 주소. 준 것만 있어요 */
+  stock_code?: string;
+  home_url?: string;
+  ir_url?: string;
   opendart_enabled: boolean;
   opendart_note?: string;
   dart_url: string;
   kind_url: string;
   sminfo_url?: string;
-  counts: { dart: number; kind: number; fetched_pages: number; total_sources: number };
-  sources: { kind: string; title: string; url: string; file?: string; snippet?: string; chars?: number }[];
+  counts: { dart: number; kind: number; fetched_pages: number; total_sources: number; user_added?: number; ai_web_sources?: number;
+    official_pages?: number; external_pages?: number; summaries?: number; previous?: number };
+  sources: { kind: string; title: string; url: string; file?: string; snippet?: string; chars?: number; published_at?: string;
+    fetched_at?: string; other_company?: boolean; via?: string; official_section?: string; previous?: boolean;
+    outdated?: boolean; confirmed_home?: boolean; body_excerpt?: string; analysis_excerpt?: string;
+    analysis_state?: 'sent' | 'cited' | 'excluded' }[];
 }
 
 export interface OutputItem {
+  resume_linked_source_ids?: string[];
+  legacy_bullets_by_source?: Record<string, string[]>;
+  shape_notice?: string[];
   id: string;
   target_id: string;
-  kind: 'cover' | 'resume' | 'portfolio';
+  kind: 'cover' | 'resume' | 'portfolio' | 'career' | 'project';
   sort_order: number;
   title: string;
   limit_chars: number | null;
@@ -184,7 +218,49 @@ export interface OutputItem {
   updated_at: string;
 }
 
+export interface RequirementCoverage {
+  kind: string;
+  text: string;
+  match: string;
+  source_id: string;
+  source_title: string;
+  questions: number[];
+}
+
+export type ApplicationLevel = '' | 'entry' | 'experienced';
+export type GuidedStep = 'research' | 'match' | 'write' | 'submit';
+export type DecisionStatus = '' | 'go' | 'focus' | 'hold';
+
+export interface IntelMetrics {
+  revenue_label: string;
+  op_label: string;
+  margin_pct: number | null;
+  req_total: number;
+  req_met: number;
+  req_partial: number;
+  req_gap: number;
+  official_terms_count: number;
+  watch_outs_count: number;
+  has_financials: boolean;
+  research_engine: string;
+}
+
 export interface TargetItem {
+  research_brief?: import('./components/intelligence/CompanyBrief').ResearchBrief;
+  application_level?: ApplicationLevel;
+  user_research_notes?: string;
+  has_user_notes?: boolean;
+  research_ready?: boolean;
+  guided_step?: GuidedStep;
+  decision_status?: DecisionStatus;
+  decision_memo?: string;
+  intel_metrics?: IntelMetrics;
+  cover_summary?: { total: number; done: number; writing: number; empty: number; over: number };
+  result?: { result: string; interview_date: string };
+  requirement_coverage?: RequirementCoverage[];
+  ai_notice?: string[];
+  /** 저장된 모양이 달라 비워 보인 칸의 이름(읽을 때만) */
+  shape_notice?: string[];
   id: string;
   company: string;
   role: string;
@@ -193,11 +269,14 @@ export interface TargetItem {
   dday: number | null;
   url: string;
   posting_text: string;
+  posting_focus?: { duties: string[]; required: string[]; preferred: string[]; role_count: number };
   stage: string;
   intel: TargetIntel | null;
   collected: CollectedBundle | null;
   has_intel: boolean;
   linked_source_ids: string[];
+  /** 이력서에서만 고른 경험 ID(상세 응답만). 포트폴리오 화면·제안에서는 뺀다. 없으면 빈 목록으로 본다 */
+  resume_only_source_ids?: string[];
   cover_count?: number;
   has_resume?: boolean;
   has_portfolio?: boolean;
@@ -205,6 +284,11 @@ export interface TargetItem {
   created_at: string;
   updated_at: string;
 }
+
+/** 목록(targets?brief=1)이 주는 모양. 공고 원문과 모은 자료는 하나를 열 때만 받고, intel 은 한 줄 요약만 들어 있다. */
+export type TargetBrief = Omit<TargetItem, 'posting_text' | 'collected' | 'intel'> & {
+  intel: { strategy?: { one_sentence?: string } } | null;
+};
 
 export interface ChatPatch {
   kind: string;
@@ -216,9 +300,11 @@ export interface ChatPatch {
 
 export interface ChatMessage {
   id: string;
+  reference_question?: string;
   role: 'user' | 'assistant';
   text: string;
   patches?: ChatPatch[];
+  citations?: Array<{title: string; quote: string; url: string}>;
   agent?: string;
   model?: string;
   at?: string;
@@ -384,12 +470,6 @@ export interface RlhfProfile {
   };
   overrides?: {
     subtitle_pref: 'none' | 'yes' | 'optional';
-    para_hint: string;
-    sent_len_hint: string;
-    max_sent_len: number;
-    max_para_len: number;
-    max_clausal_commas?: number;
-    min_paras?: number;
     default_blueprint_id?: string;
     active_rules: string[];
   };

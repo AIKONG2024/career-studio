@@ -31,11 +31,14 @@ export interface ImportDocCandidate {
   output_id: string;
   summary: string;
   content: Record<string, any>;
+  application_level?: string;
+  preview_source_ids?: string[];
 }
 
 export interface ImportDocCandidatesResponse {
   scope: ResetDocScope;
   items: ImportDocCandidate[];
+  current?: ImportDocCandidate;
 }
 
 export interface ImportDocResponse {

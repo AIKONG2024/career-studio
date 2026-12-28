@@ -6,6 +6,7 @@ export type ProposalAction = 'accept' | 'edit' | 'discard';
 export interface NumberNeedsCheckItem {
   shown: string;
   source_title: string;
+  source_id?: string;
   meaning: string;
   basis: string;
 }
@@ -32,6 +33,9 @@ export interface NumberCheckReport {
 }
 
 export interface PendingProposalItem {
+  research_brief?: import('./components/intelligence/CompanyBrief').ResearchBrief;
+  /** 최신 원고나 근거에 맞지 않아 대화에서만 읽을 수 있다. */
+  stale_reason?: string;
   scope_key: string;
   message_id: string;
   at: string;
@@ -46,8 +50,27 @@ export interface PendingProposalItem {
     source_id?: string;
     target_id?: string;
     output_id?: string;
+    saved_choices?: string[];
+    basis?: { sources?: Record<string, string> };
   };
   number_check?: NumberCheckReport | null;
+  meaning_notes?: string[];
+  /** 나눈 카드 초안(v3-new-source)에만. 제목이 같은 카드가 이미 있으면 그 제목 */
+  same_title?: string;
+}
+
+/** AI가 이어서 해 보자고 내는 다음 일(v3-source-suggestions, v3-split-note). 받을 것이 아니라 누르면 대화로 부탁한다 */
+export type SourceSuggestionItem = { label: string; prompt: string; reason?: string };
+
+/** 원문을 나눈 답에 함께 오는 안내(v3-split-note). 받을 것이 아니에요 */
+export interface SplitNoteData {
+  cards: number;
+  left_out: string;
+  left_out_lines: number;
+  truncated: boolean;
+  /** 처음 나눈 카드의 종류별 장수. 예전 답에는 없다 */
+  by_kind?: { experience: number; credential: number; perspective: number; artifact: number };
+  suggestions?: SourceSuggestionItem[];
 }
 
 export interface DecideProposalResponse {

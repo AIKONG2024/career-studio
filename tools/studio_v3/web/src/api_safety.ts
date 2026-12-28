@@ -15,6 +15,7 @@ export interface AppSheetCitedSource {
 }
 
 export interface AppSheetQuestionItem {
+  interview_notes?: string[];
   id: string;
   index: number;
   title: string;
@@ -25,6 +26,8 @@ export interface AppSheetQuestionItem {
   chars_with_space: number;
   chars_no_space: number;
   over_chars: number;
+  counted?: number;
+  unit?: string;
   status: 'empty' | 'ok' | 'over';
   company_check: AppSheetCompanyCheck;
   has_other_company: boolean;
@@ -41,6 +44,9 @@ export interface AppSheetRepeatedSource {
 }
 
 export interface AppSheetData {
+  interview_questions?: { question: string; hint: string }[];
+  uncovered_requirements?: { kind: string; text: string; match: string; source_title: string }[];
+  ai_notice?: string[];
   target_id: string;
   company: string;
   role: string;

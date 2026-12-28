@@ -6,75 +6,267 @@
   src: url("/fonts/PretendardVariable.woff2") format("woff2-variations"), url("/fonts/PretendardVariable.woff2") format("woff2");
 }
 
+/* 토큰의 하나뿐인 자리. Apple Liquid Glass 재질 × Google Flow 구조.
+   light-dark() 에 기대지 않고 두 밝기를 따로 적어, 어느 웹뷰에서나 같은 값이 나온다. */
+@property --glow { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
 :root,
 :root[data-theme="paper"] {
   color-scheme: light;
-  --bg: #FFFFFF;
-  --soft-bg: #F6F5F2;
-  --deep-bg: #ECEAE4;
-  --ink: #141312;
-  --ink-hover: #2F2D2A;
-  --ink-active: #43403C;
-  --soft: #3D3A36;
-  --mute: #5A554E;
-  --faint: #635E56;
+  /* 바탕과 글자: 수정 */
+  --canvas: #f6f7f9;
+  --soft-bg: #f6f7f9;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-raised: #fafbfd;
+  --deep-bg: #eef0f4;
+  --ink: #161718;
+  --ink-hover: #2a2c30;
+  --ink-active: #3b3e44;
+  --soft: rgba(22, 23, 24, 0.80);
+  --mute: rgba(22, 23, 24, 0.70);
+  /* 가장 옅은 글자도 흰 종이, 바탕, 연한 강조 배지 위에서 4.5:1 을 넘는다 */
+  --faint: rgba(22, 23, 24, 0.67);
+  --accent: #2f5bea;
+  --accent-deep: #1e44c8;
+  --accent-soft: rgba(47, 91, 234, 0.09);
+  --accent-ink: #ffffff;
+  --ok: #147246;
+  --ok-soft: rgba(20, 114, 70, 0.08);
+  --warn: #4f46b8;
+  --warn-soft: rgba(79, 70, 184, 0.08);
+  --bad: #b82820;
+  --bad-soft: rgba(184, 40, 32, 0.10);
+  --plum: #5b5ce6;
+  --peach: #0e8bb8;
+
+  /* 채움과 선: 유리 위에는 유리를 또 얹지 않고 이 채움을 쓴다 */
+  --fill-1: rgba(22, 23, 24, 0.045);
+  --fill-2: rgba(22, 23, 24, 0.09);
+  --fill-3: rgba(22, 23, 24, 0.14);
+  --rule: rgba(22, 23, 24, 0.08);
+  --hairline: rgba(22, 23, 24, 0.08);
+  --rule-strong: rgba(22, 23, 24, 0.16);
+  --line: rgba(22, 23, 24, 0.16);
+
+  /* 유리 */
+  --glass-base: #f5f5f7;
+  --glass: rgba(245, 245, 247, 0.76);
+  --rim: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.38) 32%, rgba(0, 0, 0, 0.05) 62%, rgba(255, 255, 255, 0.85) 100%);
+  --edge: 0 0 0 0.5px rgba(0, 0, 0, 0.11);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --scrim: rgba(22, 23, 24, 0.28);
+
+  /* 그림자 */
+  --shadow-float: 0 10px 40px rgba(15, 23, 42, 0.10), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --shadow-raised: 0 18px 40px -8px rgba(15, 23, 42, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.10);
+  --shadow-paper: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(22, 23, 24, 0.07), 0 8px 28px -10px rgba(15, 23, 42, 0.09);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(15, 23, 42, 0.09);
+  --shadow-lg: var(--shadow-raised);
+  --cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 1px 2px rgba(15, 23, 42, 0.18), 0 8px 20px -8px rgba(15, 23, 42, 0.30);
+
+  /* 프리즘과 오로라: 장식에만 쓴다. 글자와 초점 표시에는 쓰지 않는다 */
+  --prism-1: #12a8d8;
+  --prism-2: #4f6bf5;
+  --prism-3: #e8578f;
+  --aurora-1: rgba(110, 200, 255, 0.34);
+  --aurora-2: rgba(150, 165, 255, 0.28);
+  --aurora-3: rgba(255, 172, 200, 0.24);
+}
+
+/* 두 밝기가 함께 쓰는 값 */
+:root {
   --font-base: 15px;
-  --line: #181715;
-  --rule: #E3DFD7;
-  --rule-strong: #C2BCB0;
-  --accent: #5E1F4F;
-  --accent-deep: #411336;
-  --accent-soft: #F5ECF2;
-  --accent-ink: #FFFFFF;
-  --ok: #1E6B43;
-  --ok-soft: #E9F6EF;
-  --warn: #92560A;
-  --warn-soft: #FDF3DF;
-  --bad: #A61D24;
-  --bad-soft: #FCEBEC;
-  --shadow: 0 8px 28px rgba(17, 17, 17, 0.08);
-  --shadow-lg: 0 20px 54px rgba(17, 17, 17, 0.14);
-  --font-ui: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
-  /* 명조가 없는 컴퓨터(윈도우 등)에서 바탕체로 떨어지지 않게, 담아 둔 프리텐다드로 받는다 */
-  --font-serif: "AppleMyungjo", "Noto Serif KR", "Pretendard Variable", sans-serif;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --surface-1: var(--bg);
+  --danger: var(--bad);
+
+  --glass-alpha: 74%;
+  --glass-alpha-thick: 86%;
+  --glass-filter: saturate(2.2) blur(16px);
+  --glass-filter-thick: saturate(1.8) blur(36px);
+  --scrim-filter: blur(8px) saturate(1.2);
+
+  /* 모양: 안쪽 반경 = 바깥 반경 - 안쪽 여백 */
+  --r-chip: 12px;
+  --r-tile: 16px;
+  --r-panel: 20px;
+  --r-frame: 24px;
+  --r-dock: 28px;
+  --r-control: 12px;
+  --r-pill: 999px;
+
+  --font-ui: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Apple SD Gothic Neo", sans-serif;
+  /* 제목과 읽는 글도 같은 산세리프로 둔다. 이름은 쓰는 곳이 많아 그대로 남긴다 */
+  --font-serif: var(--font-ui);
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --spring-smooth: linear(0, 0.053, 0.167, 0.301, 0.431, 0.547, 0.645, 0.726, 0.79, 0.841, 0.881, 0.911, 0.934, 0.951, 0.964, 0.973, 0.981, 0.986, 0.99, 0.992, 0.995, 0.996, 0.997, 0.998, 1);
+  --spring-snappy: linear(0, 0.051, 0.166, 0.306, 0.447, 0.576, 0.685, 0.775, 0.845, 0.897, 0.936, 0.963, 0.981, 0.993, 1, 1.004, 1.006, 1.006, 1.006, 1.005, 1.004, 1.003, 1.003, 1.002, 1);
+  --spring-bouncy: linear(0, 0.069, 0.224, 0.409, 0.587, 0.74, 0.859, 0.943, 0.998, 1.029, 1.043, 1.046, 1.041, 1.034, 1.025, 1.017, 1.011, 1.005, 1.002, 1, 0.998, 0.998, 0.998, 0.998, 1);
+  --ease-spring: var(--spring-smooth);
+  /* Google(Flow · Gemini · Material 3)과 Apple 웹에서 잰 커브 */
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --ease-soft: cubic-bezier(.16, 1, .3, 1);
+  --ease-panel: cubic-bezier(.22, 1, .36, 1);
+  --ease-slide: cubic-bezier(.4, 0, .2, 1);
+  --ease-nav: cubic-bezier(.4, 0, .6, 1);
+  --ease-lift: cubic-bezier(0, 0, .5, 1);
+  /* Material 3 스프링의 웹 변환. 시간과 커브가 한 쌍이다. 자리와 크기는 move, 색과 투명도는 튀지 않는 fade */
+  --spring-move-fast: 350ms cubic-bezier(.42, 1.67, .21, .9);
+  --spring-move: 500ms cubic-bezier(.38, 1.21, .22, 1);
+  --spring-calm-fast: 350ms cubic-bezier(.27, 1.06, .18, 1);
+  --spring-fade-fast: 150ms cubic-bezier(.31, .94, .34, 1);
+  --spring-fade: 200ms cubic-bezier(.34, .8, .34, 1);
+  --speed-press: 100ms;
+  --speed-hover: 140ms;
+  --speed-panel: 470ms;
+  --speed-highlight-in: 0ms;
+  --speed-highlight-out: 150ms;
 }
 
 :root[data-theme="tomoshibi"] {
   color-scheme: dark;
-  --bg: #121110;
-  --soft-bg: #1B1917;
-  --deep-bg: #25221F;
-  --ink: #EFE9DD;
-  --ink-hover: #DBD3C5;
-  --ink-active: #C8BFAF;
-  --soft: #CFC6B8;
-  --mute: #B2A99B;
-  --faint: #9F9688;
-  --line: #3E3933;
-  --rule: #2A2622;
-  --rule-strong: #4D473F;
-  --accent: #E6AA72;
-  --accent-deep: #D39257;
-  --accent-soft: rgba(230, 170, 114, 0.14);
-  --accent-ink: #16120F;
-  --ok: #6CC792;
-  --ok-soft: rgba(108, 199, 146, 0.14);
-  --warn: #E8B15E;
-  --warn-soft: rgba(232, 177, 94, 0.14);
-  --bad: #E57A7A;
-  --bad-soft: rgba(229, 122, 122, 0.16);
-  --shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.68);
+  /* 바탕과 글자: 흑요석 */
+  --canvas: #0b0c0f;
+  --soft-bg: #0b0c0f;
+  --bg: #14161b;
+  --surface: #14161b;
+  --surface-raised: #1b1e25;
+  --deep-bg: #1f222a;
+  --ink: #f1f3f4;
+  --ink-hover: #ffffff;
+  --ink-active: #dadce0;
+  --soft: #cfd4dc;
+  --mute: #adb3be;
+  --faint: #9299a6;
+  --accent: #8fa8ff;
+  --accent-deep: #b0c2ff;
+  --accent-soft: rgba(143, 168, 255, 0.14);
+  --accent-ink: #0b0c0f;
+  --ok: #78d390;
+  --ok-soft: rgba(120, 211, 144, 0.14);
+  --warn: #c4b5fd;
+  --warn-soft: rgba(196, 181, 253, 0.14);
+  --bad: #fe6e6e;
+  --bad-soft: rgba(254, 110, 110, 0.14);
+  --plum: #b4a6ff;
+  --peach: #63d8f7;
+
+  /* 채움과 선: 유리 위에는 유리를 또 얹지 않고 이 채움을 쓴다 */
+  --fill-1: rgba(218, 220, 224, 0.055);
+  --fill-2: rgba(218, 220, 224, 0.11);
+  --fill-3: rgba(218, 220, 224, 0.16);
+  --rule: rgba(255, 255, 255, 0.09);
+  --hairline: rgba(255, 255, 255, 0.09);
+  --rule-strong: rgba(255, 255, 255, 0.18);
+  --line: rgba(255, 255, 255, 0.18);
+
+  /* 유리 */
+  --glass-base: #262628;
+  --glass: rgba(38, 38, 40, 0.74);
+  --rim: linear-gradient(135deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.12) 32%, rgba(255, 255, 255, 0.05) 62%, rgba(255, 255, 255, 0.24) 100%);
+  --edge: 0 0 0 0.5px rgba(0, 0, 0, 0.60);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --scrim: rgba(0, 0, 0, 0.52);
+
+  /* 그림자 */
+  --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.36), 0 0 0 0.5px rgba(0, 0, 0, 0.6);
+  --shadow-raised: 0 18px 40px -8px rgba(0, 0, 0, 0.56), 0 0 0 0.5px rgba(0, 0, 0, 0.65);
+  --shadow-paper: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -12px rgba(0, 0, 0, 0.60);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 30px -10px rgba(0, 0, 0, 0.56);
+  --shadow-lg: var(--shadow-raised);
+  --cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60), 0 2px 8px rgba(0, 0, 0, 0.40);
+
+  /* 프리즘과 오로라: 장식에만 쓴다. 글자와 초점 표시에는 쓰지 않는다 */
+  --prism-1: #63d8f7;
+  --prism-2: #8fa2ff;
+  --prism-3: #ff9ec0;
+  --aurora-1: rgba(28, 128, 226, 0.36);
+  --aurora-2: rgba(88, 92, 236, 0.30);
+  --aurora-3: rgba(214, 70, 142, 0.22);
 }
 
+/* 고른 밝기를 아직 적용하지 못한 첫 순간에만 컴퓨터 설정을 따른다 */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #121110;
-    --soft-bg: #1B1917;
-    --deep-bg: #25221F;
-    --ink: #EFE9DD;
+    /* 바탕과 글자: 흑요석 */
+    --canvas: #0b0c0f;
+    --soft-bg: #0b0c0f;
+    --bg: #14161b;
+    --surface: #14161b;
+    --surface-raised: #1b1e25;
+    --deep-bg: #1f222a;
+    --ink: #f1f3f4;
+    --ink-hover: #ffffff;
+    --ink-active: #dadce0;
+    --soft: #cfd4dc;
+    --mute: #adb3be;
+    --faint: #9299a6;
+    --accent: #8fa8ff;
+    --accent-deep: #b0c2ff;
+    --accent-soft: rgba(143, 168, 255, 0.14);
+    --accent-ink: #0b0c0f;
+    --ok: #78d390;
+    --ok-soft: rgba(120, 211, 144, 0.14);
+    --warn: #c4b5fd;
+    --warn-soft: rgba(196, 181, 253, 0.14);
+    --bad: #fe6e6e;
+    --bad-soft: rgba(254, 110, 110, 0.14);
+    --plum: #b4a6ff;
+    --peach: #63d8f7;
+
+    /* 채움과 선: 유리 위에는 유리를 또 얹지 않고 이 채움을 쓴다 */
+    --fill-1: rgba(218, 220, 224, 0.055);
+    --fill-2: rgba(218, 220, 224, 0.11);
+    --fill-3: rgba(218, 220, 224, 0.16);
+    --rule: rgba(255, 255, 255, 0.09);
+    --hairline: rgba(255, 255, 255, 0.09);
+    --rule-strong: rgba(255, 255, 255, 0.18);
+    --line: rgba(255, 255, 255, 0.18);
+
+    /* 유리 */
+    --glass-base: #262628;
+    --glass: rgba(38, 38, 40, 0.74);
+    --rim: linear-gradient(135deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.12) 32%, rgba(255, 255, 255, 0.05) 62%, rgba(255, 255, 255, 0.24) 100%);
+    --edge: 0 0 0 0.5px rgba(0, 0, 0, 0.60);
+    --specular: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --scrim: rgba(0, 0, 0, 0.52);
+
+    /* 그림자 */
+    --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.36), 0 0 0 0.5px rgba(0, 0, 0, 0.6);
+    --shadow-raised: 0 18px 40px -8px rgba(0, 0, 0, 0.56), 0 0 0 0.5px rgba(0, 0, 0, 0.65);
+    --shadow-paper: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -12px rgba(0, 0, 0, 0.60);
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 30px -10px rgba(0, 0, 0, 0.56);
+    --shadow-lg: var(--shadow-raised);
+    --cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60), 0 2px 8px rgba(0, 0, 0, 0.40);
+
+    /* 프리즘과 오로라: 장식에만 쓴다. 글자와 초점 표시에는 쓰지 않는다 */
+    --prism-1: #63d8f7;
+    --prism-2: #8fa2ff;
+    --prism-3: #ff9ec0;
+    --aurora-1: rgba(28, 128, 226, 0.36);
+    --aurora-2: rgba(88, 92, 236, 0.30);
+    --aurora-3: rgba(214, 70, 142, 0.22);
+  }
+}
+
+/* 투명도 줄이기와 고대비: 유리를 단단한 판으로 바꾼다 */
+:root[data-glass="solid"] { --glass-alpha: 100%; --glass-alpha-thick: 100%; --glass-filter: none; --glass-filter-thick: none; --glass: var(--glass-base); --scrim-filter: none; }
+@media (prefers-reduced-transparency: reduce) {
+  :root, :root[data-theme] { --glass-alpha: 100%; --glass-alpha-thick: 100%; --glass-filter: none; --glass-filter-thick: none; --glass: var(--glass-base); --scrim-filter: none; }
+}
+@media (prefers-contrast: more) {
+  :root, :root[data-theme] {
+    --glass-alpha: 100%; --glass-alpha-thick: 100%; --glass-filter: none; --glass-filter-thick: none; --glass: var(--glass-base); --scrim-filter: none;
+    --rim: linear-gradient(var(--ink) 0 0);
+    --soft: var(--ink); --mute: var(--ink); --faint: var(--ink);
+    --rule: color-mix(in srgb, var(--ink) 45%, transparent); --hairline: var(--rule);
+    --rule-strong: color-mix(in srgb, var(--ink) 70%, transparent); --line: var(--rule-strong);
+    --aurora-1: transparent; --aurora-2: transparent; --aurora-3: transparent;
   }
 }
 
@@ -117,19 +309,21 @@ a { color: var(--accent); }
 .v3-topbar {
   min-height: 48px;
   padding: 4px 16px;
-  border-bottom: 1.5px solid var(--line);
+  border-bottom: 1px solid var(--line);
   background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   flex: none;
   z-index: 20;
 }
 .v3-top-left, .v3-top-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   min-width: 0;
 }
 .v3-brand {
@@ -142,10 +336,10 @@ a { color: var(--accent); }
 @media (max-width: 1120px) {
   .v3-topbar {
     padding: 4px 10px;
-    gap: 6px;
+    gap: 4px 6px;
   }
   .v3-top-left, .v3-top-right {
-    gap: 6px;
+    gap: 4px 6px;
   }
   .v3-brand {
     font-size: 14px;
@@ -182,7 +376,7 @@ a { color: var(--accent); }
 }
 .save-pill.is-failed {
   color: var(--bad);
-  border: 1.5px solid var(--bad);
+  border: 1px solid var(--bad);
   background: var(--bad-soft);
   cursor: pointer;
 }
@@ -193,13 +387,14 @@ a { color: var(--accent); }
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding-bottom: var(--toast-space, 0px);
   position: relative;
 }
 
 /* Segmented Toggle & Buttons */
 .seg {
   display: inline-flex;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   flex: none;
 }
@@ -227,7 +422,7 @@ a { color: var(--accent); }
   min-height: 32px;
   min-width: 28px;
   padding: 4px 12px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, calc(var(--font-base, 15px) - 2px));
@@ -324,7 +519,7 @@ textarea::placeholder {
   gap: 14px;
 }
 .source-card {
-  border: 1.5px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   background: var(--bg);
   padding: 16px 18px;
   display: flex;
@@ -382,7 +577,7 @@ textarea::placeholder {
   padding-bottom: 4px;
 }
 .split-left {
-  border-right: 1.5px solid var(--line);
+  border-right: 1px solid var(--line);
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -390,6 +585,8 @@ textarea::placeholder {
   overflow: hidden;
 }
 .split-right {
+  /* 보이지 않게 숨긴 이름표(position: absolute)가 화면 전체를 밀어 늘리지 않게 이 칸 안에 가둔다 */
+  position: relative;
   background: var(--soft-bg);
   overflow-y: auto;
   min-height: 0;
@@ -455,16 +652,50 @@ textarea::placeholder {
   padding: 10px 14px 14px;
   border-top: 1px solid var(--rule);
   display: flex;
+  flex-direction: column;
   gap: 8px;
-  align-items: flex-end;
+  align-items: stretch;
   flex: none;
+}
+.chat-composer textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  max-height: 160px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  resize: vertical;
+}
+.chat-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chat-composer-hint {
+  font-size: 12px;
+  color: var(--mute, var(--soft));
+  line-height: 1.4;
+  min-width: 0;
+}
+.chat-composer-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.chat-composer-btns .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Magazine Live Source Card & Character-by-Character Morphing Effect */
 .magazine-sheet {
   max-width: 680px;
   margin: 0 auto;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   padding: 26px 28px;
   display: flex;
@@ -566,7 +797,7 @@ textarea::placeholder {
 }
 @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
 .kpi-card {
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   padding: 14px 16px;
   display: flex;
@@ -583,7 +814,7 @@ textarea::placeholder {
   gap: 14px;
 }
 .viz-card {
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   padding: 16px 18px;
   display: flex;
@@ -638,7 +869,7 @@ textarea::placeholder {
 @media (max-width: 900px) { .dash-two-col { grid-template-columns: 1fr; } }
 
 .panel {
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   padding: 16px 18px;
   display: flex;
@@ -677,7 +908,7 @@ textarea::placeholder {
 .write-paper {
   max-width: 720px;
   margin: 0 auto;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   padding: 26px 30px;
   display: flex;
@@ -705,7 +936,7 @@ textarea::placeholder {
 .goal-fill.over { background: var(--bad); }
 
 .diff-preview {
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--accent);
   background: var(--bg);
   padding: 14px 16px;
   display: flex;
@@ -720,12 +951,12 @@ textarea::placeholder {
   width: 100%;
   height: 0;
   padding-top: 56.25%;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   overflow: hidden;
   box-shadow: var(--shadow);
 }
-.slide-16x9.is-cover { background: #151311; color: #F1EAE0; --cover-accent: #E6AA72; }
+.slide-16x9.is-cover { background: #0b0c0f; color: #f1f3f4; --cover-accent: #8fa8ff; }
 .slide-16x9-inner {
   position: absolute;
   inset: 0;
@@ -738,7 +969,7 @@ textarea::placeholder {
 
 /* Live Progress Steps, Modal, Toast */
 .live-steps {
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--accent);
   background: var(--accent-soft);
   padding: 12px 15px;
   display: flex;
@@ -765,8 +996,7 @@ textarea::placeholder {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(2px);
+  background: var(--scrim); /* 흐림은 판이 맡는다. 부모에 걸면 판의 유리가 탁해진다 */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -777,7 +1007,7 @@ textarea::placeholder {
   width: min(560px, 100%);
   max-height: 86vh;
   background: var(--bg);
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
@@ -832,7 +1062,7 @@ textarea::placeholder {
 }
 .toast {
   padding: 10px 15px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   background: var(--bg);
   color: var(--ink);
   font-size: 13px;
@@ -909,7 +1139,7 @@ textarea::placeholder {
   border-radius: 50%;
   background: var(--appeal-fill, var(--accent));
   border: 2px solid var(--bg);
-  box-shadow: 0 0 0 1px var(--appeal-fill, var(--accent)), 0 2px 6px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 0 0 1px var(--appeal-fill, var(--accent)), 0 2px 6px rgba(15, 23, 42, 0.16);
   transition: transform 0.12s var(--ease);
 }
 .appeal-range:not(:disabled)::-webkit-slider-thumb:hover {
@@ -964,6 +1194,24 @@ textarea::placeholder {
   font-weight: 800;
   color: var(--warn);
 }
+.watchout-box.interview-notes {
+  display: block;
+  margin-top: 8px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: max(13px, .85rem);
+  overflow-wrap: anywhere;
+}
+.interview-notes summary {
+  padding-block: 9px;
+  cursor: pointer;
+  font-weight: 650;
+}
+.interview-notes p { color: var(--mute); margin: 0 0 7px; }
+.interview-notes[open] { padding-bottom: 10px; }
 .watchout-box ul {
   margin: 0;
   padding-left: 16px;
@@ -981,11 +1229,11 @@ textarea::placeholder {
 }
 .rlhf-sent.good {
   background: var(--accent-soft);
-  border-bottom: 1.5px solid var(--accent);
+  border-bottom: 1px solid var(--accent);
 }
 .rlhf-sent.bad {
-  background: rgba(192, 57, 43, 0.12);
-  border-bottom: 1.5px solid var(--bad);
+  background: var(--bad-soft);
+  border-bottom: 1px solid var(--bad);
 }
 .rlhf-inline-tag {
   display: inline-block;
@@ -1050,11 +1298,11 @@ textarea::placeholder {
 }
 .sent-fb-row.bad {
   border-left: 3px solid var(--bad);
-  background: rgba(192, 57, 43, 0.05);
+  background: var(--bad-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *, *::before, *::after, ::backdrop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

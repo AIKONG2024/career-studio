@@ -16,11 +16,21 @@ export interface IntelUnrecordedDetail {
   item_index: number | null;
 }
 
+export interface IntelUnfoundQuote {
+  kind: 'must' | 'nice';
+  item_index: number;
+  field: 'quote' | 'evidence_quote';
+  text: string;
+  quote: string;
+}
+
 export interface IntelCheckReport extends NumberCheckReport {
   unrecorded_details?: IntelUnrecordedDetail[];
   acknowledged_count?: number;
   acknowledged_numbers?: string[];
   acknowledged_disclosures?: string[];
+  quotes_total?: number;
+  quotes_unfound?: IntelUnfoundQuote[];
 }
 
 export function checkTargetIntel(targetId: string, data?: Record<string, any>): Promise<IntelCheckReport> {

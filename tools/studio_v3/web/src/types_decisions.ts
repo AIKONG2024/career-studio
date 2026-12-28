@@ -50,7 +50,29 @@ export interface PlanAskAnswer {
   answer: string;
 }
 
+export interface ParagraphEvidence {
+  index: number;
+  source_id: string;
+  field: string;
+  sentence: number;
+  mark: string;
+}
+
+export interface PlanChange {
+  field: 'claim' | 'scene' | 'link' | 'leave_out' | 'correction' | 'paragraph';
+  index?: number;
+  text: string;
+}
+
+export interface ParagraphNote {
+  index: number;
+  text: string;
+}
+
 export interface CoverPlanData {
+  correction?: string;
+  paragraph_notes?: ParagraphNote[];
+  paragraph_evidence?: ParagraphEvidence[];
   claim: string;
   scene: string;
   scene_source_id?: string;

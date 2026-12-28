@@ -1,9 +1,10 @@
 import { enc, req } from './api';
+import type { IntelUrlResult } from './api_target_extra';
 
 export interface BackgroundRunItem {
   run_id: string;
   scope_key: string;
-  mode: 'source_chat' | 'target_intel' | 'write';
+  mode: 'source_chat' | 'target_intel' | 'write' | 'collect_intel';
   agent_id: string;
   target_id: string;
   source_id: string;
@@ -18,6 +19,11 @@ export interface BackgroundRunItem {
   error_message: string;
   has_proposals: boolean;
   unread: boolean;
+  /** 자료 모으기 실행의 지금 단계와 온 글의 제목 */
+  stage?: string;
+  found?: string[];
+  /** 끝난 '주소로 읽어 오기'의 주소마다의 결과 */
+  results?: IntelUrlResult[];
 }
 
 export interface BackgroundRunsResponse {

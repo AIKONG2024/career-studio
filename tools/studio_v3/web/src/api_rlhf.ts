@@ -21,6 +21,13 @@ export interface StyleProfileMemo {
   role_group: string;
 }
 
+export interface CorpusReviewPatch {
+  rating?: '' | 'like' | 'dislike' | 'skip';
+  /** 문장 하나의 표시만 켜고 꺼요 */
+  mark?: { sent_idx: number; tag: string; on: boolean };
+  note?: string;
+}
+
 export interface StyleProfilePrefs {
   disabled_rules: string[];
   custom_rule_texts: Record<string, string>;

@@ -2,12 +2,14 @@ import { BASE, enc, req } from './api';
 import type { CollectedBundle, TargetItem } from './types';
 
 export interface FromUrlPayload {
+  application_level?: TargetItem['application_level'];
   url?: string;
   company?: string;
   role?: string;
   deadline?: string;
   posting_text?: string;
   questions_raw?: string;
+  user_research_notes?: string;
   collect_intel?: boolean;
 }
 
@@ -23,6 +25,7 @@ export interface FromUrlResult {
     deadline?: string;
     posting_text?: string;
     questions_raw?: string;
+    user_research_notes?: string;
     hint?: string;
   };
   target?: TargetItem;
@@ -42,6 +45,26 @@ export function addUserIntelText(
   payload: { title: string; text: string; url?: string }
 ): Promise<{ collected: CollectedBundle; target: TargetItem }> {
   return req('POST', `/targets/${enc(targetId)}/intel-sources`, payload);
+}
+
+export interface IntelUrlResult {
+  url: string;
+  ok: boolean;
+  title: string;
+  chars: number;
+  /** 읽지 못한 까닭 */
+  reason: string;
+}
+
+/** confirmHome 은 사용자가 '공식 홈페이지로 확인'을 직접 고르고 주소가 하나일 때만 보내요 */
+export function readUserIntelUrls(
+  targetId: string,
+  urls: string[],
+  confirmHome?: boolean
+): Promise<{ results: IntelUrlResult[]; run_id: string }> {
+  const body = confirmHome === true && urls.length === 1 ? { urls, confirm_home: true } : { urls };
+  return req<{ collected: CollectedBundle | null; target: TargetItem; results: IntelUrlResult[]; run_id: string }>(
+    'POST', `/targets/${enc(targetId)}/intel-sources/from-url`, body);
 }
 
 export async function addUserIntelFile(

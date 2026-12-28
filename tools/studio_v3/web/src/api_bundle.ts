@@ -48,12 +48,18 @@ async function readErrorMessage(res: Response, fallback: string): Promise<string
 
 export async function downloadApplicationBundle(
   targetId: string,
-  filename: string
-): Promise<{ filename: string; fileCount: number }> {
-  const endpoint = `${BASE}/export/bundle/${enc(targetId)}`;
+  filename: string,
+  options?: { include: string[]; editable: boolean; omitProfile?: boolean; omitCredentials?: boolean }
+): Promise<{ filename: string; fileCount: number; native?: 'saved' | 'cancelled' | 'handed-off' }> {
+  const cover = options?.include.includes('cover') ?? false;
+  const expectedCount = options ? options.include.length * (options.editable ? 2 : 1) + Number(cover) : 3;
+  const query = options ? '?include=' + enc(options.include.join(',')) + '&editable=' + (options.editable ? '1' : '0')
+    + (cover ? '&cover_pdf=1' : '') : '';
+  const privacy = (options?.omitProfile ? '&omit_profile=1' : '') + (options?.omitCredentials ? '&omit_credentials=1' : '');
+  const endpoint = `${BASE}/export/bundle/${enc(targetId)}${query}${privacy}`;
   if (nativeBridge.isMacApp()) {
-    nativeBridge.post({ action: 'downloadUrl', url: endpoint, filename });
-    return { filename, fileCount: 3 };
+    const native = await nativeBridge.download(endpoint, filename);
+    return { filename, fileCount: expectedCount, native };
   }
   const res = await fetch(endpoint, {
     method: 'POST',
@@ -66,5 +72,5 @@ export async function downloadApplicationBundle(
   const blob = await res.blob();
   const countHeader = Number(res.headers.get('X-Bundle-File-Count') || '0');
   triggerBlobDownload(blob, filename);
-  return { filename, fileCount: countHeader || 3 };
+  return { filename, fileCount: countHeader || expectedCount };
 }
