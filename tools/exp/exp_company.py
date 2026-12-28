@@ -51,9 +51,20 @@ def load_rules(path=RULES) -> dict:
         rules = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise exp.ExpError("bad_form", "회사 조사 규칙을 읽지 못했다(%s): %s" % (path, e))
-    for p in rules.get("exclude_hosts") or []:
+    for p in (rules.get("exclude_hosts") or []) + (rules.get("error_titles") or []) + [x["host"] for x in rules.get("no_auto_read") or []]:
         re.compile(p)
     return rules
+
+
+def is_error_page(title, status, rules) -> bool:
+    """없는 페이지나 오류 화면이면 True. 응답 번호가 없거나 200 으로 답하는 곳이 많아 제목도 본다."""
+    return status >= 400 or any(re.search(p, title or "", re.I) for p in rules.get("error_titles") or [])
+
+
+def no_auto_read(url, rules=None):
+    """자동으로 읽지 않는 곳이면 규칙의 그 항목({"host", "name", "reason"}), 아니면 None. 커리어 스튜디오도 이것을 쓴다."""
+    host = (urllib.parse.urlsplit(url or "").hostname or "").lower().rstrip(".")
+    return next((x for x in (rules or load_rules()).get("no_auto_read") or [] if re.search(x["host"], host)), None)
 
 
 def _name(ws, name) -> str:
@@ -159,7 +170,7 @@ def candidates(ws, name, posting_url=None, runner=None, rules=None, python=sys.e
             except exp.ExpError:
                 continue
             host = (urllib.parse.urlsplit(u).hostname or "").lower()
-            if any(x.search(host) for x in ex):
+            if any(x.search(host) for x in ex) or no_auto_read(u, rules):
                 continue
             key = _clean_url(u, rules)
             if key in seen:
@@ -217,8 +228,13 @@ def fetch(ws, name, urls, runner=None, rules=None, python=sys.executable, now=No
     stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
     timeout_sec = int(rules.get("timeout_sec") or DEFAULT_TIMEOUT_SEC)
     max_title_chars = int(rules.get("max_title_chars") or DEFAULT_MAX_TITLE_CHARS)
-    out, failed = [], []
+    out, failed, why = [], [], ""
     for i, u in enumerate(urls, 1):
+        skip = no_auto_read(u, rules)
+        if skip:
+            failed.append(u)
+            why = skip["reason"]
+            continue
         host = re.sub(r"[^0-9A-Za-z.-]", "", urllib.parse.urlsplit(u).hostname or "site")[:40]
         dest = folder / ("%s_%d_%s" % (stamp, i, host))
         code, _, _ = run([python, str(ASIDE), "fetch", "--url", u, "--wait", str(int(rules.get("wait_ms") or 6000)), "--out", str(dest)], None, str(ENGINE), timeout_sec)
@@ -227,7 +243,11 @@ def fetch(ws, name, urls, runner=None, rules=None, python=sys.executable, now=No
         if final_url:
             try:
                 exp_fetch.check_url(final_url, resolve=resolve)
+                skip = no_auto_read(final_url, rules)
+                why = skip["reason"] if skip else why
             except exp.ExpError:
+                skip = True
+            if skip:
                 if saved.exists():
                     saved.unlink()
                 failed.append(u)
@@ -238,7 +258,7 @@ def fetch(ws, name, urls, runner=None, rules=None, python=sys.executable, now=No
             continue
         out.append({"file": saved.resolve().relative_to(ws.root.resolve()).as_posix(), "url": u, "title": title[:max_title_chars], "chars": len(body)})
     if not out:
-        raise exp.ExpError("fetch_failed", "고른 자료를 하나도 받지 못했다. Aside 가 켜져 있는지 본다", failed=failed)
+        raise exp.ExpError("fetch_failed", why or "고른 자료를 하나도 받지 못했다. Aside 가 켜져 있는지 본다", failed=failed)
     return {"company": name, "sources": out, "failed": failed}
 
 

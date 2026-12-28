@@ -16,12 +16,16 @@
 """
 import hashlib
 import json
+import os
 import pathlib
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -134,7 +138,7 @@ def first_json(text):
     try:
         got = json.loads(t)
         if isinstance(got, dict):
-            return got
+            return _checked_reply(got)
     except ValueError:
         pass
     a, b = t.find("{"), t.rfind("}")
@@ -142,10 +146,36 @@ def first_json(text):
         try:
             got = json.loads(t[a:b + 1])
             if isinstance(got, dict):
-                return got
+                return _checked_reply(got)
         except ValueError:
             pass
-    raise exp.ExpError("bad_answer", "에이전트의 답에서 정해진 모양의 초안을 찾지 못했다")
+    raise exp.ExpError("bad_answer", "정해진 모양의 초안을 찾지 못했어요. 도구 버전을 확인한 뒤 다시 시도해 주세요.")
+
+
+def _agent_failed(code=None, detail=""):
+    """도구 진단에는 입력 원문이나 파일 경로가 섞일 수 있어 안내만 돌려준다."""
+    if code == 124 or re.search(r"timed out|timeout|deadline exceeded", detail, re.I):
+        message = "응답 시간이 초과됐어요. 입력을 줄이거나 잠시 뒤 다시 시도해 주세요."
+    elif code == 127 or re.search(r"unknown (option|argument)|unrecognized argument|unexpected argument", detail, re.I):
+        message = "도구 설치 상태와 버전을 확인한 뒤 다시 시도해 주세요."
+    elif re.search(r"not logged in|unauthorized|authentication required|please (?:run /login|log in)|로그인", detail, re.I):
+        message = "선택한 AI 도구에 로그인한 뒤 다시 시도해 주세요."
+    elif re.search(r"rate limit|usage limit|quota|한도", detail, re.I):
+        message = "사용 한도를 확인한 뒤 잠시 후 다시 시도해 주세요."
+    elif code == 125 or re.search(r"prompt (?:is )?too long|context length", detail, re.I):
+        message = "입력을 끝까지 보내지 못했어요. 입력 길이와 도구 상태를 확인한 뒤 다시 시도해 주세요."
+    else:
+        message = "AI 응답을 받지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요."
+    return exp.ExpError("agent_failed", message, **({"exit": code} if isinstance(code, int) else {}))
+
+
+def _checked_reply(data):
+    """오류 봉투 안의 result가 초안의 결과 칸으로 들어가지 않게 한다."""
+    if (data.get("is_error") or data.get("type") == "error" or data.get("error")
+            or str(data.get("subtype")).startswith("error") or data.get("cancelled") or data.get("incomplete")
+            or data.get("stop_reason") in ("max_tokens", "model_context_window_exceeded")):
+        raise _agent_failed(detail=str(data.get("error") or data.get("result") or ""))
+    return data
 
 
 def parse(agent_id, out, work) -> dict:
@@ -158,12 +188,11 @@ def parse(agent_id, out, work) -> dict:
     except ValueError:
         return first_json(out)
     if isinstance(outer, dict):
-        if outer.get("is_error"):
-            raise exp.ExpError("agent_failed", "에이전트가 일을 끝내지 못했다: %s" % str(outer.get("result") or "")[-300:])
+        _checked_reply(outer)
         if isinstance(outer.get("structured_output"), dict):
-            return outer["structured_output"]
+            return _checked_reply(outer["structured_output"])
         return first_json(str(outer.get("result") or ""))
-    raise exp.ExpError("bad_answer", "에이전트의 답에서 정해진 모양의 초안을 찾지 못했다")
+    raise exp.ExpError("bad_answer", "정해진 모양의 초안을 찾지 못했어요. 도구 버전을 확인한 뒤 다시 시도해 주세요.")
 
 
 def clean(F, draft) -> dict:
@@ -183,19 +212,92 @@ def clean(F, draft) -> dict:
     return out
 
 
+def _finish_tool(p):
+    """_plain이 따로 띄운 묶음만 정리한다. 먼저 끝난 부모의 파이프도 자손이 쥐고 있을 수 있다."""
+    import osutil
+    if os.name == "posix" and getattr(p, "own_group", False) is True and p.pid > 1 and p.pid != os.getpgrp():
+        try:
+            try:
+                group = os.getpgid(p.pid)
+            except ProcessLookupError:
+                # 부모가 이미 끝났어도 그 세션의 묶음 번호는 자손이 있을 때만 남는다.
+                group = p.pid
+            else:
+                if p.returncode is not None:  # 거둔 번호가 이미 재사용됐다.
+                    group = None
+            if group == p.pid:
+                os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    elif os.name == "nt" and p.pid > 0 and p.poll() is None:
+        try:
+            subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, **osutil.no_window_kwargs())
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if p.poll() is None:
+        p.kill()
+        p.wait(timeout=2)
+
+
+def agent_env(exe):
+    """nvm으로 설치한 도구의 /usr/bin/env node가 같은 설치의 node를 쓰게 한다."""
+    env = os.environ.copy()
+    folder = pathlib.Path(exe).parent
+    if (os.name == "posix" and folder.is_absolute() and folder.name == "bin"
+            and folder.parent.parent.name == "node"
+            and re.fullmatch(r"v[0-9]+(?:\.[0-9]+){2}", folder.parent.name)):
+        node = folder / "node"
+        path = env.get("PATH") or os.defpath
+        if node.is_file() and os.access(str(node), os.X_OK) and path.split(os.pathsep, 1)[0] != str(folder):
+            env["PATH"] = str(folder) + os.pathsep + path
+    return env
+
+
 def _plain(cmd, text, cwd, timeout):
     """명령 하나를 돌린다(셸 없이). (끝난 값, 표준 출력, 표준 오류)."""
     import osutil
+    # 입력 조기 종료를 감지하고, 자손이 출력을 닫지 않아도 부모 종료를 먼저 알 수 있게 한다.
+    completed = {}
+
+    def pump(name, pipe):
+        try:
+            with pipe:
+                value = pipe.write(text) if name == "stdin" else pipe.read()
+            completed[name] = value
+        except (OSError, ValueError):
+            pass
+
     try:
-        p = subprocess.run(
-            cmd, input=text, capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=timeout, cwd=cwd, **osutil.no_window_kwargs(),
-        )
-        return p.returncode, p.stdout or "", p.stderr or ""
+        p = subprocess.Popen(cmd, cwd=cwd, env=agent_env(cmd[0]), stdin=subprocess.PIPE if text is not None else None,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                             errors="replace", start_new_session=os.name == "posix", **osutil.no_window_kwargs())
+        p.own_group = os.name == "posix"
+        streams = [("stdout", p.stdout), ("stderr", p.stderr)]
+        if text is not None:
+            streams.append(("stdin", p.stdin))
+        threads = []
+        try:
+            for args in streams:
+                worker = threading.Thread(target=pump, args=args, daemon=True)
+                worker.start()
+                threads.append(worker)
+            code = p.wait(timeout=timeout)
+        finally:
+            _finish_tool(p)
+            # 작업 스레드가 쥔 파일을 다른 스레드에서 닫으면 잠금에서 멈출 수 있다.
+            for _, pipe in streams[len(threads):]:
+                pipe.close()
+            deadline = time.monotonic() + 1
+            for worker in threads:
+                worker.join(timeout=max(0, deadline - time.monotonic()))
+        if not code and len(completed) != len(streams):
+            return 125, "", ""
+        return code, completed.get("stdout", ""), completed.get("stderr", "")
     except subprocess.TimeoutExpired:
         return 124, "", "시간이 넘었다(%d초)" % timeout
-    except OSError as e:
-        return 127, "", str(e)
+    except OSError:
+        return 127, "", ""
 
 
 def run(ws, eid, agent, exe, digest, runner=None, timeout=TIMEOUT) -> dict:
@@ -204,21 +306,12 @@ def run(ws, eid, agent, exe, digest, runner=None, timeout=TIMEOUT) -> dict:
     agent 는 {"id", "name"} 이다. 지문이 다르면 changed, 에이전트가 실패하면 agent_failed, 답의 모양이 틀리면 bad_answer,
     글에 없는 숫자가 있으면 unknown_number(arrange_put 이 멈춘다)로 멈추고 아무것도 넣지 않는다.
     """
-    run_ = runner or _plain
     seen = preview(ws, eid, agent["id"], exe, runner)
     if seen["digest"] != digest:
         raise exp.ExpError("changed", "승인한 뒤에 보낼 글이나 명령이 바뀌었다. 승인 창을 다시 연다")
-    with tempfile.TemporaryDirectory(prefix="jaso-now-") as d:
-        work = pathlib.Path(d)
-        (work / "schema.json").write_text(json.dumps(seen["schema"], ensure_ascii=False), encoding="utf-8")
-        cmd = [x.replace(WORK, d) if isinstance(x, str) else x for x in seen["argv"]]
-        code, out, err = run_(cmd, seen["text"], d, timeout)
-        if code != 0:
-            tail = (err or out or "").strip()[-400:]
-            raise exp.ExpError("agent_failed", "%s 가 일을 끝내지 못했다(끝난 값 %d): %s" % (agent["name"], code, tail), exit=code)
-        draft = clean(ws.forms, parse(agent["id"], out, work))
+    draft = clean(ws.forms, _call(seen, agent, runner, timeout))
     if not any(v for v in draft.values()):
-        raise exp.ExpError("bad_answer", "에이전트가 빈 초안을 돌려줬다")
+        raise exp.ExpError("bad_answer", "빈 초안을 받았어요. 보낼 내용을 확인한 뒤 다시 시도해 주세요.")
     return ws.arrange_put(eid, draft, agent["name"])
 
 
@@ -361,15 +454,21 @@ def posting_clean(F, got, whole, titles) -> tuple:
 def _call(seen, agent, runner, timeout) -> dict:
     """승인한 명령으로 에이전트를 한 번 부르고 답의 JSON 을 꺼낸다."""
     run_ = runner or _plain
-    with tempfile.TemporaryDirectory(prefix="jaso-now-") as d:
-        work = pathlib.Path(d)
-        (work / "schema.json").write_text(json.dumps(seen["schema"], ensure_ascii=False), encoding="utf-8")
-        cmd = [x.replace(WORK, d) if isinstance(x, str) else x for x in seen["argv"]]
-        code, out, err = run_(cmd, seen["text"], d, timeout)
-        if code != 0:
-            tail = (err or out or "").strip()[-400:]
-            raise exp.ExpError("agent_failed", "%s 가 일을 끝내지 못했다(끝난 값 %d): %s" % (agent["name"], code, tail), exit=code)
-        return parse(agent["id"], out, work)
+    try:
+        with tempfile.TemporaryDirectory(prefix="jaso-now-") as d:
+            work = pathlib.Path(d)
+            (work / "schema.json").write_text(json.dumps(seen["schema"], ensure_ascii=False), encoding="utf-8")
+            cmd = [x.replace(WORK, d) if isinstance(x, str) else x for x in seen["argv"]]
+            code, out, err = run_(cmd, seen["text"], d, timeout)
+            if code != 0:
+                raise _agent_failed(code, err or out or "")
+            return parse(agent["id"], out, work)
+    except exp.ExpError:
+        raise
+    except subprocess.TimeoutExpired:
+        raise _agent_failed(124) from None
+    except Exception:
+        raise exp.ExpError("agent_failed", "AI 도구와 임시 폴더 권한을 확인한 뒤 다시 시도해 주세요.") from None
 
 
 def posting_run(ws, folder, agent, exe, digest, runner=None, timeout=TIMEOUT) -> dict:

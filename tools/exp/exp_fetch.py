@@ -14,6 +14,7 @@
   - 파이썬 표준 라이브러리만 쓴다(3.9 이상).
 """
 import argparse
+import base64
 import ipaddress
 import json
 import pathlib
@@ -51,11 +52,17 @@ def load_rules(path=RULES) -> dict:
 
 
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
+# NAT64 의 잘 알려진 접두어(RFC 6052). IPv6 전용 망(휴대폰 핫스팟 등)의 DNS64 는 IPv4 만 있는 사이트에 이 주소를 지어 준다
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 
 def _bad_ip(ip) -> bool:
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-        ip = ip.ipv4_mapped
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        elif ip in _NAT64:
+            # 파이썬은 이 접두어를 통째로 예약 주소로 본다. 끝 32비트가 진짜 주소라 그 IPv4 를 같은 규칙으로 다시 본다
+            ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     return (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
             or ip.is_multicast or ip.is_unspecified or (ip.version == 4 and ip in _CGNAT) or not ip.is_global)
 
@@ -78,7 +85,7 @@ def check_url(url, resolve=socket.getaddrinfo) -> str:
     if not u or len(u) > 2000 or any(c.isspace() for c in u):
         raise exp.ExpError("bad_url", "공고 주소가 비었거나 이상하다")
     p = urllib.parse.urlsplit(u)
-    if p.scheme not in ("http", "https") or not p.hostname:
+    if p.scheme not in ("http", "https") or not p.hostname or p.username is not None or p.password is not None:
         raise exp.ExpError("bad_url", "http 나 https 로 시작하는 공고 주소만 받는다")
     host = p.hostname.lower().rstrip(".")
     if not host or host == "localhost" or host.endswith(".localhost") or host.endswith(".local") or "." not in host:
@@ -159,16 +166,23 @@ def read_saved_full(path) -> tuple:
     return title, body, meta
 
 
-def saved_url(path) -> str:
-    """Aside 실행기가 저장한 <out>.txt 머리에서 최종 주소(URL:)를 꺼낸다."""
+def _saved_head(path, key) -> str:
     p = pathlib.Path(path)
     if not p.is_file():
         return ""
     head, _, _ = p.read_text(encoding="utf-8", errors="replace").partition("\n\n")
-    for line in head.splitlines():
-        if line.startswith("URL: "):
-            return line[len("URL: "):].strip()
-    return ""
+    return next((line[len(key):].strip() for line in head.splitlines() if line.startswith(key)), "")
+
+
+def saved_url(path) -> str:
+    """Aside 실행기가 저장한 <out>.txt 머리에서 최종 주소(URL:)를 꺼낸다."""
+    return _saved_head(path, "URL: ")
+
+
+def saved_status(path) -> int:
+    """받은 화면의 응답 번호(404 따위). 모르면 0."""
+    status = _saved_head(path, "HTTP_STATUS: ")
+    return int(status) if status.isdigit() else 0
 
 
 def read_saved(path) -> tuple:
@@ -177,9 +191,10 @@ def read_saved(path) -> tuple:
     return title, body
 
 
-def tidy(text) -> str:
-    lines = [ln.rstrip() for ln in (text or "").replace("\r\n", "\n").split("\n")]
-    out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+def tidy(text, *, keep_tabs=False) -> str:
+    lines = (text or "").replace("\r\n", "\n").split("\n")
+    lines = [ln.rstrip(" \r") if keep_tabs else ln.rstrip() for ln in lines]
+    out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip(" \r\n" if keep_tabs else None)
     return out
 
 
@@ -206,13 +221,13 @@ def _cleanup_patterns(path=None):
     return _CLEANUP_CACHE[key]
 
 
-def clean_posting_text(text: str, site: str = None, rule: dict = None) -> str:
+def clean_posting_text(text: str, site: str = None, rule: dict = None, *, keep_tabs=False) -> str:
     """공고 원문 앞쪽 사이트 메뉴와 뒤쪽 타사 추천 공고·푸터를 걸러낸다.
 
     방법/양식/공고받기.json 의 사이트 규칙에 trim_top_re / cut_after_re 가 있으면 함께 적용한다.
     본문을 지나치게 줄여 60자 미만이 되는 경우는 원래 tidy 결과를 보존한다.
     """
-    base = tidy(text)
+    base = tidy(text, keep_tabs=keep_tabs)
     if not base:
         return ""
     lines = base.split("\n")
@@ -244,7 +259,7 @@ def clean_posting_text(text: str, site: str = None, rule: dict = None) -> str:
             continue
         break
     trimmed = lines[start_idx:]
-    top_cleaned = tidy("\n".join(trimmed))
+    top_cleaned = tidy("\n".join(trimmed), keep_tabs=keep_tabs)
     if len(top_cleaned) < 20 and len(base) >= 20:
         trimmed = lines
         top_cleaned = base
@@ -260,7 +275,7 @@ def clean_posting_text(text: str, site: str = None, rule: dict = None) -> str:
             break
         seen_chars += len(s)
 
-    cleaned = tidy("\n".join(trimmed[:cut_at]))
+    cleaned = tidy("\n".join(trimmed[:cut_at]), keep_tabs=keep_tabs)
     if len(cleaned) < 60 and len(top_cleaned) >= 60:
         return top_cleaned
     return cleaned
@@ -285,12 +300,66 @@ def find_deadline(text, rules):
     return None
 
 
-def fetch(url, runner=None, rules=None, python=sys.executable, resolve=socket.getaddrinfo) -> dict:
+BLOCKED_MESSAGE = "로그인 또는 보안 확인이 필요한 화면이라 읽지 않았어요."
+
+
+def blocked_reason(url, title, text) -> str:
+    """로그인 · 봇 확인 화면이면 그 근거를, 아니면 빈 값. Aside 길과 Chrome·Edge 길이 이 한 곳을 쓴다."""
+    path = urllib.parse.urlsplit(url or "").path
+    m = (re.search(r"^/sorry/|/(?:login|signin)(?:/|$)", path, re.I)
+         or re.search(r"^(?:로그인|sign in|log in|just a moment|access denied|보안 확인)", title or "", re.I)
+         or re.search(r"비정상적인 트래픽|unusual traffic|verify you are human|로봇이 아닙니다|"
+                      r"로그인(?:이 필요| 후 (?:확인|열람|이용))|자동입력 방지", (text or "")[:600], re.I))
+    return m.group(0) if m else ""
+
+
+def _read_deep_capture(path, read_image):
+    """임시 파일의 공고 본문과 제한된 그림 잘라내기를 받아 로컬에서 읽는다."""
+    try:
+        if path.stat().st_size > 2_550_000:
+            raise ValueError("capture too large")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("invalid capture")
+    except FileNotFoundError:
+        return "", [], [], False
+    except (OSError, ValueError):
+        return "", [], ["공고의 추가 내용을 읽지 못했어요."], False
+
+    text = data.get("structured_text")
+    warnings = data.get("warnings")
+    warnings = [w[:400] for w in warnings[:8] if isinstance(w, str) and w] if isinstance(warnings, list) else []
+    images = data.get("images")
+    image_count = data.get("image_count")
+    has_images = isinstance(image_count, int) and image_count > 0
+    recognized = []
+    if isinstance(images, list) and read_image:
+        for value in images[:4]:
+            try:
+                if not isinstance(value, str) or len(value) > 560_000:
+                    raise ValueError("invalid image")
+                raw = base64.b64decode(value, validate=True)
+                if not raw.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
+                    raise ValueError("invalid image")
+                result = read_image(raw)
+                got = tidy(result.get("text"), keep_tabs=True)
+                if got:
+                    recognized.append(got[:30_000])
+                warnings.extend(w[:400] for w in result.get("warnings", [])[:8] if isinstance(w, str) and w)
+            except ValueError:
+                warnings.append("공고 그림에서 글을 읽지 못했어요. 원본 그림을 확인해 주세요.")
+    if has_images and not recognized and not warnings:
+        warnings.append("공고 그림에서 글을 찾지 못했어요. 원본 그림을 확인해 주세요.")
+    return text[:30_000] if isinstance(text, str) else "", recognized, warnings, has_images
+
+
+def fetch(url, runner=None, rules=None, python=sys.executable, resolve=socket.getaddrinfo, *, deep=False, read_image=None) -> dict:
     """공고 주소 하나로 원문을 받는다.
 
     돌려주는 것: {"url", "site", "title"(받은 화면의 제목), "company", "posting", "deadline", "text", "chars",
     "parts": [{"role", "url", "chars"}], "warn": [글]}. 글자가 하나도 오지 않으면 fetch_failed 로 멈춘다.
     runner 는 시험에서 가짜로 바꾸는 실행기다(명령, 넣을 글, 자리, 기다릴 초 → (끝난 값, 표준 출력, 표준 오류)).
+    deep 는 커리어 스튜디오에서만 켜고, 공고 그림을 읽은 글과 안내는 ocr_text 와 warnings 로 따로 돌려준다.
     """
     rules = rules or load_rules()
     url = check_url(url, resolve=resolve)
@@ -299,15 +368,37 @@ def fetch(url, runner=None, rules=None, python=sys.executable, resolve=socket.ge
     wait = int(rules.get("wait_ms") or 6000)
     timeout = int(rules.get("timeout_s") or 90)
     parts, texts, warn, title, meta = [], {}, [], "", {}
+    ocr, warnings, has_images = [], [], False
+    blocked = False
     with tempfile.TemporaryDirectory(prefix="jaso-fetch-") as d:
         for i, (role, u) in enumerate(pl["urls"]):
             out = str(pathlib.Path(d) / ("part%d" % i))
-            code, so, se = run([python, str(ASIDE), "fetch", "--url", u, "--wait", str(wait), "--out", out], None, str(ENGINE), timeout)
+            cmd = [python, str(ASIDE), "fetch", "--url", u, "--wait", str(wait), "--out", out]
+            if deep:
+                check_url(u, resolve=resolve)
+                cmd.append("--posting-deep")
+            code, so, se = run(cmd, None, str(ENGINE), timeout)
             final_url = saved_url(out + ".txt")
             if final_url:
                 check_url(final_url, resolve=resolve)
             t, body, m_part = read_saved_full(out + ".txt")
-            body = clean_posting_text(body, site=pl["site"], rule=pl["rule"])
+            status = saved_status(out + ".txt") if deep else 0
+            note = _saved_head(out + ".txt", "NOTE: ") if deep else ""
+            part_blocked = (body or deep) and blocked_reason(final_url or u, t, body)
+            if part_blocked or note == "posting_blocked" or status in (401, 403, 429):
+                blocked, body, t, m_part = True, "", "", {}
+            elif deep and final_url and code == 0 and status < 400 and not note:
+                structured, recognized, notes, detected = _read_deep_capture(pathlib.Path(out + ".deep.json"), read_image)
+                ocr.extend(recognized)
+                warnings.extend(notes)
+                has_images = has_images or detected
+                body = "\n\n".join(x for x in (
+                    clean_posting_text(body, site=pl["site"], rule=pl["rule"], keep_tabs=True), tidy(structured, keep_tabs=True)
+                ) if x)
+            elif deep:
+                body, t, m_part = "", "", {}
+            if not deep:
+                body = clean_posting_text(body, site=pl["site"], rule=pl["rule"])
             if role == "page":
                 title = t
             if m_part:
@@ -315,19 +406,24 @@ def fetch(url, runner=None, rules=None, python=sys.executable, resolve=socket.ge
                     # page 메타를 기본으로 두고, detail에만 있는 job_posting/headings는 보강
                     merged = dict(meta)
                     for k, v in m_part.items():
-                        if v and (role == "page" or not merged.get(k)):
+                        if deep and k == "job_postings" and v:
+                            merged[k] = list(merged.get(k) or [])
+                            merged[k].extend(job for job in v if job not in merged[k])
+                        elif v and (role == "page" or not merged.get(k)):
                             merged[k] = v
                     meta = merged
             if code != 0 or not body:
                 warn.append("%s을 받지 못했어요" % ("상세 칸" if role == "detail" else "공고 화면"))
-                err_tail = ((se or "") + " " + (so or "")).strip()[-240:]
+                err_tail = "" if deep else ((se or "") + " " + (so or "")).strip()[-240:]
                 parts.append({"role": role, "url": u, "chars": 0, "code": code, "err": err_tail})
                 continue
             texts[role] = body
             parts.append({"role": role, "url": u, "chars": len(body)})
     order = ["detail", "page"] if pl["rule"].get("keep") == "detail_page" else ["page"]
     text = "\n\n".join(texts[r] for r in order if r in texts)
-    if not text:
+    if not text and not has_images and blocked:
+        raise exp.ExpError("fetch_failed", BLOCKED_MESSAGE + " 원문을 붙여 넣어 주세요.", parts=parts)
+    if not text and not has_images:
         raise exp.ExpError("fetch_failed", "공고를 받지 못했다. Aside 가 켜져 있는지, 주소가 맞는지 본다. 막힌 화면이면 원문을 붙여 넣는다", parts=parts)
     limit = int(rules.get("max_chars") or 30000)
     if len(text) > limit:
@@ -341,8 +437,11 @@ def fetch(url, runner=None, rules=None, python=sys.executable, resolve=socket.ge
         m = re.search(pat, title)
         if m:
             company, posting = m.group("company").strip(), m.group("title").strip()
-    return {"url": url, "site": pl["site"], "title": title, "company": company, "posting": posting,
-            "deadline": find_deadline(text, rules), "text": text, "chars": len(text), "parts": parts, "warn": warn, "meta": meta}
+    result = {"url": url, "site": pl["site"], "title": title, "company": company, "posting": posting,
+              "deadline": find_deadline(text, rules), "text": text, "chars": len(text), "parts": parts, "warn": warn, "meta": meta}
+    if deep:
+        result.update(ocr_text="\n\n".join(dict.fromkeys(ocr))[:limit], warnings=list(dict.fromkeys(warnings)))
+    return result
 
 
 def main(argv=None) -> int:
