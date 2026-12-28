@@ -1,0 +1,6 @@
+/* 화면 코드가 뜨기 전에 칠할 바탕. 보안 정책이 문서 안의 style 을 막아서 따로 둔다. */
+html[data-theme="tomoshibi"] { background-color: #0B0C0F; color: #F1F3F4; color-scheme: dark; }
+html[data-theme="paper"] { background-color: #F6F7F9; color: #161718; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) { background-color: #0B0C0F; color: #F1F3F4; color-scheme: dark; }
+}
