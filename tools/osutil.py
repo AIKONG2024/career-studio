@@ -2,9 +2,11 @@
 """Mac(macOS)과 윈도우(Windows) 둘 다에서 안전하게 도는 운영체제 공통 도우미(표준 라이브러리 전용)."""
 import contextlib
 import datetime
+import errno
 import os
 import pathlib
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -41,6 +43,23 @@ def configure_utf8_stdio() -> None:
                 stream.reconfigure(encoding="utf-8", errors="replace")
             except (OSError, ValueError, AttributeError):
                 pass
+
+
+def open_folder(path, env=None) -> None:
+    """이 컴퓨터의 파일 창(Finder · 탐색기)에서 폴더를 연다. 안 되면 OSError.
+
+    JASO_BROWSER_LOG 가 있으면(시험 · 검사) 창 대신 자리만 적는다. 실행기의 브라우저 열기와 같은 약속이다.
+    """
+    log = ((os.environ if env is None else env).get("JASO_BROWSER_LOG") or "").strip()
+    if log:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write("%s\n" % path)
+        return
+    if IS_WIN:
+        os.startfile(str(path))  # type: ignore[attr-defined]
+        return
+    subprocess.Popen(["open" if IS_MAC else "xdg-open", str(path)],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def kst_today() -> datetime.date:
@@ -141,6 +160,109 @@ def file_lock(lock_path, timeout: float = 30.0):
     yield
 
 
+class HeldLock:
+    """try_lock 이 쥔 잠금. 프로세스가 어떻게 끝나든 운영체제가 풀어 준다."""
+
+    def __init__(self, fp):
+        self._fp = fp
+
+    def release(self) -> None:
+        fp, self._fp = self._fp, None
+        if fp is None:
+            return
+        try:
+            if fcntl is None and msvcrt is not None:
+                fp.seek(0)
+                msvcrt.locking(fp.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        fp.close()
+
+
+_LOCK_HELD = (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK)
+
+
+def try_lock(lock_path):
+    """기다리지 않고 잠근다. 다른 프로세스가 쥐고 있으면 None. 띄워 둔 동안 내내 쥐는 데 쓴다.
+
+    잠금을 모르는 자리(일부 네트워크 폴더)에서는 쥔 것으로 친다. '남이 쥐었다'로 읽으면 영영 열리지 않는다.
+    """
+    p = pathlib.Path(lock_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fp = open(p, "a+b")
+    try:
+        if fcntl is not None:
+            fcntl.flock(fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        elif msvcrt is not None:
+            fp.seek(0)
+            msvcrt.locking(fp.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError as e:
+        if e.errno in _LOCK_HELD:
+            fp.close()
+            return None
+    return HeldLock(fp)
+
+
+def _is_zombie(pid: int) -> bool:
+    try:
+        out = subprocess.check_output(["ps", "-p", str(pid), "-o", "stat="], stderr=subprocess.DEVNULL, timeout=4)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.strip().startswith(b"Z")
+
+
+def wait_pid_exit(pid: int, timeout: float = 10.0) -> bool:
+    """프로세스가 정말 끝날 때까지 기다린다. 끝나기 전에는 쥐고 있던 파일을 지우지 못한다(Windows)."""
+    deadline = time.monotonic() + timeout
+    next_look = time.monotonic() + 0.3
+    while True:
+        if not IS_WIN:
+            try:
+                os.waitpid(pid, os.WNOHANG)     # 내가 띄운 자식이면 거둬야 '살아 있음'에서 빠진다
+            except (OSError, ValueError):
+                pass
+        if not is_pid_alive(pid):
+            return True
+        # 남의 자식이 끝났는데 아직 거두지 않은 것(좀비)은 신호 0 에 살아 있다고 답한다
+        if not IS_WIN and time.monotonic() >= next_look:
+            next_look = time.monotonic() + 0.5
+            if _is_zombie(pid):
+                return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+
+
+# Windows 에서는 백신 · 동기화 프로그램이 방금 쓴 파일을 잠깐 쥐어 이름 바꾸기 · 지우기가 실패한다
+_BUSY_WINERRORS = (5, 32, 145)      # 접근 거부 · 쓰는 중 · 폴더가 비어 있지 않음
+_BUSY_WAITS = (0.05, 0.1, 0.2, 0.4, 0.8)
+
+
+def _when_free(action, *args):
+    for wait in _BUSY_WAITS:
+        try:
+            return action(*args)
+        except OSError as e:
+            if not isinstance(e, PermissionError) and getattr(e, "winerror", None) not in _BUSY_WINERRORS:
+                raise
+            time.sleep(wait)
+    return action(*args)
+
+
+def replace(src, dst) -> None:
+    """os.replace 와 같되, 누가 잠깐 쥐고 있으면 쉬었다 다시 한다."""
+    _when_free(os.replace, src, dst)
+
+
+def rename(src, dst) -> None:
+    """os.rename 과 같되(있는 것을 덮지 않는 규칙도 같다), 누가 잠깐 쥐고 있으면 다시 한다."""
+    _when_free(os.rename, src, dst)
+
+
+def rmtree(path) -> None:
+    _when_free(shutil.rmtree, path)
+
+
 def is_pid_alive(pid: int) -> bool:
     """주어진 PID의 프로세스가 지금 살아 있는지 운영체제에 맞게 확인한다."""
     if not isinstance(pid, int) or pid <= 0:
@@ -148,18 +270,15 @@ def is_pid_alive(pid: int) -> bool:
     if IS_WIN:
         try:
             import ctypes
-            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-            STILL_ACTIVE = 259
+            SYNCHRONIZE, WAIT_TIMEOUT = 0x00100000, 0x102
             kernel32 = ctypes.windll.kernel32
-            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            handle = kernel32.OpenProcess(SYNCHRONIZE, False, pid)
             if not handle:
                 err = kernel32.GetLastError()
                 return err == 5  # ERROR_ACCESS_DENIED -> process exists
             try:
-                code = ctypes.c_ulong(0)
-                if kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
-                    return code.value == STILL_ACTIVE
-                return False
+                # 종료 코드는 끝나기 시작할 때 이미 적힌다. 쥐고 있던 파일까지 놓은 뒤에야 이 신호가 온다
+                return kernel32.WaitForSingleObject(handle, 0) == WAIT_TIMEOUT
             finally:
                 kernel32.CloseHandle(handle)
         except Exception:

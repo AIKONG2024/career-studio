@@ -43,7 +43,7 @@ JSON_TYPE = "application/json"
 # 화면이 바깥 주소(CDN, 글꼴, 그림)를 부르지 못하게 브라우저에 알린다. 화면 안에 적은 스크립트와 모양은 된다
 CONTENT_POLICY = ("default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; "
                   "style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
-                  "connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+                  "connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'")
 FILE_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
               ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".map": "application/json; charset=utf-8",
               ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".ico": "image/x-icon",
@@ -121,6 +121,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Referrer-Policy", "no-referrer")
         # 이 서버가 켜진 때(다시 켜지면 바뀐다)와, 켜진 뒤에 코드가 바뀌었는지. 화면이 보고 '새로 고침'이나 '다시 켜기'를 띄운다
         self.send_header("X-Jaso-Started", self.server.started)
@@ -431,6 +432,7 @@ def stop_bg(root, pid_file, marks, title) -> int:
         print("띄워 둔 %s이 없다." % title if has_final(title) else "띄워 둔 %s가 없다." % title)
     else:
         osutil.terminate_pid(got[0])
+        osutil.wait_pid_exit(got[0])
         print("%s을 껐다." % title if has_final(title) else "%s를 껐다." % title)
     try:
         (pathlib.Path(root) / pid_file).unlink()

@@ -295,7 +295,7 @@ def init(path, engine=ENGINE, today=None, git=True, env=None, write_ptr=True) ->
     for name, _ in FOLDERS:
         d = path / name
         if not d.exists():
-            d.mkdir()
+            d.mkdir(exist_ok=True)      # 다른 실행이 그 사이에 만들었을 수 있다
             made.append(name)
     if fresh:
         mark = {"kind": KIND, "version": VERSION, "made": today,
@@ -303,7 +303,8 @@ def init(path, engine=ENGINE, today=None, git=True, env=None, write_ptr=True) ->
         (path / MARK).write_text(json.dumps(mark, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         (path / GUIDE).write_text(guide_text(today, engine), encoding="utf-8")
         if git and not (path / ".git").exists() and _git_ok():
-            subprocess.run(["git", "init", "-q"], cwd=str(path), check=False)
+            import osutil       # 창 없는 실행기(pythonw)에서 검은 창이 뜨지 않게
+            subprocess.run(["git", "init", "-q"], cwd=str(path), check=False, **osutil.no_window_kwargs())
             (path / ".gitignore").write_text(
                 ".DS_Store\n.기록/\n.writer.pid\n.studio.pid\n.studio_v3.pid\n"
                 "career_db/cache/\ncareer_db/sessions/\ncareer_db/logs/\n",
