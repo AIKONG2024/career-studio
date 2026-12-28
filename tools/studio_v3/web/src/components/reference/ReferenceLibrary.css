@@ -1,0 +1,249 @@
+/* 참고 서재 화면 — 유리 머리말과 불투명한 종이. 모든 규칙은 .ref-shelf 아래에 둔다. */
+.ref-shelf {
+  --ref-paper: var(--surface, var(--bg, #ffffff));
+  --ref-desk: var(--canvas, var(--soft-bg, #f6f7f9));
+  --ref-fill-1: var(--fill-1, color-mix(in srgb, var(--ink) 5%, transparent));
+  --ref-fill-2: var(--fill-2, color-mix(in srgb, var(--ink) 10%, transparent));
+  --ref-fill-3: var(--fill-3, color-mix(in srgb, var(--ink) 15%, transparent));
+  --ref-glass: color-mix(in srgb, var(--glass-base, var(--ref-paper)) var(--glass-alpha-thick, 86%), transparent);
+  --ref-blur: var(--glass-filter-thick, saturate(1.8) blur(32px));
+  --ref-rim: inset 0 1px 0 rgb(255 255 255 / 0.7), var(--edge, 0 0 0 0.5px var(--rule-strong));
+  --ref-raised: var(--ref-paper);
+  display: flex; flex-direction: column; width: 100%; height: 100%; max-height: 100dvh; min-width: 0; min-height: 0;
+  background: var(--ref-desk); color: var(--ink); font-family: var(--font-ui); font-size: 0.9375rem; line-height: 1.6;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+:root[data-theme="tomoshibi"] .ref-shelf {
+  --ref-rim: inset 0 1px 0 rgb(255 255 255 / 0.2), var(--edge, 0 0 0 0.5px var(--rule-strong));
+  --ref-raised: color-mix(in srgb, var(--ink) 16%, var(--ref-paper));
+}
+.ref-shelf button { font: inherit; cursor: pointer; }
+.ref-shelf button:disabled { cursor: default; }
+
+.ref-nav {
+  position: relative; z-index: 3; display: flex; align-items: center; gap: 8px 22px; flex: none;
+  padding: 13px clamp(16px, 3vw, 28px);
+  border-bottom: 1px solid var(--hairline, var(--rule)); background: var(--ref-glass);
+  -webkit-backdrop-filter: var(--ref-blur); backdrop-filter: var(--ref-blur);
+}
+.ref-nav h1 {
+  margin: 0; font-family: var(--font-serif); font-size: 1.3125rem; font-weight: 700;
+  line-height: 1.3; letter-spacing: -0.025em; white-space: nowrap;
+}
+.ref-nav nav {
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px;
+  min-width: 0; margin-right: auto; padding: 3px;
+  border-radius: var(--r-pill, 999px); background: var(--ref-fill-1); box-shadow: inset 0 0 0 1px var(--rule);
+}
+/* 미끄러지는 알약: 첫 칸에 놓고 칸 단위로 옮긴다 */
+.ref-nav nav::before {
+  content: ""; position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0; pointer-events: none;
+  border-radius: var(--r-pill, 999px); background: var(--ref-raised);
+  box-shadow: 0 0 0 1px var(--rule), 0 1px 3px rgba(15, 23, 42, 0.12);
+  transform: translateX(calc(var(--ref-idx, 0) * (100% + 2px)));
+  transition: transform var(--spring-calm-fast, 350ms cubic-bezier(.27, 1.06, .18, 1));
+}
+.ref-nav nav button {
+  position: relative; min-height: 34px; padding: 5px 14px; border: 0; border-radius: var(--r-pill, 999px);
+  background: none; color: var(--mute); font-size: 0.90625rem; font-weight: 560; white-space: nowrap;
+  transition: color var(--speed-highlight-out, 150ms) var(--ease-out-quint, var(--ease)),
+    background var(--speed-highlight-out, 150ms) var(--ease-out-quint, var(--ease)),
+    transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
+}
+.ref-nav nav button:hover {
+  color: var(--ink);
+}
+.ref-nav nav button:active { transform: scale(.98); transition: transform 100ms ease-out; }
+.ref-nav nav button[aria-pressed="true"] {
+  color: var(--ink); font-weight: 680;
+}
+.ref-return {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 6px 10px 6px 4px;
+  border: 0; border-radius: var(--r-chip, 12px); background: none; color: var(--accent);
+  font-size: 0.90625rem; font-weight: 640;
+  transition: background var(--speed-highlight-out, 150ms) var(--ease);
+}
+.ref-return:hover { background: var(--accent-soft); }
+
+.ref-more { position: relative; }
+.ref-more summary {
+  display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid transparent;
+  border-radius: var(--r-chip, 12px); color: var(--mute); cursor: pointer; list-style: none;
+  transition: background var(--speed-highlight-out, 150ms) var(--ease), color var(--speed-highlight-out, 150ms) var(--ease);
+}
+.ref-more summary::-webkit-details-marker { display: none; }
+.ref-more summary:hover, .ref-more[open] summary {
+  background: var(--ref-fill-2); color: var(--ink);
+}
+.ref-more > button {
+  position: absolute; top: calc(100% + 6px); right: 0; min-height: 40px; padding: 8px 15px;
+  border: 1px solid var(--rule-strong); border-radius: var(--r-tile, 16px);
+  background: var(--surface-raised, var(--ref-paper)); color: var(--ink); font-size: 0.875rem; font-weight: 600; white-space: nowrap;
+  box-shadow: var(--shadow-float, var(--shadow-lg));
+}
+.ref-more > button:hover { background: var(--accent-soft); color: var(--accent); }
+.ref-notes-wrap { flex: 1; min-height: 0; overflow: auto; }
+
+/* 이력서·포트폴리오: 수집 레퍼런스와 구성 예시 갈래 */
+.ref-subbar { flex: none; padding: 10px clamp(16px, 3vw, 28px); border-bottom: 1px solid var(--hairline, var(--rule)); }
+.ref-source { display: inline-flex; gap: 4px; }
+.ref-source button {
+  min-height: 32px; padding: 4px 13px; border: 1px solid transparent; border-radius: var(--r-pill, 999px);
+  background: none; color: var(--mute); font-size: 0.84375rem; font-weight: 580;
+  transition: background var(--speed-highlight-out, 150ms) var(--ease), color var(--speed-highlight-out, 150ms) var(--ease);
+}
+.ref-source button:hover { background: var(--ref-fill-1); color: var(--ink); }
+.ref-source button[aria-pressed="true"] { border-color: var(--rule-strong); background: var(--ref-raised); color: var(--ink); font-weight: 680; }
+
+/* 이력서·포트폴리오: 아카이브 종이 시트 */
+.ref-booklets { flex: 1; min-height: 0; overflow: auto; padding: 24px clamp(16px, 4vw, 44px) 64px; }
+.ref-booklet-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 22px; }
+.ref-booklet-tools h2 { margin: 0; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.025em; }
+.ref-titles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 32px clamp(20px, 3vw, 32px); }
+.ref-titles > article { --spine: var(--accent); display: flex; flex-direction: column; min-width: 0; }
+.ref-titles > article:nth-child(4n + 2) { --spine: var(--ink); }
+.ref-titles > article:nth-child(4n + 3) { --spine: var(--peach); }
+.ref-titles > article:nth-child(4n) { --spine: var(--plum); }
+.ref-sheet {
+  position: relative; flex: 1; padding: 14px;
+  border: 1px solid var(--rule); border-radius: var(--r-tile, 16px); background: var(--ref-fill-1, var(--deep-bg));
+  transition: transform 220ms var(--ease-out-quint, var(--ease)), border-color 150ms var(--ease);
+}
+.ref-titles > article:hover .ref-sheet { transform: translateY(-2px); border-color: var(--rule-strong); }
+.ref-card-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.ref-card-head .de-inline { flex: none; }
+.ref-expand { background: transparent; border: 0; color: var(--accent); min-height: 40px; padding: 6px 10px;
+  font-size: .875rem; font-weight: 640; border-radius: var(--r-pill, 999px); }
+.ref-expand:hover { background: var(--ref-fill-1); }
+.ref-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ref-card-head h3 { margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.02em; }
+.ref-titles .ref-hint { margin: 0 0 12px; color: var(--soft); font-size: 0.90625rem; line-height: 1.64; }
+.ref-shelf .ref-use, .ref-failed button {
+  display: inline-flex; align-items: center; align-self: start; gap: 7px; min-height: 40px; margin-top: 14px; padding: 8px 16px;
+  border: 1px solid var(--rule-strong); border-radius: var(--r-pill, 999px); background: var(--ref-fill-1); color: var(--ink);
+  font-size: 0.875rem; font-weight: 640;
+  transition: background var(--speed-hover, 140ms) var(--ease),
+    color var(--speed-hover, 140ms) var(--ease),
+    border-color var(--speed-hover, 140ms) var(--ease),
+    transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
+}
+.ref-shelf .ref-use:hover, .ref-failed button:hover {
+  border-color: var(--ink); background: var(--ink); color: var(--ref-paper);
+}
+.ref-shelf .ref-use:active, .ref-failed button:active { transform: scale(.98); transition: transform 100ms ease-out; }
+.ref-failed { padding: 12vh 0; text-align: center; }
+.ref-failed p { margin: 0; font-size: 1.0625rem; color: var(--soft); }
+
+/* 어디에 쓸까요 모달 */
+.ref-shelf dialog.ref-destination {
+  width: min(540px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 40px); margin: auto; padding: 0; overflow: hidden;
+  border: 0; border-radius: var(--r-frame, 24px);
+  background: var(--ref-glass); color: var(--ink);
+  -webkit-backdrop-filter: var(--ref-blur); backdrop-filter: var(--ref-blur);
+  box-shadow: var(--ref-rim), var(--shadow-float, var(--shadow-lg));
+}
+.ref-shelf dialog.ref-destination::backdrop { background: rgba(16, 17, 20, 0.38); }
+.ref-destination form { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); }
+.ref-destination header {
+  display: flex; align-items: start; gap: 12px; flex: none;
+  padding: 20px 18px 15px 24px; border-bottom: 1px solid var(--rule);
+}
+.ref-destination header > div { flex: 1; min-width: 0; }
+.ref-destination h2 { margin: 0; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 700; line-height: 1.35; letter-spacing: -0.025em; }
+.ref-destination header p { margin: 4px 0 0; overflow: hidden; color: var(--mute); font-size: 0.84375rem; text-overflow: ellipsis; white-space: nowrap; }
+.ref-x {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: var(--r-chip, 12px); background: none; color: var(--mute);
+  transition: background var(--speed-highlight-out, 150ms) var(--ease), color var(--speed-highlight-out, 150ms) var(--ease);
+}
+.ref-x:hover:not(:disabled) { background: var(--ref-fill-2); color: var(--ink); }
+.ref-dest-body { display: grid; align-content: start; gap: 16px; min-height: 0; padding: 18px 24px 22px; overflow: auto; overscroll-behavior: contain; }
+.ref-dest-body p { margin: 0; }
+.ref-field { display: grid; gap: 7px; min-width: 0; font-size: 0.84375rem; font-weight: 630; color: var(--ink); }
+.ref-field :is(input, select) {
+  width: 100%; min-width: 0; min-height: 42px; padding: 8px 12px;
+  border: 1px solid var(--rule-strong); border-radius: var(--r-chip, 12px); background: var(--ref-paper);
+  color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 450; text-overflow: ellipsis;
+}
+.ref-field :is(input, select):focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.ref-docs { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ref-docs legend { margin-bottom: 7px; padding: 0; font-size: 0.84375rem; font-weight: 630; }
+.ref-docs label {
+  position: relative; display: flex; gap: 12px; min-width: 0; padding: 11px 14px;
+  border: 1px solid var(--rule); border-radius: var(--r-tile, 16px); background: var(--ref-fill-1); cursor: pointer;
+  transition: border-color var(--speed-highlight-out, 150ms) var(--ease), background var(--speed-highlight-out, 150ms) var(--ease);
+}
+.ref-docs label:hover { border-color: var(--rule-strong); background: var(--ref-fill-2); }
+.ref-docs label.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ref-docs label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ref-docs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ref-docs span { flex: none; color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ref-docs b { min-width: 0; font-weight: 560; }
+.ref-dest-note { color: var(--mute); font-size: 0.84375rem; line-height: 1.55; }
+.ref-error { color: var(--bad); font-size: 0.84375rem; font-weight: 560; }
+.ref-matches { display: grid; justify-items: start; gap: 8px; }
+.ref-destination :is(.ref-matches, .ref-error) button {
+  min-height: 36px; padding: 6px 14px; border: 1px solid var(--rule-strong); border-radius: var(--r-chip, 12px);
+  background: var(--ref-paper); color: var(--ink); text-align: left;
+}
+.ref-destination footer {
+  flex: none; padding: 14px 24px max(18px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+}
+.ref-shelf .ref-primary {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 20px;
+  border: 0; border-radius: var(--r-pill, 999px); background: var(--ink); color: var(--ref-paper);
+  font-size: 0.9375rem; font-weight: 670;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition: background var(--speed-hover, 140ms) var(--ease), transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
+}
+.ref-shelf .ref-primary:hover:not(:disabled) { background: var(--ink-hover); }
+.ref-shelf .ref-primary:active:not(:disabled) { transform: scale(.98); transition: transform 100ms ease-out; }
+.ref-shelf .ref-primary:disabled { background: var(--ref-fill-2); color: var(--faint, var(--mute)); box-shadow: none; }
+
+:root[data-theme="tomoshibi"] .ref-shelf dialog.ref-destination::backdrop { background: rgba(0, 0, 0, 0.56); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .ref-shelf dialog.ref-destination::backdrop { background: rgba(0, 0, 0, 0.56); }
+}
+
+@media (max-width: 640px) {
+  .ref-nav { flex-wrap: wrap; gap: 4px 8px; padding: 12px 16px 8px; }
+  .ref-nav h1 { flex: 1; font-size: 1.2rem; }
+  .ref-nav nav { flex: 1 0 100%; order: 1; }
+  .ref-nav nav button { flex: 1; }
+  .ref-nav nav button { padding-inline: 10px; font-size: 0.875rem; }
+  /* 작은 화면에서 글을 읽는 동안에는 글만 남긴다. 목록으로 돌아가면 다시 보인다. */
+  .ref-shelf:has(.rp-leaf) :is(.ref-nav, .ref-subbar) { display: none; }
+  .ref-subbar { padding: 8px 16px; }
+  .ref-booklets { padding: 16px 16px 44px; }
+  .ref-titles { gap: 26px; }
+  .ref-destination header { padding: 18px 12px 14px 20px; }
+  .ref-dest-body { padding-inline: 20px; }
+  .ref-destination footer { padding: 12px 20px max(18px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ref-shelf { --ref-glass: var(--ref-paper); --ref-blur: none; }
+}
+@media (forced-colors: active) {
+  .ref-shelf dialog.ref-destination { border: 1px solid CanvasText; }
+  .ref-nav nav::before { display: none; }
+  .ref-nav nav button[aria-pressed="true"], .ref-source button[aria-pressed="true"] { outline: 2px solid Highlight; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ref-titles > article { animation: ref-item-in 320ms var(--ease-soft, cubic-bezier(.16, 1, .3, 1)) calc(var(--ref-i, 0) * 45ms) backwards; }
+  .ref-titles > article:nth-child(2) { --ref-i: 1; }
+  .ref-titles > article:nth-child(3) { --ref-i: 2; }
+  .ref-titles > article:nth-child(4) { --ref-i: 3; }
+  .ref-titles > article:nth-child(n + 5) { --ref-i: 4; }
+  .ref-shelf dialog.ref-destination[open] { animation: ref-materialize 300ms var(--ease-soft, cubic-bezier(.16, 1, .3, 1)) backwards; }
+  .ref-shelf dialog.ref-destination[open]::backdrop { animation: ref-scrim 200ms ease backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ref-shelf *, .ref-shelf *::before, .ref-shelf *::after { transition: none !important; animation: none !important; }
+}
+@keyframes ref-item-in { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes ref-materialize { from { opacity: 0; transform: scale(0.97); } }
+@keyframes ref-scrim { from { background-color: transparent; } }

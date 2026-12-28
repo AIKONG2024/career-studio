@@ -1,0 +1,130 @@
+/* 이력서·포트폴리오 레퍼런스 서재 — 바탕은 자소서 서재(.rp)의 토큰과 부품을 그대로 쓰고, 다른 것만 적는다. */
+.rp.drp[data-wide] .rp-panes:not(.is-solo) { grid-template-columns: minmax(340px, 38fr) minmax(0, 62fr); }
+.rp.drp .rp-panes:not(.is-solo) > .rp-page--list.rp-page--list { padding-top: 14px; }
+/* 거르는 칸이 여러 줄이라 붙여 두면 목록을 가린다. 목록과 함께 흐르게 한다. */
+.rp.drp[data-wide] .rp-controls { position: static; margin: 0; padding: 0; }
+.rp.drp[data-wide] .rp-controls::before { content: none; }
+
+.drp-switch { margin-bottom: 12px; }
+.drp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.drp-row .rp-search { flex: 1 1 180px; min-width: 0; }
+.drp-row .rp-seg:last-child { margin-left: auto; }
+.drp-liked { gap: 5px; min-height: 34px; }
+.drp-filter { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: baseline; gap: 4px 8px; }
+.drp-filter > span { color: var(--rp-mute); font-size: 0.75rem; font-weight: 640; }
+.drp-count { margin-left: 5px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+
+/* 배지: 글자만. 누를 수 있는 것처럼 보이지 않게 테두리를 얇게 둔다 */
+.drp-badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px;
+  border: 1px solid var(--rp-rule-strong); border-radius: var(--r-pill, 999px);
+  color: var(--rp-ink-soft); font-size: 0.75rem; font-weight: 580; line-height: 1.6;
+}
+.drp-badge.is-level { border-color: transparent; background: var(--rp-ink); color: var(--rp-paper); font-weight: 680; }
+.drp-badge.is-level[data-level="common"] { background: var(--rp-fill-2); color: var(--rp-ink); }
+.drp-badge.is-accent { border-color: transparent; background: var(--rp-teal-soft); color: var(--rp-teal); font-weight: 660; }
+.drp-badge.is-safe { border-color: transparent; background: var(--ok-soft, var(--rp-fill-1)); color: var(--rp-ink); }
+
+/* AI 회사 맞춤 추천 */
+.drp-ai {
+  display: grid; justify-items: start; gap: 8px; margin-bottom: 14px; padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--rp-teal) 26%, var(--rp-rule)); border-radius: var(--r-tile, 16px);
+  background: var(--rp-paper);
+}
+.drp-ai p { margin: 0; color: var(--rp-mute); font-size: 0.8125rem; line-height: 1.55; }
+.drp-ai p.drp-ai-brief { color: var(--rp-ink); font-size: 0.875rem; }
+.drp-ai p.rp-inline-error { color: var(--rp-error); }
+.drp-ai-head { display: flex; align-items: center; gap: 7px; width: 100%; font-size: 0.875rem; }
+.drp-ai-head > svg { flex: none; color: var(--rp-teal); }
+.drp-ai-head strong { flex: 1; min-width: 0; }
+.drp-ai-note { display: block; margin-top: 6px; color: var(--rp-ink-soft); font-size: 0.8125rem; line-height: 1.55; }
+.drp-ai-note b { margin-right: 6px; color: var(--rp-teal); font-weight: 680; }
+
+/* 목록 카드 */
+.drp-card {
+  position: relative; padding: 13px 15px;
+  border: 1px solid transparent; border-radius: var(--r-tile, 16px); cursor: pointer;
+  transition: border-color var(--speed-highlight-out, 150ms) var(--rp-ease),
+    background var(--speed-highlight-out, 150ms) var(--rp-ease),
+    box-shadow var(--speed-highlight-out, 150ms) var(--rp-ease),
+    transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
+}
+.drp-card:hover:not([aria-selected="true"]) { border-color: var(--rp-rule); background: var(--rp-fill-1); }
+.drp-card:active { transform: scale(.985); transition: transform 100ms ease-out; }
+.drp-card[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--rp-teal) 34%, var(--rp-rule-strong)); background: var(--rp-paper); box-shadow: var(--rp-lift);
+}
+.drp-card-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.drp-card-top > svg { flex: none; color: var(--rp-teal); }
+.drp-card-title { display: block; margin: 7px 0 0; color: var(--rp-ink); font-size: 0.96875rem; font-weight: 660; line-height: 1.45; letter-spacing: -0.012em; }
+.drp-card .rp-meta { display: block; margin-top: 8px; }
+
+/* 구조 DNA 줄 */
+.drp-dna { display: grid; gap: 6px; margin-top: 6px; }
+.drp-dna-line { color: var(--rp-ink-soft); font-size: 0.8125rem; line-height: 1.5; }
+.drp-dna-bar { display: flex; gap: 3px; min-width: 0; }
+.drp-dna-bar > span {
+  flex: 1 1 0; min-width: 0; padding: 2px 6px; overflow: hidden; border-radius: 5px; background: var(--rp-fill-2);
+  color: var(--rp-ink-soft); font-size: 0.75rem; line-height: 1.5; text-align: center; text-overflow: ellipsis; white-space: nowrap;
+}
+.drp-dna-bar[data-kind="portfolio"] > span { border-bottom: 2px solid color-mix(in srgb, var(--rp-teal) 55%, transparent); border-radius: 4px 4px 2px 2px; }
+.drp-dna-bar > .is-rest { flex: 0 0 auto; }
+
+/* 오른쪽 읽는 종이 */
+.drp-reader-head {
+  display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px 16px; flex: none;
+  padding: 16px clamp(18px, 3.4%, 36px) 14px; border-bottom: 1px solid var(--rp-rule); background: var(--rp-paper);
+}
+.drp-reader-title { flex: 1 1 280px; min-width: 0; }
+.drp-reader-title h3 { margin: 0; font-family: var(--rp-serif); font-size: 1.3125rem; font-weight: 700; line-height: 1.4; letter-spacing: -0.025em; text-wrap: pretty; }
+.drp-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; }
+.drp-reader-actions { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.drp-reader-actions button { border-radius: var(--r-pill, 999px); }
+.drp-reader-actions .rp-primary { flex-shrink: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.drp-reader-head > .rp-inline-error { flex-basis: 100%; }
+.drp-back { flex-basis: 100%; justify-content: flex-start; margin: -4px 0 -4px -8px; }
+.drp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px clamp(18px, 3.4%, 36px) 64px; }
+.rp .drp-scroll:focus-visible { outline-offset: -4px; }
+.drp-scroll > article { max-width: 860px; margin: 0 auto; }
+
+/* 미리보기 아래의 안내 */
+.drp-notes { display: grid; gap: 10px; margin-top: 18px; }
+.drp-guidance { margin: 0; color: var(--rp-ink-soft); font-size: 0.875rem; line-height: 1.65; }
+.drp-guidance b { margin-right: 8px; color: var(--rp-ink); font-weight: 680; }
+.drp-privacy {
+  display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 8px 12px; border-radius: var(--r-chip, 12px);
+  background: var(--ok-soft, var(--rp-fill-1)); color: var(--rp-ink); font-size: 0.8125rem; line-height: 1.5;
+}
+.drp-privacy > svg { flex: none; margin-top: 2px; }
+
+@media (max-width: 640px) {
+  .drp .rp-seg > label { min-height: 34px; }
+  .drp-row .rp-seg:last-child { margin-left: 0; }
+  .drp .rp-chip { min-height: 34px; }
+  .drp-filter { grid-template-columns: minmax(0, 1fr); }
+  /* 좁은 화면에서는 조건 줄을 옆으로 밀어 목록이 위로 올라오게 한다 */
+  .drp-filter .rp-shapes { flex-wrap: nowrap; margin-inline: -14px; padding: 2px 14px; overflow-x: auto; scrollbar-width: none; }
+  .drp-filter .rp-chip { flex: none; }
+  .drp-card { border-color: var(--rp-rule); background: var(--rp-paper); }
+  .drp-reader-head { padding: 12px 16px; }
+  .drp-reader-title { flex-basis: 100%; }
+  .drp-reader-title h3 { font-size: 1.125rem; }
+  .drp-reader-actions { width: 100%; }
+  .drp-scroll { padding: 16px 16px 48px; }
+}
+/* 가로로 돌린 휴대폰이나 낮은 창에서도 제목이 읽는 영역을 다 차지하지 않도록 한다. */
+@media (max-height: 600px) {
+  .drp-leaf { overflow-y: auto; overscroll-behavior: contain; }
+  .drp-leaf .drp-scroll { flex: none; overflow: visible; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drp-scroll > article { animation: drp-in 220ms var(--rp-ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drp-card:active { transform: none; }
+}
+@media (forced-colors: active) {
+  .drp-card { border-color: ButtonText; }
+  .drp-card[aria-selected="true"] { outline: 2px solid Highlight; }
+}
+@keyframes drp-in { from { opacity: 0; transform: translateY(6px); } }
