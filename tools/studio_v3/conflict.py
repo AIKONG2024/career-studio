@@ -23,6 +23,48 @@ def check_expected_updated_at(cur: dict, patch: dict) -> None:
         raise ConflictError(cur)
 
 
+class LastWrites:
+    """기록마다 마지막으로 저장한 것(어느 판에서 어느 판으로, 무엇을). 같은 저장이 두 번 닿은 것을 겹침으로 알리지 않는 데 쓴다.
+
+    치자마자 탭을 옮기면 칸을 떠날 때의 저장과 화면이 가려질 때의 저장이 한꺼번에 나가고, 차례가 뒤바뀌어 닿을 수 있다.
+    늦게 닿은 것이 앞의 것과 같은 판에서 나왔고 보낸 것도 그 안에 다 있으면 이미 저장된 것이다. 판을 또 올리지 않는다.
+    메모리에만 둔다: 서버를 다시 띄우면 예전처럼 겹침으로 알린다.
+    """
+
+    def __init__(self):
+        self._last = {}
+        self._attached = {}
+
+    def note(self, rid: str, prev: str, now: str, patch: dict) -> None:
+        self._last[rid] = (str(prev or ""), str(now), {k: v for k, v in patch.items() if k != "expected_updated_at"})
+
+    def note_attached(self, rid: str, prev: str, now: str) -> None:
+        """파일을 붙이거나 떼면 판은 오르지만 글은 그대로다. 앞의 판에서 고친 글은 겹친 것이 아니다."""
+        self._attached.setdefault(rid, {})[str(prev or "")] = str(now)
+        last = self._last.get(rid)
+        if last and last[1] == str(prev or ""):
+            self._last[rid] = (last[0], str(now), last[2])
+
+    def only_attached_since(self, rid: str, cur: dict, patch: dict) -> bool:
+        """patch 가 나온 판 뒤로 바뀐 것이 붙인 파일뿐인가."""
+        steps, at = self._attached.get(rid) or {}, str(patch.get("expected_updated_at") or "")
+        while at in steps:
+            at = steps[at]
+        return bool(at) and at == str(cur.get("updated_at") or "")
+
+    def has(self, rid: str, cur: dict, patch: dict) -> bool:
+        prev, now, wrote = self._last.get(rid) or ("", "", {})
+        expected = str(patch.get("expected_updated_at") or "")
+        sent = {k: v for k, v in patch.items() if k != "expected_updated_at"}
+        if not expected or expected != prev or now != str(cur.get("updated_at") or "") or not sent:
+            return False
+        blocks, wrote_blocks = sent.pop("blocks", None), wrote.get("blocks")      # 경험 카드의 칸은 고친 것만 온다
+        if blocks is not None and not (isinstance(blocks, dict) and isinstance(wrote_blocks, dict)
+                                       and all(k in wrote_blocks and wrote_blocks[k] == v for k, v in blocks.items())):
+            return False
+        return all(k in wrote and wrote[k] == v for k, v in sent.items())
+
+
 def check_document_version(output: dict, expected, *, source=False) -> None:
     """다른 창이 바꾼 서류를 교체하거나 미리 보기와 다른 원본을 가져오지 않는다."""
     if expected is None:

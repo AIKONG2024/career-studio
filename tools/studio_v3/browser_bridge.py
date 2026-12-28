@@ -1,7 +1,7 @@
 """공개 페이지 한 개를 임시 Playwright 컨텍스트에서 읽는다.
 
-사용자가 준 주소와 검색어는 표준 입력으로만 받고 코드로 해석하지 않는다.
-본문과 검색 결과 파서는 기존 Aside 스크립트를 두 환경에서 공유한다.
+사용자가 준 주소는 표준 입력으로만 받고 코드로 해석하지 않는다.
+본문을 읽는 코드는 기존 Aside 스크립트를 두 환경에서 공유한다. 검색은 하지 않는다(Google 이 보안 확인으로 막았다).
 """
 from pathlib import Path
 
@@ -21,8 +21,20 @@ const blocked = new net.BlockList();
 for (const [address, bits] of [['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],
     ['127.0.0.0',8],['169.254.0.0',16],['172.16.0.0',12],['192.168.0.0',16],
     ['192.0.0.0',24],['198.18.0.0',15],['224.0.0.0',3]]) blocked.addSubnet(address,bits);
-for (const [address,bits] of [['::',96],['fc00::',7],['fe80::',10],['ff00::',8]])
+for (const [address,bits] of [['::',96],['64:ff9b:1::',48],['fc00::',7],['fe80::',10],['ff00::',8]])
   blocked.addSubnet(address,bits,'ipv6');
+// NAT64(64:ff9b::/96, RFC 6052)는 끝 32비트가 진짜 IPv4 다. 파이썬 쪽(exp_fetch._bad_ip)과 같이 풀어서 다시 본다.
+function isBlocked(address, family) {
+  if (family !== 6) return blocked.check(address, 'ipv4');
+  const text = new URL(`http://[${address.split('%')[0]}]/`).hostname.slice(1,-1);
+  const [head, tail] = text.split('::');
+  const left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+  const g = (tail === undefined ? left : [...left, ...Array(8-left.length-right.length).fill('0'), ...right])
+    .map(part => parseInt(part,16));
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2,6).every(part => part === 0))
+    return blocked.check([g[6]>>8, g[6]&255, g[7]>>8, g[7]&255].join('.'), 'ipv4');
+  return blocked.check(address, 'ipv6');
+}
 const hosts = new Map();
 async function isPublic(raw) {
   const u = new URL(raw);
@@ -30,7 +42,7 @@ async function isPublic(raw) {
   const host = u.hostname.replace(/^\[|\]$/g,'').replace(/\.$/,'');
   if (!host || /(^|\.)(localhost|local)$/i.test(host)) return false;
   if (!hosts.has(host)) hosts.set(host, dns.lookup(host,{all:true}).then(ips =>
-    ips.length > 0 && ips.every(ip => !blocked.check(ip.address, ip.family===6?'ipv6':'ipv4'))
+    ips.length > 0 && ips.every(ip => !isBlocked(ip.address, ip.family))
   ).catch(()=>false));
   return hosts.get(host);
 }
@@ -85,7 +97,6 @@ async function openTab(url) {
       undefined,{timeout:2500}).catch(()=>{});
     await preparePosting(page);
   }
-  if (ARGS.q) await page.locator('a h3').first().waitFor({state:'attached', timeout:4500}).catch(()=>{});
   return page;
 }
 const closeTab = page => page.close().catch(()=>{});
@@ -96,13 +107,16 @@ _END = r"""
 const timer = setTimeout(() => {process.exitCode=2; browser?.close().catch(()=>{});}, 54000);
 run().catch(() => {process.exitCode=2;}).finally(async () => {
   clearTimeout(timer);
-  if(browser) await browser.close().catch(()=>{});
-  if(profile) fs.rmSync(profile,{recursive:true,force:true,maxRetries:8,retryDelay:150});
+  // 읽은 글은 이미 내보냈다. 닫기가 몇 초씩 걸려 다음 읽기가 밀리므로 잠깐만 기다린다.
+  // 덜 닫힌 브라우저는 node 가 끝날 때 Playwright 가 끄고, 남은 프로필은 부른 쪽이 임시 폴더째 지운다
+  if(browser) await Promise.race([browser.close().catch(()=>{}), new Promise(r => setTimeout(r, 500))]);
+  if(profile) { try { fs.rmSync(profile,{recursive:true,force:true,maxRetries:8,retryDelay:150}); } catch (_) {} }
+  process.stdout.write('', () => process.exit(process.exitCode || 0));
 });
 """
 
 
 def script(action):
-    if action not in ("fetch", "search"):
+    if action != "fetch":
         raise ValueError("지원하지 않는 브라우저 동작이에요.")
     return _BOOT + (ASIDE / (action + ".js")).read_text(encoding="utf-8") + _END

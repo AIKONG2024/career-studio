@@ -23,6 +23,10 @@ class RunConflictError(Exception):
         self.existing = dict(existing or {})
 
 
+class ChatChangedError(Exception):
+    """자료를 모으는 동안 대화를 비웠거나 다른 답이 도착했다."""
+
+
 class _RunHandle:
     def __init__(self, meta: dict):
         self.meta = dict(meta)
@@ -32,7 +36,8 @@ class _RunHandle:
         self.live_delivered = False
 
     def subscribe(self) -> queue.Queue:
-        q: queue.Queue = queue.Queue()
+        q: queue.Queue = queue.Queue(maxsize=258)  # 차례가 밀려도 마지막 답과 종료 표시는 남긴다.
+        q.lagging = False
         with self.lock:
             if self.finished:
                 q.put(None)
@@ -46,24 +51,31 @@ class _RunHandle:
                 self.subscribers.remove(q)
 
     def publish(self, event: str, payload: dict) -> None:
+        # 읽기가 느린 창 때문에 다른 창과 작업 스레드를 붙들거나 메모리를 무한정 쌓지 않는다.
+        # 완성 답과 실패한 답의 원문은 각각 done과 error의 카드에도 있다.
         with self.lock:
-            subs = list(self.subscribers)
-        for q in subs:
-            try:
-                q.put_nowait((event, payload))
-            except Exception:
-                pass
+            for q in self.subscribers:
+                if event in ("done", "error"):
+                    if not q.full():
+                        q.put_nowait((event, payload))
+                elif not q.lagging:
+                    if q.qsize() >= q.maxsize - 3:
+                        q.lagging = True
+                        q.put_nowait(("status", {"message": "답이 길어 완성된 글을 한 번에 보여 드릴게요."}))
+                    else:
+                        q.put_nowait((event, payload))
 
     def close_streams(self) -> None:
         with self.lock:
             self.finished = True
-            subs = list(self.subscribers)
-            self.subscribers.clear()
-        for q in subs:
-            try:
+            for q in self.subscribers:
+                if q.full():  # 중단과 완료가 동시에 도착해도 종료 표시가 밀리지 않는다.
+                    try:
+                        q.get_nowait()
+                    except queue.Empty:
+                        pass
                 q.put_nowait(None)
-            except Exception:
-                pass
+            self.subscribers.clear()
 
 
 class BackgroundRunRegistry:
@@ -71,9 +83,46 @@ class BackgroundRunRegistry:
 
     def __init__(self, max_recent: int = 40):
         self._lock = threading.Lock()
+        self._revisions = {}
+        self._busy = set()
         self._active = {}       # run_id -> _RunHandle
         self._by_scope = {}     # scope_key -> run_id
         self._recent = deque(maxlen=max_recent)  # dict snapshots (newest at right)
+
+    def revision(self, scope_key):
+        with self._lock:
+            return self._revisions.get(scope_key, 0)
+
+    def _idle(self, key):
+        existing = self._active.get(self._by_scope.get(key))
+        if existing or key in self._busy:
+            raise RunConflictError(self._public_meta(existing.meta) if existing else {"scope_key": key})
+
+    def reset_idle(self, key, reset):
+        """대화 읽기와 예약 사이에 비웠어도 옛 대화로 전송되지 않게 한다."""
+        with self._lock:
+            self._idle(key)
+            self._busy.add(key)
+        try:
+            return reset(key)
+        finally:
+            with self._lock:
+                self._busy.remove(key)
+                self._revisions[key] = self._revisions.get(key, 0) + 1
+
+    def save_if_current(self, run_id, write):
+        """이미 중단한 실행은 새 대화에 끼어들지 못한다. DB를 쓰는 동안 같은 칸의 초기화만 막는다."""
+        with self._lock:
+            handle = self._active.get(run_id)
+            if not handle:
+                raise ChatChangedError()
+            key = handle.meta["scope_key"]
+            self._busy.add(key)
+        try:
+            return write()
+        finally:
+            with self._lock:
+                self._busy.discard(key)
 
     def reserve(
         self,
@@ -88,6 +137,7 @@ class BackgroundRunRegistry:
         doc_kind: str = "",
         company: str = "",
         label: str = "",
+        revision=None,
     ) -> tuple:
         """같은 scope_key 실행이 없으면 예약하고 (handle, subscriber_queue)를 돌려준다."""
         now_ts = time.time()
@@ -113,10 +163,9 @@ class BackgroundRunRegistry:
         handle = _RunHandle(meta)
         sub_q = handle.subscribe()
         with self._lock:
-            existing_id = self._by_scope.get(scope_key)
-            if existing_id and existing_id in self._active:
-                existing_meta = self._public_meta(self._active[existing_id].meta)
-                raise RunConflictError(existing_meta)
+            self._idle(scope_key)
+            if revision is not None and revision != self._revisions.get(scope_key, 0):
+                raise ChatChangedError()
             self._active[run_id] = handle
             self._by_scope[scope_key] = run_id
         return handle, sub_q
@@ -132,6 +181,15 @@ class BackgroundRunRegistry:
             h = self._active.get(run_id)
         if h is not None:
             h.publish(event, payload)
+
+    def note(self, run_id: str, **fields) -> bool:
+        """도는 실행에 단계 따위를 적는다. 그만둔(장부에서 빠진) 실행이면 False."""
+        with self._lock:
+            h = self._active.get(run_id)
+            if h is None:
+                return False
+            h.meta.update(fields)
+            return True
 
     def mark_live_delivered(self, run_id: str) -> None:
         """열려 있는 SSE 화면이 최종 응답을 바로 받았을 때 unread 알림을 끄기 위해 표시한다."""
@@ -153,22 +211,28 @@ class BackgroundRunRegistry:
         status: str,
         has_proposals: bool = False,
         error_message: str = "",
-    ) -> None:
+        notify_cancel: bool = False,
+    ) -> bool:
+        """먼저 완료한 쪽만 True. 늦은 취소와 완료가 서로 덮어쓰지 않게 한다."""
         with self._lock:
             h = self._active.pop(run_id, None)
             if h is None:
-                # 이미 mark_cancelled 등으로 옮겨졌다면 상태 보강만 하지 않고 무시
-                return
+                # 이미 mark_cancelled 등으로 옮겨졌다면 뒤늦은 응답은 무시
+                return False
             scope_key = h.meta.get("scope_key")
             if self._by_scope.get(scope_key) == run_id:
                 self._by_scope.pop(scope_key, None)
+                self._revisions[scope_key] = self._revisions.get(scope_key, 0) + 1
             h.meta["status"] = status
             h.meta["finished_at"] = v3_db.now_iso()
             h.meta["has_proposals"] = bool(has_proposals)
             h.meta["error_message"] = str(error_message or "")[:240]
             h.meta["unread"] = (status in ("done", "error")) and (not h.live_delivered)
             self._recent.append(self._public_meta(h.meta))
+        if notify_cancel:
+            h.publish("error", {"message": "응답을 중단했어요.", "cancelled": True})
         h.close_streams()
+        return True
 
     def ensure_closed(self, run_id: str) -> None:
         with self._lock:
@@ -177,13 +241,7 @@ class BackgroundRunRegistry:
             self.complete(run_id, status="error", error_message="AI 응답이 예기치 않게 끝났어요.")
 
     def mark_cancelled(self, run_id: str) -> bool:
-        with self._lock:
-            h = self._active.get(run_id)
-            if h is None:
-                return False
-        h.publish("error", {"message": "응답을 중단했어요.", "cancelled": True})
-        self.complete(run_id, status="cancelled", has_proposals=False, error_message="")
-        return True
+        return self.complete(run_id, status="cancelled", notify_cancel=True)
 
     def cancel_all(self, runs_mgr) -> int:
         with self._lock:
@@ -221,3 +279,17 @@ class BackgroundRunRegistry:
                 h.meta["unread"] = False
                 return True
         return False
+
+    def ack_scope(self, scope_key: str) -> int:
+        """그 자리에 초안을 두고 끝난 작업을 본 것으로 둔다. 초안을 받거나 버렸으면 '초안이 왔어요'를 더 보일 까닭이 없다.
+
+        실패한 작업의 알림은 그대로 둔다(왜 실패했는지는 그 알림에만 있다).
+        """
+        seen = 0
+        with self._lock:
+            for rec in self._recent:
+                if (scope_key and rec.get("scope_key") == scope_key
+                        and rec.get("status") == "done" and rec.get("unread")):
+                    rec["unread"] = False
+                    seen += 1
+        return seen
