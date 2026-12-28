@@ -1,0 +1,1302 @@
+/* RecordEditor — 경력기술서 · 프로젝트 정리 편집 및 원자료 대조 워크스페이스 */
+/* Scoped strictly under .record-* classes using base CSS vars & color-mix */
+
+.record-workspace {
+  --record-paper: var(--paper);
+  --record-ink: var(--ink);
+  --record-mute: var(--mute);
+  --record-soft: var(--soft-bg);
+  --record-rule: var(--rule);
+  --record-accent: var(--accent);
+  --record-accent-ink: var(--accent-ink);
+
+  --record-accent-tint: color-mix(in srgb, var(--record-accent) 8%, var(--record-paper));
+  --record-accent-tint-strong: color-mix(in srgb, var(--record-accent) 15%, var(--record-paper));
+  --record-accent-border: color-mix(in srgb, var(--record-accent) 38%, var(--record-rule));
+  --record-ink-subtle: color-mix(in srgb, var(--record-ink) 3.5%, var(--record-paper));
+  --record-ink-hover: color-mix(in srgb, var(--record-ink) 6.5%, var(--record-paper));
+  --record-rule-strong: color-mix(in srgb, var(--record-ink) 20%, var(--record-rule));
+  --record-surface-muted: color-mix(in srgb, var(--record-soft) 72%, var(--record-paper));
+  --record-danger: var(--bad);
+  --record-danger-tint: color-mix(in srgb, var(--record-danger) 10%, var(--record-paper));
+  --record-ok: var(--ok);
+  --record-ok-tint: color-mix(in srgb, var(--record-ok) 11%, var(--record-paper));
+  --record-warn: var(--warn);
+  --record-warn-tint: color-mix(in srgb, var(--record-warn) 12%, var(--record-paper));
+  --record-shadow: 0 1px 2px color-mix(in srgb, var(--record-ink) 6%, transparent),
+    0 12px 32px -18px color-mix(in srgb, var(--record-ink) 18%, transparent);
+
+  container-type: inline-size;
+  container-name: record-sheet;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  font-family: "Pretendard Variable", "Pretendard", var(--font-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif);
+  color: var(--record-ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.record-workspace *,
+.record-workspace *::before,
+.record-workspace *::after {
+  box-sizing: border-box;
+}
+
+.record-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==================== Paper Sheet ==================== */
+
+.record-sheet {
+  background: var(--record-paper);
+  border: 1px solid var(--record-rule-strong);
+  border-top: 2.5px solid var(--record-accent);
+  border-radius: var(--r-chip);
+  box-shadow: var(--record-shadow);
+  padding: 16px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.record-workspace.is-disabled .record-sheet {
+  opacity: 0.84;
+}
+
+/* ==================== Quiet Masthead ==================== */
+
+.record-masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--record-rule);
+}
+
+.record-masthead-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.record-doc-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--record-accent);
+  background: var(--record-accent-tint);
+  border: 1px solid var(--record-accent-border);
+  padding: 2px 8px;
+  border-radius: var(--r-chip);
+  white-space: nowrap;
+}
+
+.record-count-note {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--record-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-masthead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ==================== Shared Buttons ==================== */
+
+.record-btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: var(--r-chip);
+  border: 1px solid var(--record-rule-strong);
+  background: var(--record-paper);
+  color: var(--record-ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.record-btn:hover:not(:disabled) {
+  background: var(--record-ink-hover);
+  border-color: color-mix(in srgb, var(--record-ink) 36%, var(--record-rule));
+}
+
+.record-btn:focus-visible {
+  outline: 2px solid var(--record-accent);
+  outline-offset: 2px;
+}
+
+.record-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.record-btn-primary {
+  background: var(--record-accent);
+  border-color: var(--record-accent);
+  color: var(--record-accent-ink);
+}
+
+.record-btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--record-accent) 88%, var(--record-ink));
+  border-color: color-mix(in srgb, var(--record-accent) 88%, var(--record-ink));
+  color: var(--record-accent-ink);
+}
+
+.record-btn-soft {
+  background: var(--record-accent-tint);
+  border-color: var(--record-accent-border);
+  color: var(--record-accent);
+}
+
+.record-btn-soft:hover:not(:disabled) {
+  background: var(--record-accent-tint-strong);
+  border-color: var(--record-accent);
+}
+
+.record-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--record-mute);
+}
+
+.record-btn-ghost:hover:not(:disabled) {
+  background: var(--record-ink-subtle);
+  border-color: var(--record-rule);
+  color: var(--record-ink);
+}
+
+.record-btn-danger-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--record-mute);
+}
+
+.record-btn-danger-ghost:hover:not(:disabled) {
+  background: var(--record-danger-tint);
+  border-color: color-mix(in srgb, var(--record-danger) 35%, var(--record-rule));
+  color: var(--record-danger);
+}
+
+.record-btn-icon {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px;
+}
+
+.record-btn-xs {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 0.76rem;
+}
+
+/* ==================== Document Lead (Headline + Summary) ==================== */
+
+.record-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--record-rule);
+}
+
+.record-lead-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.record-lead-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.record-micro-label {
+  font-size: max(12px, 0.76rem);
+  font-weight: 700;
+  color: var(--record-mute);
+  letter-spacing: 0.02em;
+}
+
+.record-headline-input {
+  width: 100%;
+  border: 1px solid transparent;
+  border-bottom: 1px dashed var(--record-rule-strong);
+  border-radius: var(--r-chip);
+  background: transparent;
+  color: var(--record-ink);
+  font-family: inherit;
+  font-size: clamp(1.06rem, 2.8cqi, 1.38rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.38;
+  padding: 5px 6px;
+  resize: none;
+  overflow: hidden;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.record-headline-input:hover:not(:disabled) {
+  background: var(--record-ink-subtle);
+  border-color: var(--record-rule);
+}
+
+.record-headline-input:focus {
+  outline: none;
+  background: var(--record-paper);
+  border-color: var(--record-accent);
+  box-shadow: 0 0 0 2px var(--record-accent-tint-strong);
+}
+
+.record-summary-input {
+  width: 100%;
+  border: 1px solid transparent;
+  border-left: 2.5px solid var(--record-rule-strong);
+  border-radius: 0 var(--r-chip) var(--r-chip) 0;
+  background: color-mix(in srgb, var(--record-soft) 45%, var(--record-paper));
+  color: color-mix(in srgb, var(--record-ink) 92%, var(--record-mute));
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.72;
+  padding: 8px 11px;
+  resize: none;
+  overflow: hidden;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.record-summary-input:hover:not(:disabled) {
+  border-color: var(--record-rule);
+  border-left-color: var(--record-accent);
+}
+
+.record-summary-input:focus {
+  outline: none;
+  background: var(--record-paper);
+  border-color: var(--record-accent);
+  border-left-color: var(--record-accent);
+  box-shadow: 0 0 0 2px var(--record-accent-tint-strong);
+}
+
+.record-headline-input::placeholder,
+.record-summary-input::placeholder,
+.record-input::placeholder,
+.record-textarea::placeholder {
+  color: color-mix(in srgb, var(--record-mute) 78%, var(--record-paper));
+  font-weight: 400;
+  opacity: 1;
+}
+
+.record-lead-assist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.record-lead-hint {
+  font-size: 0.77rem;
+  color: var(--record-mute);
+}
+
+/* ==================== Undo Banner ==================== */
+
+.record-undo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background: var(--record-accent-tint);
+  border: 1px solid var(--record-accent-border);
+  border-left: 3px solid var(--record-accent);
+  border-radius: var(--r-chip);
+  font-size: 0.83rem;
+}
+
+.record-undo-text {
+  color: var(--record-ink);
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.record-undo-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ==================== Source Picker Tray ==================== */
+
+.record-picker-tray {
+  border: 1px solid var(--record-accent-border);
+  background: var(--record-surface-muted);
+  border-radius: var(--r-chip);
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.record-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.record-picker-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--record-ink);
+}
+
+.record-picker-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--record-mute);
+}
+
+.record-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.record-picker-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 11px;
+  background: var(--record-paper);
+  border: 1px solid var(--record-rule);
+  border-radius: var(--r-chip);
+}
+
+.record-picker-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.record-picker-item-title {
+  font-size: 0.87rem;
+  font-weight: 700;
+  color: var(--record-ink);
+}
+
+.record-picker-item-meta {
+  font-size: 0.77rem;
+  color: var(--record-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-picker-item-snippet {
+  font-size: 0.78rem;
+  color: color-mix(in srgb, var(--record-ink) 78%, var(--record-mute));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.record-picker-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--record-rule);
+}
+
+/* ==================== Empty States ==================== */
+
+.record-empty {
+  border: 1px dashed var(--record-rule-strong);
+  background: var(--record-surface-muted);
+  border-radius: var(--r-chip);
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.record-empty-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--record-ink);
+}
+
+.record-empty-body {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--record-mute);
+  line-height: 1.62;
+}
+
+.record-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+/* ==================== Entries List & Editorial Block ==================== */
+
+.record-entries-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record-entries-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.record-entries-caption {
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--record-mute);
+  letter-spacing: 0.01em;
+}
+
+.record-entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record-entry {
+  border: 1px solid var(--record-rule);
+  border-radius: var(--r-chip);
+  background: var(--record-paper);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.record-entry.is-expanded {
+  border-color: var(--record-accent-border);
+  box-shadow: 0 2px 14px -8px color-mix(in srgb, var(--record-accent) 26%, transparent);
+}
+
+/* Entry Header */
+
+.record-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 12px 13px;
+}
+
+.record-entry.is-expanded .record-entry-head {
+  background: var(--record-surface-muted);
+  border-bottom: 1px solid var(--record-rule);
+}
+
+.record-entry-toggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.record-entry-toggle:focus-visible {
+  outline: 2px solid var(--record-accent);
+  outline-offset: 3px;
+  border-radius: var(--r-chip);
+}
+
+.record-entry-index {
+  flex: none;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--record-accent);
+  background: var(--record-accent-tint);
+  border: 1px solid var(--record-accent-border);
+  min-width: 28px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-chip);
+  margin-top: 1px;
+}
+
+.record-entry-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.record-entry-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.record-entry-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--record-ink);
+  line-height: 1.38;
+}
+
+.record-entry-title.is-placeholder {
+  color: var(--record-mute);
+  font-weight: 600;
+}
+
+.record-entry-meta {
+  font-size: 0.79rem;
+  color: var(--record-mute);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.record-entry-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.record-order-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--record-rule);
+  border-radius: var(--r-chip);
+  background: var(--record-paper);
+  overflow: hidden;
+}
+
+.record-order-group .record-btn {
+  border: 0;
+  border-radius: 0;
+  min-height: 26px;
+  min-width: 26px;
+  padding: 3px 5px;
+}
+
+.record-order-group .record-btn + .record-btn {
+  border-left: 1px solid var(--record-rule);
+}
+
+.record-evidence-btn.is-open {
+  background: var(--record-accent-tint-strong);
+  border-color: var(--record-accent);
+  color: var(--record-accent);
+}
+
+/* ==================== Compact Preview (Collapsed) ==================== */
+
+.record-entry-preview {
+  padding: 0 13px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.record-preview-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.record-preview-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 0.85rem;
+  line-height: 1.56;
+}
+
+.record-preview-kicker {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--record-mute);
+  padding-top: 1px;
+}
+
+.record-preview-text {
+  color: color-mix(in srgb, var(--record-ink) 92%, var(--record-mute));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.record-preview-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--record-mute);
+  padding: 8px 10px;
+  background: var(--record-surface-muted);
+  border-left: 2px solid var(--record-rule-strong);
+}
+
+.record-preview-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-top: 2px;
+}
+
+.record-tool-tag {
+  font-size: max(12px, 0.76rem);
+  font-weight: 600;
+  color: var(--record-mute);
+  background: var(--record-surface-muted);
+  border: 1px solid var(--record-rule);
+  padding: 1px 7px;
+  border-radius: var(--r-chip);
+}
+
+.record-link-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--record-accent);
+  text-decoration: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-link-inline:hover {
+  text-decoration: underline;
+}
+
+.record-link-plain {
+  font-size: 0.76rem;
+  color: var(--record-mute);
+  overflow-wrap: anywhere;
+}
+
+/* Gap chips */
+
+.record-gap-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--record-rule);
+}
+
+.record-gap-label {
+  font-size: max(12px, 0.76rem);
+  font-weight: 600;
+  color: var(--record-mute);
+  margin-right: 2px;
+}
+
+.record-gap-chip {
+  appearance: none;
+  font-family: inherit;
+  font-size: max(12px, 0.76rem);
+  font-weight: 600;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--r-chip);
+  border: 1px dashed var(--record-accent-border);
+  background: var(--record-accent-tint);
+  color: var(--record-accent);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.record-gap-chip:hover:not(:disabled) {
+  background: var(--record-accent-tint-strong);
+  border-style: solid;
+  border-color: var(--record-accent);
+}
+
+.record-gap-chip:focus-visible {
+  outline: 2px solid var(--record-accent);
+  outline-offset: 2px;
+}
+
+.record-gap-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==================== Expanded Editor Body & Side-by-Side Evidence ==================== */
+
+.record-entry-body {
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.record-editor-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+
+.record-identity-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+
+.record-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.record-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.record-field-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--record-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.record-field-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--record-ok);
+  flex: none;
+}
+
+.record-field-dot.is-empty {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--record-mute) 65%, var(--record-rule));
+}
+
+.record-field-cue {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 1px 4px;
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--record-accent);
+  cursor: pointer;
+  border-radius: var(--r-chip);
+}
+
+.record-field-cue:hover:not(:disabled) {
+  background: var(--record-accent-tint);
+  text-decoration: underline;
+}
+
+.record-field-cue:focus-visible {
+  outline: 2px solid var(--record-accent);
+  outline-offset: 1px;
+}
+
+.record-input,
+.record-textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.87rem;
+  line-height: 1.62;
+  color: var(--record-ink);
+  background: var(--record-paper);
+  border: 1px solid var(--record-rule-strong);
+  border-radius: var(--r-chip);
+  padding: 7px 10px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.record-input:hover:not(:disabled),
+.record-textarea:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--record-ink) 38%, var(--record-rule));
+}
+
+.record-input:focus,
+.record-textarea:focus {
+  outline: none;
+  border-color: var(--record-accent);
+  box-shadow: 0 0 0 2px var(--record-accent-tint-strong);
+}
+
+.record-input:disabled,
+.record-textarea:disabled {
+  background: var(--record-surface-muted);
+  color: var(--record-mute);
+  cursor: not-allowed;
+}
+
+.record-textarea {
+  resize: vertical;
+  min-height: 54px;
+}
+
+.record-field-helper {
+  font-size: max(12px, 0.76rem);
+  color: var(--record-mute);
+  line-height: 1.45;
+}
+
+.record-narrative-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding-top: 10px;
+  border-top: 1px solid var(--record-rule);
+}
+
+.record-details-block {
+  padding-top: 10px;
+  border-top: 1px dashed var(--record-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.record-details-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+
+.record-link-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--record-mute);
+}
+
+/* Entry Assist Footer */
+
+.record-entry-assist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--record-rule);
+}
+
+.record-entry-assist-note {
+  font-size: 0.76rem;
+  color: var(--record-mute);
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+/* ==================== Linked Evidence Lookup Panel (Read-Only) ==================== */
+
+.record-evidence-panel {
+  border: 1px solid var(--record-rule-strong);
+  border-left: 3px solid var(--record-accent);
+  background: var(--record-surface-muted);
+  border-radius: var(--r-chip);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.record-evidence-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--record-rule);
+}
+
+.record-evidence-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.record-evidence-eyebrow {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--record-accent);
+  letter-spacing: 0.03em;
+}
+
+.record-evidence-name {
+  font-size: 0.87rem;
+  font-weight: 700;
+  color: var(--record-ink);
+}
+
+.record-evidence-meta {
+  font-size: 0.75rem;
+  color: var(--record-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-evidence-readonly {
+  margin: 0;
+  font-size: max(12px, 0.76rem);
+  color: var(--record-mute);
+  line-height: 1.48;
+}
+
+.record-evidence-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.record-evidence-block {
+  padding: 8px 9px;
+  background: var(--record-paper);
+  border: 1px solid var(--record-rule);
+  border-radius: var(--r-chip);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.record-evidence-block.is-matched {
+  border-color: var(--record-accent);
+  background: var(--record-accent-tint);
+}
+
+.record-evidence-block-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--record-mute);
+}
+
+.record-evidence-block.is-matched .record-evidence-block-label {
+  color: var(--record-accent);
+}
+
+.record-evidence-block-text {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.58;
+  color: var(--record-ink);
+  white-space: pre-wrap;
+}
+
+.record-evidence-raw summary {
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--record-mute);
+  padding: 3px 0;
+}
+
+.record-evidence-raw summary:focus-visible {
+  outline: 2px solid var(--record-accent);
+  outline-offset: 2px;
+}
+
+.record-evidence-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.record-evidence-num-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 0.78rem;
+  padding: 5px 7px;
+  border: 1px solid var(--record-rule);
+  background: var(--record-surface-muted);
+  border-radius: var(--r-chip);
+}
+
+.record-evidence-num-val {
+  font-weight: 700;
+  color: var(--record-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-evidence-num-badge {
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--r-chip);
+  background: var(--record-warn-tint);
+  color: var(--record-warn);
+}
+
+.record-evidence-num-badge.is-ok {
+  background: var(--record-ok-tint);
+  color: var(--record-ok);
+}
+
+.record-evidence-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.record-evidence-missing {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--record-mute);
+}
+
+/* ==================== Auto-Seed Omission Notice & Link Help ==================== */
+
+.record-seed-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 11px;
+  background: var(--record-warn-tint);
+  border: 1px solid color-mix(in srgb, var(--record-warn) 36%, var(--record-rule));
+  border-left: 3px solid var(--record-warn);
+  border-radius: var(--r-chip);
+  font-size: max(12px, 0.8rem);
+  color: var(--record-ink);
+  line-height: 1.52;
+}
+
+.record-seed-notice-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.record-seed-notice-text svg {
+  flex: none;
+  color: var(--record-warn);
+  margin-top: 2px;
+}
+
+.record-seed-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.record-link-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 10px 13px;
+  background: var(--soft-bg);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
+  font-size: max(12.5px, 0.84rem);
+  color: var(--soft);
+  line-height: 1.55;
+}
+
+.record-link-help > span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.record-chat-link-help {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border-radius: var(--r-chip);
+  background: var(--soft-bg);
+  border: 1px solid var(--rule);
+  font-size: max(12.5px, 0.84rem);
+  color: var(--soft);
+  line-height: 1.55;
+}
+
+.record-chat-link-help p {
+  margin: 0;
+}
+
+/* ==================== Bottom Footer ==================== */
+
+.record-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--record-rule);
+}
+
+.record-footer-note {
+  font-size: 0.78rem;
+  color: var(--record-mute);
+}
+
+/* ==================== Container Responsive Layout (320px -> wide) ==================== */
+
+@container record-sheet (min-width: 460px) {
+  .record-sheet {
+    padding: 22px 24px 26px;
+    gap: 20px;
+  }
+
+  .record-identity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .record-identity-title-field {
+    grid-column: 1 / -1;
+  }
+
+  .record-identity-role-field {
+    grid-column: 1 / -1;
+  }
+
+  .record-details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container record-sheet (min-width: 640px) {
+  .record-sheet {
+    padding: 28px 32px 30px;
+  }
+
+  .record-identity-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.2fr);
+  }
+
+  .record-identity-title-field {
+    grid-column: 1 / -1;
+  }
+
+  .record-identity-role-field {
+    grid-column: auto;
+  }
+
+  .record-entry-body.has-evidence {
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(220px, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+
+  .record-entry-body.has-evidence .record-evidence-panel {
+    position: sticky;
+    top: 12px;
+    max-height: 540px;
+    overflow-y: auto;
+  }
+}
+
+/* Dark-mode safeguard when host does not override --accent */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .record-workspace {
+    --record-accent: var(--accent);
+    --record-accent-ink: var(--accent-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-workspace *,
+  .record-workspace *::before,
+  .record-workspace *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
