@@ -1,0 +1,25 @@
+{
+  "repo": "AIKONG2024/career-studio",
+  "since": "0.2.2",
+  "cannot_open": {
+    "win32": {"0.2.2": "프로그램 파일 이름이 파이썬 기본 모듈(numbers)과 겹쳐 처음부터 열리지 않는다. 0.2.3 에서 고쳤고, 받은 사람은 ZIP 을 새로 받아야 한다"}
+  },
+  "releases": {
+    "0.2.2": {
+      "Studio-Mac.zip": "f5add4c32aca1a3827b461a3e63ac15ef4d896c4d3e23db5256bc8fb4d69ce10",
+      "Studio-Windows.zip": "db7a388a1593b0d127769b7239b816616ed7fc16ba8a0a2e55caed97f41afa48"
+    },
+    "0.2.3": {
+      "Studio-Mac.zip": "9f0b1fd1f6e4fa0432f8bb20ec870792b5f75b3039071a494b35500a20bfc230",
+      "Studio-Windows.zip": "3b4565d6253cdf5f685227f329978f6f5ec1cbc889a174f0b58dcf42d2f22692"
+    },
+    "0.2.4": {
+      "Studio-Mac.zip": "e02d10986a97f479736777dbdeda92f07172c048d601aeaf8cdc248b5acfc7a4",
+      "Studio-Windows.zip": "d79b70eb2fb194dcaa45ac34a1ee8d6f9747d6c16338c1c956435c333dd7de79"
+    },
+    "0.2.5": {
+      "Studio-Mac.zip": "30dad21ff69bb9ffa1db15ae58ef2596366ebf41bd27778b90b149e4c661fdc5",
+      "Studio-Windows.zip": "334ce7c94564f85b198d9fa5ef0653aa68fa200b8a1100ed69aab819937c926a"
+    }
+  }
+}
