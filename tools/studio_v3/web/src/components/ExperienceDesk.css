@@ -340,7 +340,7 @@
 .xp-detail.xp-detail .magazine-sheet { width: 100%; max-width: 840px; padding: clamp(28px, 4vw, 52px); gap: 22px; border: 1px solid var(--rule); border-radius: var(--r-dock, 28px); background: var(--xp-surface); box-shadow: var(--shadow-paper); }
 .xp-detail.xp-detail .magazine-sheet > div:has(#fix4a-source-title) { padding-bottom: 8px !important; border-bottom: 0 !important; }
 .xp-detail.xp-detail #fix4a-source-title { padding: 6px 0 !important; font-size: 30px !important; font-weight: 740; line-height: 1.35; letter-spacing: -.025em; }
-.xp-detail.xp-detail #fix4a-source-title:focus-visible { outline: 0; box-shadow: 0 2px 0 var(--accent); }
+.xp-detail.xp-detail #fix4a-source-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .xp-detail.xp-detail :is(#fix4a-source-org, #fix4a-source-period) { min-height: 42px; padding: 0 12px !important; border-color: transparent; border-radius: var(--r-control); background: var(--xp-canvas); font-size: 15px !important; }
 .xp-detail.xp-detail .fix4a-kind-select { min-height: 36px; padding: 0 8px; border-color: transparent; border-radius: 9px; background: var(--xp-canvas); font-size: 14px; }
 
