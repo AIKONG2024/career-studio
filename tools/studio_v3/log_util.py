@@ -38,7 +38,11 @@ def redact_paths(text: str, extra_roots=()) -> str:
         return ""
     replacements = []
     try:
-        home_p = pathlib.Path.home().resolve()
+        # macOS의 /var는 /private/var를 가리킨다. 원래 표기와 실제 경로를 모두 가린다.
+        home = pathlib.Path.home()
+        if home.parent != home:
+            replacements.append((str(home), "<home>"))
+        home_p = home.resolve()
         replacements.append((str(home_p), "<home>"))
         replacements.append((home_p.as_posix(), "<home>"))
     except Exception:
@@ -47,7 +51,10 @@ def redact_paths(text: str, extra_roots=()) -> str:
         if not root:
             continue
         try:
-            rp = pathlib.Path(root).resolve()
+            original = pathlib.Path(root)
+            if original.is_absolute() and original.parent != original:
+                replacements.append((str(original), "<root>"))
+            rp = original.resolve()
             replacements.append((str(rp), "<root>"))
             replacements.append((rp.as_posix(), "<root>"))
         except Exception:

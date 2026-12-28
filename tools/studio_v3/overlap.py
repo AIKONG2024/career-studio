@@ -745,6 +745,9 @@ def extract_output_text(output: dict) -> str:
     if not isinstance(output, dict):
         return ""
     kind = output.get("kind") or "cover"
+    if kind in ("career", "project"):
+        import records
+        return records.render_record_text({}, output)
     content = output.get("content") or {}
     if not isinstance(content, dict):
         return ""
