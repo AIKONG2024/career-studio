@@ -1,0 +1,69 @@
+/* 공고를 기준으로 대화와 근거를 나란히 읽는다. */
+.studio-shell .company-page { container:company / inline-size; display:flex; flex-direction:column; gap:22px; line-height:1.6; overflow-wrap:anywhere; }
+.company-page>*,.company-page :where(.dash-two-col>*,.viz-grid>*) { min-width:0; flex-shrink:0; }
+.company-page :where([id^=sec-]) { scroll-margin-top:18px; }
+.company-heading,.company-dates,.company-focus,.company-overview nav,.company-conversation header,.consult-ideas,.company-links,.consult-library { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.company-heading { justify-content:space-between; gap:14px; }
+.company-dates { font-size:14px; color:var(--mute); margin-top:6px; }
+.company-page a,.company-label,.company-dates b { color:var(--accent); }
+.company-page a { text-underline-offset:3px; }
+.company-dates a { display:inline-flex; align-items:center; gap:4px; margin-left:4px; font-size:13px; }
+.company-study { display:grid; grid-template-columns:minmax(0,1fr) minmax(350px,40%); align-items:start; gap:20px; }
+.company-label { font-size:13px; font-weight:690; }
+.company-overview { min-width:0; align-self:start; background:var(--soft-bg); padding:clamp(20px,2.6cqw,32px); display:flex; flex-direction:column; border-radius:var(--r-panel); }
+.company-overview h2 { font:inherit; font-weight:720; font-size:clamp(21px,2.3cqw,27px); line-height:1.43; margin:9px 0; letter-spacing:-.045em; text-wrap:pretty; }
+.company-overview p { color:var(--soft); margin:0 0 8px; font-size:15px; }
+.company-preview { white-space:pre-wrap; max-height:160px; overflow:auto; }
+.company-focus { align-items:flex-start; gap:10px; flex-wrap:nowrap; margin:14px 0 8px; padding-top:18px; border-top:1px solid var(--rule-strong); font-size:15px; }
+.company-focus svg { flex-shrink:0; color:var(--accent); margin-top:3px; }
+.company-focus b { display:block; font-size:14px; margin-bottom:4px; }
+.company-overview nav { margin-top:auto; padding-top:16px; }
+.company-page .ev-map,.company-conversation,.company-library,.company-page .dash-info-banner,.company-page .sub-card,.company-page #sec-raw>div { border-radius:var(--r-tile); background:var(--bg); border:1px solid var(--rule); box-shadow:var(--studio-shadow); }
+.company-page #sec-raw>div { overflow:hidden; }
+.company-page .ev-title,.company-conversation h2 { font:inherit; margin:0; font-size:18px; font-weight:700; line-height:1.48; letter-spacing:-.034em; color:var(--ink); }
+.company-page .ev-head { padding-bottom:15px; border-bottom-color:var(--rule); }
+.company-page .ev-posting { border-radius:0 8px 8px 0; }
+.company-page .ev-quote-row { line-height:1.68; font-size:14px; }
+.company-page .ev-btn { border-radius:var(--r-chip); padding:6px 9px; min-height:31px; }
+.company-page .ev-btn-accent { border-color:transparent; }
+.company-conversation { padding:20px; min-width:0; }
+.company-conversation header { color:var(--accent); }
+.company-conversation>p,.consult-progress { margin:7px 0 12px; font-size:13px; color:var(--mute); }
+.company-overview nav button,.consult-ideas button,.consult-library button { display:inline-flex; gap:6px; align-items:center; border-radius:var(--r-chip); font:inherit; font-size:13px; background:var(--bg); color:var(--soft); border:1px solid var(--rule); padding:5px 9px; min-height:32px; }
+.consult-library button { color:var(--accent); background:var(--accent-soft); border:0; font-weight:600; }
+.consult-ideas { gap:6px; margin:14px 0 4px; }
+.consult-ideas button { font-size:12px; padding:4px 8px; border-radius:var(--r-panel); }
+.company-page :is(.company-overview nav,.consult-library,.consult-ideas) button:hover { color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.company-conversation .desk-entry:focus-within,.studio-shell .desk-entry:focus-within { border-color:var(--accent); box-shadow:var(--studio-focus); }
+.consult-thread { margin:14px 0; max-height:min(42vh,480px); overflow:auto; scrollbar-gutter:stable; padding-right:8px; }
+.consult-message { font-size:14px; color:var(--ink); }
+.consult-message b,.consult-message small { font-size:12px; color:var(--mute); }
+.consult-message p { white-space:pre-wrap; margin:3px 0; line-height:1.7; }
+.consult-message.user { padding:10px 14px; background:var(--soft-bg); border-radius:var(--r-tile); margin:10px 0; }
+.consult-citations { font-size:13px; color:var(--soft); margin:10px 0; }
+.consult-citations summary { color:var(--accent); font-weight:630; cursor:pointer; }
+.consult-citations blockquote { padding:2px 10px; margin:10px 0 4px; border-left:2px solid var(--rule-strong); }
+.company-library:not([open]) > .company-research { display:none; }
+.company-library summary { padding:16px 20px; cursor:pointer; font-size:15px; font-weight:640; }
+.company-library summary span { display:inline-block; margin-left:10px; font-size:13px; font-weight:480; color:var(--mute); }
+.company-research { display:flex; flex-direction:column; gap:16px; padding:0 20px 20px; }
+.company-page .strategy-summary { padding:14px; font-size:15px; background:var(--accent-soft); border-radius:var(--r-chip); line-height:1.68; }
+.company-page .sub-card { border-radius:var(--r-chip); box-shadow:none; }
+.company-page .dash-info-banner { padding:14px 18px; background:var(--soft-bg); box-shadow:none; }
+.company-page .dash-info-banner.warn { background:var(--warn-soft); border-color:transparent; }
+@container company (max-width:785px) {
+  .company-study { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .company-page .dash-two-col,.company-page .viz-grid { grid-template-columns:minmax(0,1fr); }
+  .company-conversation,.company-overview { padding:18px; }
+}
+@container company (max-width:575px) {
+  .company-page .ev-table,.company-page .ev-table tbody,.company-page .ev-row,.company-page .ev-row td { display:block; width:100%; }
+  .company-page .ev-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(100%); }
+  .company-page .ev-row td,.company-page .ev-row td:last-child { padding:12px 0; border:0; }
+  .company-page .ev-row+.ev-row { border-top:1px solid var(--rule); }
+  .company-page .ev-map,.company-conversation,.company-overview { padding:16px; }
+  .company-page .ev-head { padding-bottom:12px; }
+  .company-page .ev-actions { gap:6px; }
+  .company-page .ev-req-text,.company-dates { font-size:14px; }
+  .company-page .dash-info-banner { flex-wrap:wrap; }
+}
