@@ -6,13 +6,13 @@ Aside(aside repl)로 새 탭을 열어 검색 결과, 페이지 원문, 파일, 
 
 사용법:
   python3 tools/aside/run.py search   --q "검색어" [--engine google|naver] [--start 0] --out <경로(확장자 없이)>
-  python3 tools/aside/run.py fetch    --url "주소" [--wait 밀리초] [--links] [--selector "CSS"] --out <경로(확장자 없이)>
+  python3 tools/aside/run.py fetch    --url "주소" [--wait 밀리초] [--settle] [--links] [--selector "CSS"] [--clean] --out <경로(확장자 없이)>
   python3 tools/aside/run.py download --url "파일 주소" --out <경로(확장자 포함)>
   python3 tools/aside/run.py youtube  (--q "검색어" | --video "주소 또는 ID") [--lang ko] --out <경로(확장자 없이)>
 
 저장되는 것:
   search   -> <out>.json  검색어, 결과 목록(제목, 주소, 요약), 결과 화면 글자
-  fetch    -> <out>.txt   머리(URL, TITLE, FETCHED_AT) + 본문 글자. --links면 <out>.links.json도
+  fetch    -> <out>.txt   머리(URL, TITLE, FETCHED_AT, 알 수 있으면 HTTP_STATUS) + 본문 글자. --links면 <out>.links.json도
   download -> <out>       받은 파일 그대로
   youtube  -> <out>.json  검색 결과 / <out>.txt 영상 정보 + 자막
 """
@@ -48,8 +48,30 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 LOCK_PATH = os.path.join(tempfile.gettempdir(), "aside_run.lock")
 
 
+def is_browser_app(path) -> bool:
+    """Aside 브라우저 본체인지 본다. 본체에 repl 을 넘기면 결과는 오지 않고 빈 탭만 하나씩 열린다.
+    켜 보면 그 탭이 열리므로 실행하지 않고 자리(Mac)와 파일 머리말(윈도우)만 본다."""
+    real = os.path.realpath(path)
+    bundle = re.search(r"/([^/]+)\.app/contents/macos/[^/]+$", real.replace(os.sep, "/").lower())
+    if bundle:
+        return "cli" not in bundle.group(1)   # 명령줄 도구의 자리는 Aside CLI.app
+    try:
+        with open(real, "rb") as f:
+            head = f.read(4096)
+    except OSError:
+        return False
+    if head[:2] != b"MZ":
+        return False
+    pe = int.from_bytes(head[0x3C:0x40], "little")
+    return head[pe:pe + 4] == b"PE\0\0" and int.from_bytes(head[pe + 92:pe + 94], "little") == 2   # 2: 창 프로그램, 3: 명령줄
+
+
+def _usable(path) -> bool:
+    return bool(path) and os.path.isfile(path) and not is_browser_app(path)
+
+
 def aside_candidates(env=None, platform=None) -> list:
-    """Aside 실행 파일을 찾을 후보 경로 목록을 순서대로 만든다(환경 변수 → OS별 흔한 자리)."""
+    """Aside 명령줄 도구를 찾을 후보 경로 목록을 순서대로 만든다(환경 변수 → 공식 설치기가 두는 자리)."""
     env_map = env if env is not None else os.environ
     plat = platform or sys.platform
     cands = []
@@ -60,29 +82,14 @@ def aside_candidates(env=None, platform=None) -> list:
         home = env_map.get("HOME") or str(pathlib.Path.home())
         cands.extend([
             os.path.join(home, ".local", "bin", "aside"),
+            os.path.join(home, ".aside", "cli", "Aside CLI.app", "Contents", "MacOS", "aside"),
             "/opt/homebrew/bin/aside",
             "/usr/local/bin/aside",
-            "/Applications/Aside.app/Contents/MacOS/aside",
         ])
     elif plat.startswith("win"):
         local_app = (env_map.get("LOCALAPPDATA") or "").strip()
-        roam_app = (env_map.get("APPDATA") or "").strip()
-        user_prof = (env_map.get("USERPROFILE") or "").strip() or str(pathlib.Path.home())
-        prog_files = (env_map.get("ProgramFiles") or "").strip()
         if local_app:
-            cands.extend([
-                os.path.join(local_app, "Programs", "Aside", "aside.exe"),
-                os.path.join(local_app, "Aside", "aside.exe"),
-            ])
-        if user_prof:
-            cands.extend([
-                os.path.join(user_prof, ".local", "bin", "aside.exe"),
-                os.path.join(user_prof, ".local", "bin", "aside.cmd"),
-            ])
-        if roam_app:
-            cands.append(os.path.join(roam_app, "npm", "aside.cmd"))
-        if prog_files:
-            cands.append(os.path.join(prog_files, "Aside", "aside.exe"))
+            cands.append(os.path.join(local_app, "Aside", "CLI", "current", "aside.exe"))
     else:
         home = env_map.get("HOME") or str(pathlib.Path.home())
         cands.extend([
@@ -130,7 +137,7 @@ def _which_windows(name: str, path_str: str, env_map):
 
 
 def find_aside(env=None, platform=None):
-    """환경 변수(JASO_ASIDE) → PATH(윈도우는 PATHEXT 포함) → OS별 후보 경로 순서로 Aside를 찾는다."""
+    """환경 변수(JASO_ASIDE) → PATH(윈도우는 PATHEXT 포함) → 후보 경로 순서로 Aside 명령줄 도구를 찾는다. 앱 본체는 돌려주지 않는다."""
     env_map = env if env is not None else os.environ
     plat = platform or sys.platform
     is_win = plat.startswith("win")
@@ -139,30 +146,19 @@ def find_aside(env=None, platform=None):
     override = (env_map.get(ASIDE_ENV_VAR) or "").strip()
     if override:
         ov_path = os.path.expanduser(override)
-        if os.path.isfile(ov_path):
+        if _usable(ov_path):
             return ov_path
-        if is_win:
-            hit = _which_windows(override, path_str, env_map)
-            if hit:
-                return hit
-        else:
-            hit = shutil.which(override, path=path_str)
-            if hit and os.path.isfile(hit):
-                return hit
+        hit = _which_windows(override, path_str, env_map) if is_win else shutil.which(override, path=path_str)
+        if _usable(hit):
+            return hit
 
-    if is_win:
-        for base_name in ASIDE_COMMAND_NAMES:
-            hit = _which_windows(base_name, path_str, env_map)
-            if hit:
-                return hit
-    else:
-        for base_name in ASIDE_COMMAND_NAMES:
-            hit = shutil.which(base_name, path=path_str)
-            if hit and os.path.isfile(hit):
-                return hit
+    for base_name in ASIDE_COMMAND_NAMES:
+        hit = _which_windows(base_name, path_str, env_map) if is_win else shutil.which(base_name, path=path_str)
+        if _usable(hit):
+            return hit
 
     for c in aside_candidates(env=env_map, platform=plat):
-        if c and os.path.isfile(c):
+        if _usable(c):
             return c
     return None
 
@@ -226,7 +222,10 @@ def write(path: pathlib.Path, text: str) -> None:
 
 
 def cmd_search(a) -> int:
-    res = run_js("search.js", {"q": a.q, "engine": a.engine, "start": a.start})
+    args = {"q": a.q, "engine": a.engine, "start": a.start}
+    if getattr(a, "studio", False):
+        args["studio"] = True
+    res = run_js("search.js", args)
     rec = {"fetched_at": now(), "via": "aside repl", "engine": a.engine, "q": a.q, **res}
     out = pathlib.Path(a.out + ".json")
     write(out, json.dumps(rec, ensure_ascii=False, indent=1))
@@ -235,15 +234,30 @@ def cmd_search(a) -> int:
         print("WARN 검색 결과 화면 글자가 길어 잘렸습니다(%d자 가운데 %d자 저장)." % (
             int(res.get("text_length") or len(res.get("text", ""))), len(res.get("text", ""))))
     for i, r in enumerate(res.get("results", [])[: a.show], 1):
-        print("%2d. %s\n    %s\n    %s" % (i, r["title"][:100], r["url"], r["snippet"][:200]))
+        print("%2d. %s\n    %s\n    %s" % (i, r["title"][:100], r["url"] or r.get("site_url", ""), r["snippet"][:200]))
     return 0
 
 
 def cmd_fetch(a) -> int:
-    url = normalize_url(a.url)
-    js_args = {"url": url, "waitMs": a.wait, "links": a.links, "selector": a.selector}
-    res = run_js("fetch.js", js_args)
-    if res.get("url", "").startswith("about:") or not res.get("text", "").strip():
+    deep = getattr(a, "posting_deep", False)
+    url = a.url if deep else normalize_url(a.url)
+    js_args = {"url": url, "waitMs": a.wait, "links": a.links, "selector": a.selector, "settle": getattr(a, "settle", False)}
+    research_links = getattr(a, "research_links", None)
+    if research_links:
+        js_args["researchLinks"] = research_links
+    if getattr(a, "clean", False):
+        js_args["clean"] = True
+    if deep:
+        js_args.update(deep=True, captureImages=True)
+        try:
+            res = run_js("fetch.js", js_args, timeout=45)
+        except (ValueError, RuntimeError) as exc:
+            if str(exc) == NO_ASIDE_MESSAGE:
+                raise
+            raise RuntimeError("공고 페이지의 내용을 확인하지 못했어요.") from exc
+    else:
+        res = run_js("fetch.js", js_args)
+    if not deep and not research_links and (res.get("url", "").startswith("about:") or not res.get("text", "").strip()):
         # 빈 화면이면 조금 쉬고 한 번만 다시 받는다.
         time.sleep(3)
         js_args["waitMs"] = max(a.wait, 4000)
@@ -252,6 +266,8 @@ def cmd_fetch(a) -> int:
     head = ["URL: " + res.get("url", url), "TITLE: " + res.get("title", ""), "FETCHED_AT: " + fetched]
     if url != a.url:
         head.append("REQUESTED_URL: " + a.url)
+    if res.get("status"):
+        head.append("HTTP_STATUS: %d" % res["status"])
     if res.get("note"):
         head.append("NOTE: " + res["note"])
     if isinstance(res.get("meta"), dict):
@@ -261,10 +277,12 @@ def cmd_fetch(a) -> int:
     out = pathlib.Path(a.out + ".txt")
     text = res.get("text", "")
     write(out, "\n".join(head) + "\n\n" + text)
+    if deep and isinstance(res.get("deep"), dict):
+        write(pathlib.Path(a.out + ".deep.json"), json.dumps(res["deep"], ensure_ascii=False))
     if a.links:
         write(pathlib.Path(a.out + ".links.json"), json.dumps(res.get("links", []), ensure_ascii=False, indent=1))
     print("SAVED %s | %d자 | 링크 %d개 | %s %s" % (out, len(text), len(res.get("links", [])), res.get("title", ""), res.get("note", "")))
-    if len(text) < 400:
+    if len(text) < 400 and not deep:
         print("WARN 본문이 짧다(막힘, 로그인 필요, 늦게 뜨는 화면일 수 있다). --wait 6000 으로 다시 해 본다.")
         print(text[:400])
     return 0
@@ -322,13 +340,18 @@ def main() -> int:
     s.add_argument("--engine", default="google", choices=["google", "naver"])
     s.add_argument("--start", type=int, default=0)
     s.add_argument("--show", type=int, default=12)
+    s.add_argument("--studio", action="store_true", help=argparse.SUPPRESS)
     s.add_argument("--out", required=True)
     s.set_defaults(fn=cmd_search)
     f = sub.add_parser("fetch")
     f.add_argument("--url", required=True)
     f.add_argument("--wait", type=int, default=0)
     f.add_argument("--links", action="store_true")
+    f.add_argument("--settle", action="store_true", help="본문 길이가 멎으면 --wait 를 다 채우지 않고 끝낸다")
     f.add_argument("--selector", default="")
+    f.add_argument("--clean", action="store_true", help="메뉴와 광고를 뺀 본문을 제목·목록 줄로 받는다")
+    f.add_argument("--posting-deep", action="store_true", help=argparse.SUPPRESS)
+    f.add_argument("--research-links", type=json.loads, help=argparse.SUPPRESS)
     f.add_argument("--out", required=True)
     f.set_defaults(fn=cmd_fetch)
     d = sub.add_parser("download")
