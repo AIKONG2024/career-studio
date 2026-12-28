@@ -8,12 +8,16 @@
 - 모든 대화는 <vault>/스튜디오/sessions/ 에 영속 저장되어 서버 재시작 후에도 유지된다.
 - 2.4만 건 합격 글에서 압축한 구성·문맥 비법서(playbooks.py)를 자소서·포트폴리오 프롬프트에 자동 주입.
 """
+import contextlib
 import hashlib
+import itertools
 import json
 import os
 import pathlib
+import queue
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -46,9 +50,23 @@ _AGY_READONLY_AGENT_MD = (
     "Answer using only the text given in the prompt. Do not attempt to read files, edit files, run commands, or browse the web.\n"
 )
 
+AGY_WEB_RESEARCH_AGENT_NAME = "jaso-web-research"
+_AGY_WEB_RESEARCH_AGENT_MD = (
+    "---\n"
+    "name: jaso-web-research\n"
+    "description: Isolated public company web-search assistant with file and shell tools disabled.\n"
+    "mainAgent: true\n"
+    "subagent: false\n"
+    "tools:\n"
+    "  - search_web\n"
+    "---\n"
+    "Use only public web search to gather factual company information requested in the prompt. "
+    "Do not read local files, write files, or run commands.\n"
+)
+
 _LOGIN_ERR_RE = re.compile(
     r"not\s+logged\s+in|please\s+log\s*in|login\s+required|unauthenticated|unauthorized|"
-    r"\b401\b|authentication\s+(?:failed|required|error)|invalid\s+api\s+key|"
+    r"\b401\b|authentication[\s_-]+(?:failed|required|error)|invalid\s+api\s+key|"
     r"no\s+credentials|credentials?\s+(?:not\s+found|missing|expired)|"
     r"token\s+(?:expired|invalid|missing)|sign\s+in\s+(?:first|to\s+continue)|"
     r"run\s+[`'\"]?(?:claude|codex|agy)\s+login",
@@ -60,6 +78,35 @@ _LOGIN_HINTS = {
     "codex": "터미널에서 `codex login` 을 실행해 로그인한 뒤 다시 시도해 주세요.",
     "gemini": "터미널에서 `agy login` 을 실행해 로그인한 뒤 다시 시도해 주세요.",
 }
+
+
+def _nvm_bins(home):
+    """Finder는 셸 초기화를 거치지 않는다. nvm의 숫자 기본판을 먼저 살핀다."""
+    base = pathlib.Path(os.environ.get("NVM_DIR") or home / ".nvm")
+    if not base.is_absolute():
+        return
+    alias = base / "alias" / "default"
+    preferred = ()
+    try:
+        if alias.is_file() and alias.stat().st_size < 80:
+            value = alias.read_text(encoding="ascii").strip()
+            if re.fullmatch(r"v?[0-9]{1,6}(?:\.[0-9]{1,6}){0,2}", value):
+                preferred = tuple(map(int, value.lstrip("v").split(".")))
+    except (OSError, UnicodeError):
+        pass
+    candidates = []
+    try:
+        for version in (base / "versions" / "node").iterdir():
+            if not re.fullmatch(r"v[0-9]{1,6}(?:\.[0-9]{1,6}){2}", version.name):
+                continue
+            number = tuple(map(int, version.name[1:].split(".")))
+            node = version / "bin" / "node"
+            if node.is_file() and os.access(str(node), os.X_OK):
+                candidates.append((number[:len(preferred)] == preferred, number, node.parent))
+    except OSError:
+        return
+    for _, _, directory in sorted(candidates, reverse=True):
+        yield directory
 
 
 def _find_agent_bin(cmd_name: str):
@@ -122,34 +169,69 @@ def _find_agent_bin(cmd_name: str):
         pathlib.Path("/opt/homebrew/bin"),
         pathlib.Path("/usr/local/bin"),
     ]
-    for d in cand_dirs:
+    for d in itertools.chain(cand_dirs, _nvm_bins(home)):
         p = d / cmd_name
         if p.is_file() and os.access(str(p), os.X_OK):
             return str(p)
     return None
 
 
+def _terminate_group(proc) -> None:
+    """Mac · Linux: 새 묶음으로 띄운 도구를 묶음째 끈다. 껍데기만 끄면 그 아래의 진짜 프로그램이 남아 돈다.
+    부탁(SIGTERM)하고 2초 뒤에도 남으면 강제로(SIGKILL). 이미 끝난 묶음이면 조용히 지나간다."""
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            proc.poll()                  # 거둬야 끝난 맨 위 프로세스가 묶음에 남지 않는다
+            os.killpg(proc.pid, 0)       # 묶음이 비면 ProcessLookupError
+            time.sleep(0.05)
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=2)
+    except (ProcessLookupError, PermissionError):     # Mac 은 거두기 전 것만 남은 묶음에 PermissionError
+        proc.poll()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def _terminate_process_tree(proc) -> None:
     """실행 중인 AI 프로세스와 자식 프로세스까지 운영체제에 맞게 안전하게 끈다."""
     if proc is None:
         return
+    # 취소·시간 제한·스트림 닫기가 겹쳐도 한 번만 신호를 보내고 종료를 함께 기다린다.
+    lock = getattr(proc, "__dict__", {}).get("_stop_lock")
+    if lock is None:
+        _stop_tree(proc)
+        return
+    with lock:
+        if not getattr(proc, "_stopped", False):
+            _stop_tree(proc)
+            proc._stopped = True
+
+
+def _stop_tree(proc):
     if osutil.IS_WIN:
         pid = getattr(proc, "pid", None)
         if isinstance(pid, int) and pid > 0:
             try:
-                subprocess.run(
+                result = subprocess.run(
                     ["taskkill", "/PID", str(pid), "/T", "/F"],
                     stdin=subprocess.DEVNULL,
                     capture_output=True,
                     timeout=5,
                     **osutil.no_window_kwargs(),
                 )
+                if result.returncode and proc.poll() is None:
+                    proc.kill()
             except (OSError, subprocess.SubprocessError):
                 try:
                     proc.kill()
                 except OSError:
                     pass
             return
+    elif getattr(proc, "own_group", None) is True:
+        _terminate_group(proc)
+        return
     try:
         proc.terminate()
         try:
@@ -160,16 +242,100 @@ def _terminate_process_tree(proc) -> None:
         pass
 
 
-def format_cli_error(agent_id: str, agent_name: str, err_txt: str, rc) -> tuple:
+# 옛 판의 도구는 우리가 넘기는 옵션을 몰라 이런 줄을 내고 끝난다(commander · clap · Go · cobra). 줄 머리만 본다
+_OLD_CLI_RE = re.compile(
+    r"^\s*(?:error:\s*)?(?:unknown (?:option|flag|argument)|unexpected argument|unrecognized (?:option|argument)"
+    r"|flags? provided but not defined)",
+    re.I | re.M,
+)
+# 새 판을 받는 법. 공식 문서에서 확인한 명령만 적는다. Codex 는 옛 판에 update 명령이 없을 수 있어 설치 안내로 둔다
+_UPDATE_HINTS = {
+    "claude": "터미널에서 `claude update` 를 실행한 뒤 다시 눌러 주세요.",
+    "gemini": "터미널에서 `agy update` 를 실행한 뒤 다시 눌러 주세요.",
+}
+_USAGE_LIMIT_RE = re.compile(r"usage limit|hit your (?:\w+ )?limit|rate.?limit|quota|resource_exhausted", re.I)
+
+
+def format_cli_error(agent_id: str, agent_name: str, err_txt: str, rc, *, public=False) -> tuple:
     """CLI 오류 문자열에서 로그인 필요 여부를 판별해 사용자 친화적인 한국어 안내를 돌려준다.
     Returns: (message: str, auth_required: bool)
     """
     raw = (err_txt or "").strip()
+    if _OLD_CLI_RE.search(raw):
+        todo = _UPDATE_HINTS.get(agent_id) or "공식 설치 안내에서 새 판을 받은 뒤 다시 눌러 주세요."
+        return ("설치된 %s 가 오래된 판이라 필요한 기능이 없어요. %s" % (agent_name, todo), False)
     if raw and _LOGIN_ERR_RE.search(raw):
         hint = _LOGIN_HINTS.get(agent_id) or "터미널에서 로그인한 뒤 다시 시도해 주세요."
         return ("%s 로그인이 필요해요. %s" % (agent_name, hint), True)
+    # 스트림 오류는 대화와 서버 로그에도 남는다. 경로·인증 정보·입력 발췌가 섞인 원문은 내보내지 않는다.
+    if public:
+        if _USAGE_LIMIT_RE.search(raw):
+            return ("%s 사용 한도에 닿았어요. 한도가 풀린 뒤 다시 눌러 주세요." % agent_name, False)
+        if _CONTEXT_LIMIT_RE.search(raw):
+            return ("입력이 너무 길어요. 질문이나 함께 보내는 자료를 줄여 다시 시도해 주세요.", False)
+        if _CLI_TIMEOUT_RE.search(raw):
+            return ("%s 연결 시간이 초과됐어요. 잠시 뒤 다시 시도해 주세요." % agent_name, False)
+        if _DISCONNECT_RE.search(raw):
+            return ("%s 연결이 끊겼어요. 잠시 뒤 다시 시도해 주세요." % agent_name, False)
+        if rc:
+            return ("%s 응답 실패: 종료 코드 %s" % (agent_name, rc), False)
+        return ("%s 응답을 완료하지 못했어요. 다시 시도해 주세요." % agent_name, False)
     short = raw[-400:] if raw else ("종료 코드 %s" % rc)
+    if _USAGE_LIMIT_RE.search(raw):
+        return ("%s 사용 한도에 닿았어요. 한도가 풀린 뒤 다시 눌러 주세요. (%s)" % (agent_name, short), False)
     return ("%s 응답 실패: %s" % (agent_name, short), False)
+
+
+_CONTEXT_LIMIT_RE = re.compile(r"prompt (?:is )?too long|context (?:length|window)|context_length_exceeded", re.I)
+_CLI_TIMEOUT_RE = re.compile(r"\b(?:ETIMEDOUT|timed out|timeout|deadline exceeded)\b", re.I)
+_DISCONNECT_RE = re.compile(
+    r"ECONNRESET|ECONNREFUSED|ECONNABORTED|EPIPE|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed"
+    r"|network error|connection (?:error|reset|closed|refused|lost)|stream disconnected|연결이? ?(?:잠시 )?끊",
+    re.I,
+)
+_SESSION_LOST_RE = re.compile(
+    r"no conversation found|no rollout found|(?:session|conversation|thread)\b[^\n]{0,60}(?:not found|expired|does not exist)",
+    re.I,
+)
+
+
+def retry_reason(agent_id: str, err_txt: str, cli_session_id):
+    """한 번 더 부를 만한 오류만 이름을 돌려준다. 로그인·한도·시간 초과는 다시 불러도 같다."""
+    raw = err_txt or ""
+    no_retry = (_LOGIN_ERR_RE, _USAGE_LIMIT_RE, _OLD_CLI_RE, _CONTEXT_LIMIT_RE, _CLI_TIMEOUT_RE)
+    if any(pattern.search(raw) for pattern in no_retry):
+        return None
+    if cli_session_id and _SESSION_LOST_RE.search(raw):
+        return "session_lost"
+    return "disconnected" if _DISCONNECT_RE.search(raw) else None
+
+
+def timeout_message(timeout) -> str:
+    return (
+        "응답 시간이 %g초를 넘어 중단했어요. 잠시 뒤 다시 부탁하거나, 설정에서 추론 강도를 낮추거나 "
+        "더 빠른 모델을 골라 보세요." % timeout
+    )
+
+
+# 이 Mac의 agy 1.6.4는 190,647바이트 시험의 맨 끝을 읽었지만 192,789바이트부터
+# 성공 응답에서도 마지막 표지가 사라졌다. 공급자가 공표한 한도가 아닌 앱의 보호선이다.
+INPUT_BYTE_LIMITS = {"gemini": 180_000}
+
+
+def input_budget(agent_id, *prompts):
+    """프로그램 지시까지 포함한 실제 표준 입력의 UTF-8 크기. 견주기는 더 긴 호출을 본다."""
+    limit = INPUT_BYTE_LIMITS.get(agent_id)
+    if not limit:
+        return {}
+    size = max((len(p.encode("utf-8")) for p in prompts), default=0)
+    budget = {"request_bytes": size, "prompt_byte_limit": limit}
+    if size > limit:
+        budget["transport_notice"] = (
+            f"Gemini가 뒷부분을 놓칠 수 있어 전송을 멈췄어요. "
+            f"한 번에 {limit:,}바이트까지 보낼 수 있고 지금은 {size:,}바이트예요. "
+            "자료를 일부 빼거나 질문을 나눠 주세요."
+        )
+    return budget
 
 
 def ensure_agy_readonly_agent(workdir: pathlib.Path) -> pathlib.Path:
@@ -182,6 +348,17 @@ def ensure_agy_readonly_agent(workdir: pathlib.Path) -> pathlib.Path:
     agent_file = agent_dir / ("%s.md" % AGY_READONLY_AGENT_NAME)
     if not agent_file.is_file() or agent_file.read_text(encoding="utf-8", errors="replace") != _AGY_READONLY_AGENT_MD:
         agent_file.write_text(_AGY_READONLY_AGENT_MD, encoding="utf-8")
+    return agent_file
+
+
+def ensure_agy_web_research_agent(workdir: pathlib.Path) -> pathlib.Path:
+    """공개 기업 조사 전용(search_web 만 허용, 파일·명령 도구 0개) Antigravity 에이전트 정의를 빈 작업 폴더에 둔다."""
+    wd = pathlib.Path(workdir)
+    agent_dir = wd / ".agents" / "agents"
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    agent_file = agent_dir / ("%s.md" % AGY_WEB_RESEARCH_AGENT_NAME)
+    if not agent_file.is_file() or agent_file.read_text(encoding="utf-8", errors="replace") != _AGY_WEB_RESEARCH_AGENT_MD:
+        agent_file.write_text(_AGY_WEB_RESEARCH_AGENT_MD, encoding="utf-8")
     return agent_file
 
 
@@ -206,6 +383,9 @@ class AgentRegistry:
              "installed": bool(agy_bin), "bin": agy_bin, "streaming": True},
         ]
         with self._lock:
+            previous = next((a.get("bin") for a in self._cache or [] if a["id"] == "codex"), None)
+            if previous != codex_bin:
+                self._codex_feats = None
             self._cache = items
             if codex_bin and self._codex_feats is None:
                 try:
@@ -255,28 +435,53 @@ class RunManager:
     def __init__(self):
         self._lock = threading.Lock()
         self._runs = {}     # run_id -> {"proc": Popen|None, "cancelled": bool, "session_key": str}
+        self._waiting = set()   # AI 의 답을 기다리며 멈춰 있는 스레드
+        self._closed = False    # 끄는 중. 새로 잡는 실행은 처음부터 중단된 것이다
+
+    @contextlib.contextmanager
+    def waiting(self):
+        """이 안에서 멈춰 있는 동안은 끊어도 잃는 자료가 없다(끄기가 기다리지 않는다)."""
+        ident = threading.get_ident()
+        with self._lock:
+            self._waiting.add(ident)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._waiting.discard(ident)
+
+    def waiting_threads(self) -> set:
+        with self._lock:
+            return set(self._waiting)
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
 
     @staticmethod
     def _stop_proc(proc) -> None:
         # 잠금 밖에서 부른다. 윈도우에서는 npm 껍데기(.cmd) 아래의 자식까지 끈다(taskkill /T)
         _terminate_process_tree(proc)
 
-    def register(self, run_id: str, session_key: str):
+    def register(self, run_id: str, session_key: str, *, owner=None):
         with self._lock:
-            self._runs[run_id] = {"proc": None, "cancelled": False, "session_key": session_key, "started": time.time()}
+            self._runs[run_id] = {"proc": None, "cancelled": self._closed, "session_key": session_key,
+                                  "started": time.time(), "owner": owner}
 
     def attach_proc(self, run_id: str, proc):
         with self._lock:
             r = self._runs.get(run_id)
-            if not r:
-                return False
-            if r["cancelled"]:
-                cancelled_proc = proc
-            else:
+            if r and not r["cancelled"]:
                 r["proc"] = proc
                 return True
-        self._stop_proc(cancelled_proc)
+        self._stop_proc(proc)
         return False
+
+    def detach_proc(self, run_id: str, proc):
+        with self._lock:
+            r = self._runs.get(run_id)
+            if r and r["proc"] is proc:
+                r["proc"] = None
 
     def is_cancelled(self, run_id: str) -> bool:
         with self._lock:
@@ -290,21 +495,24 @@ class RunManager:
                     return rid
             return None
 
-    def cancel(self, run_id: str) -> bool:
+    def cancel(self, run_id: str, *, owner=None) -> bool:
         with self._lock:
             r = self._runs.get(run_id)
-            if not r:
+            if not r or (owner is not None and r.get("owner") is not owner):
                 return False
             r["cancelled"] = True
             proc = r.get("proc")
         self._stop_proc(proc)
         return True
 
-    def cancel_all(self) -> int:
+    def cancel_all(self, *, owner=None) -> int:
+        """서버 하나의 종료가 다른 서버에서 전송 중인 작업을 끊지 않게 한다."""
         with self._lock:
             procs = []
             count = 0
             for r in self._runs.values():
+                if owner is not None and r.get("owner") is not owner:
+                    continue
                 if not r.get("cancelled"):
                     r["cancelled"] = True
                     count += 1
@@ -319,8 +527,10 @@ class RunManager:
         with self._lock:
             self._runs.pop(run_id, None)
 
-    def active_count(self) -> int:
+    def active_count(self, *, owner=None) -> int:
         with self._lock:
+            if owner is not None:
+                return sum(r.get("owner") is owner for r in self._runs.values())
             return len(self._runs)
 
 
@@ -347,9 +557,10 @@ def parse_patches(text: str) -> tuple:
 
 
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-CODEX_EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
+CODEX_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")
 GEMINI_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 _SAFE_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$")
+_SAFE_SESSION_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./:@+-]{0,255}")
 
 
 def clean_model_name(model) -> str:
@@ -366,7 +577,7 @@ def _extract_claude_model(ev: dict) -> str:
         return ""
     etype = ev.get("type")
     if etype == "system" and ev.get("subtype") == "init":
-        m = str(ev.get("model") or "").strip()
+        m = _text(ev.get("model")).strip()
         if m:
             return m
     elif etype == "stream_event":
@@ -374,13 +585,13 @@ def _extract_claude_model(ev: dict) -> str:
         if isinstance(inner, dict) and inner.get("type") == "message_start":
             msg = inner.get("message")
             if isinstance(msg, dict):
-                m = str(msg.get("model") or "").strip()
+                m = _text(msg.get("model")).strip()
                 if m:
                     return m
     elif etype == "assistant":
         msg = ev.get("message")
         if isinstance(msg, dict):
-            m = str(msg.get("model") or "").strip()
+            m = _text(msg.get("model")).strip()
             if m:
                 return m
     elif etype == "result":
@@ -403,7 +614,7 @@ def _extract_codex_model(ev: dict) -> str:
         (ev.get("item") or {}).get("model") if isinstance(ev.get("item"), dict) else None,
         (ev.get("session") or {}).get("model") if isinstance(ev.get("session"), dict) else None,
     ):
-        s = str(candidate or "").strip()
+        s = _text(candidate).strip()
         if s:
             return s
     return ""
@@ -420,19 +631,32 @@ def _extract_gemini_model(ev: dict) -> str:
         res_obj.get("model") if res_obj else None,
         ev.get("model"),
     ):
-        s = str(candidate or "").strip()
+        s = _text(candidate).strip()
         if s:
             return s
     return ""
 
 
-def _claude_cmd(exe: str, cli_session_id=None, effort=None, model=None, persist_session: bool = False) -> list:
+def _claude_cmd(
+    exe: str,
+    cli_session_id=None,
+    effort=None,
+    model=None,
+    persist_session: bool = False,
+    *,
+    web_search_only: bool = False,
+) -> list:
     cmd = [
         exe, "-p",
         "--output-format", "stream-json",
         "--include-partial-messages",
         "--verbose",
-        "--tools", "",
+    ]
+    if web_search_only:
+        cmd += ["--tools", "WebSearch", "--allowedTools", "WebSearch"]
+    else:
+        cmd += ["--tools", ""]
+    cmd += [
         "--strict-mcp-config",
         "--safe-mode",
         "--permission-prompts", "none",
@@ -442,35 +666,44 @@ def _claude_cmd(exe: str, cli_session_id=None, effort=None, model=None, persist_
     clean_model = clean_model_name(model)
     if clean_model:
         cmd += ["--model", clean_model]
-    if cli_session_id:
+    if cli_session_id and not web_search_only:
         cmd += ["--resume", cli_session_id]
-    elif not persist_session:
+    elif not persist_session or web_search_only:
         # L-043: 단발 --print 호출에서 로컬 세션 파일이 계속 쌓이지 않게 저장을 끈다
         cmd += ["--no-session-persistence"]
     return cmd
 
 
-def _gemini_cmd(exe: str, cli_session_id=None, model=None, effort=None) -> list:
-    """Antigravity CLI(agy) 를 표준 입력 · stream-json · 도구 0개(jaso-text-only) 모드로 부르는 명령."""
+def gemini_effort(model, effort):
+    """강도까지 붙은 모델 이름은 한 가지 설정이다. 후속 교정의 별도 세기가 충돌하지 않게 한다."""
+    suffix = str(model or "").strip().lower().rsplit("-", 1)[-1]
+    if "-" in str(model or "") and suffix in GEMINI_EFFORTS:
+        return suffix
+    return effort if effort in GEMINI_EFFORTS else None
+
+
+def _gemini_cmd(exe: str, cli_session_id=None, model=None, effort=None, *, web_search_only: bool = False) -> list:
+    """Antigravity CLI(agy) 를 표준 입력 · stream-json 모드로 부르는 명령(기본 도구 0개, 공개 조사 폴백만 search_web)."""
     cmd = [
         exe,
         "--input-format", "text",
         "--output-format", "stream-json",
         "--sandbox",
         "--disable-slash-commands",
-        "--agent", AGY_READONLY_AGENT_NAME,
+        "--agent", AGY_WEB_RESEARCH_AGENT_NAME if web_search_only else AGY_READONLY_AGENT_NAME,
     ]
     clean_model = clean_model_name(model)
     if clean_model:
         cmd += ["--model", clean_model]
-    if effort in GEMINI_EFFORTS:
+    effort = gemini_effort(clean_model, effort)
+    if effort:
         cmd += ["--effort", effort]
-    if cli_session_id:
+    if cli_session_id and not web_search_only:
         cmd += ["--conversation", cli_session_id]
     return cmd
 
 
-def _codex_cmd(exe: str, workdir: pathlib.Path, cli_session_id=None, model=None, effort=None) -> list:
+def _codex_cmd(exe: str, workdir: pathlib.Path, cli_session_id=None, model=None, effort=None, *, web_search_only: bool = False) -> list:
     clean_model = clean_model_name(model)
     clean_effort = effort if effort in CODEX_EFFORTS else None
     opt_args = []
@@ -478,7 +711,7 @@ def _codex_cmd(exe: str, workdir: pathlib.Path, cli_session_id=None, model=None,
         opt_args += ["-m", clean_model]
     if clean_effort:
         opt_args += ["-c", "model_reasoning_effort=%s" % clean_effort]
-    if cli_session_id:
+    if cli_session_id and not web_search_only:
         cmd = [
             exe, "exec",
             *opt_args,
@@ -503,13 +736,152 @@ def _codex_cmd(exe: str, workdir: pathlib.Path, cli_session_id=None, model=None,
         "--ignore-rules",
         "--color", "never",
     ]
+    if web_search_only:
+        cmd += ["--web-search", "live"]
     for feat in AGENTS.codex_features():
+        if web_search_only and "web_search" in str(feat).lower():
+            continue
         cmd += ["--disable", feat]
     cmd += ["-C", str(workdir), "-"]
     return cmd
 
 
-def stream_cli(agent_id: str, prompt_text: str, workdir: pathlib.Path, run_id: str, cli_session_id=None, timeout=240, effort=None, model=None):
+class _CliPipes:
+    """입출력을 동시에 흘린다. 출력 소비가 멈춘 동안에도 시간 제한은 유효하다."""
+
+    def __init__(self, proc, run_id, timeout):
+        self.proc = proc
+        self.run_id = run_id
+        self.deadline = time.monotonic() + timeout
+        self.lines = queue.Queue(maxsize=32)
+        self.stopping = threading.Event()
+        self.timed_out = threading.Event()
+        self.timer = threading.Timer(timeout, self._expire)
+        self.timer.daemon = True
+        self.workers = []
+        self.finished = False
+        self.failed = False
+        self.stderr = ""
+
+    def _expire(self):
+        self.timed_out.set()
+        self.stopping.set()
+        _terminate_process_tree(self.proc)
+
+    def _send(self, stream, prompt):
+        # Windows에서도 승인된 줄바꿈·UTF-8 바이트를 바꾸지 않는다.
+        if self.stopping.is_set() or RUNS.is_cancelled(self.run_id):
+            return
+        stream.reconfigure(newline="\n", errors="strict")
+        stream.write(prompt)
+
+    def _diagnostics(self, stream):
+        while True:
+            chunk = stream.read(4096)
+            if not chunk:
+                return
+            self.stderr = (self.stderr + chunk)[-8192:]
+
+    def _enqueue(self, line):
+        while not self.stopping.is_set():
+            try:
+                self.lines.put(line, timeout=0.1)
+                return True
+            except queue.Full:
+                if RUNS.is_cancelled(self.run_id) or self.proc._stopped:
+                    return False
+        return False
+
+    def _read(self, stream):
+        for line in stream:
+            if not self._enqueue(line):
+                return
+
+    def _pump(self, stream, action, *args):
+        try:
+            with stream:
+                action(stream, *args)
+        except (OSError, ValueError):
+            self.failed = True
+        finally:
+            if stream is self.proc.stdout:
+                self._enqueue(None)
+
+    def answers(self, prompt):
+        self.timer.start()
+        for args in ((self.proc.stderr, self._diagnostics), (self.proc.stdout, self._read),
+                     (self.proc.stdin, self._send, prompt)):
+            thread = threading.Thread(target=self._pump, args=args, daemon=True)
+            thread.start()
+            self.workers.append(thread)
+
+        while not RUNS.is_cancelled(self.run_id) and not self.timed_out.is_set():
+            if time.monotonic() >= self.deadline:
+                self._expire()
+                return
+            with RUNS.waiting():
+                try:
+                    line = self.lines.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                if line is None:
+                    # stdout이 닫힌 뒤의 기존 5초 종료 유예도 전체 제한 시간을 넘지 않는다.
+                    try:
+                        remaining = max(0, self.deadline - time.monotonic())
+                        self.proc.wait(timeout=min(5, remaining))
+                        self.finished = True
+                    except subprocess.TimeoutExpired:
+                        if time.monotonic() >= self.deadline:
+                            self._expire()
+                        else:
+                            self.failed = True
+                    return
+            if not RUNS.is_cancelled(self.run_id) and not self.timed_out.is_set():
+                yield line
+
+    def close(self):
+        self.stopping.set()
+        self.timer.cancel()
+        if not self.finished:
+            _terminate_process_tree(self.proc)
+        if self.timer.ident is not None:
+            self.timer.join()
+        # 도구가 아니라 아직 파이프를 쥔 자식만 남은 경우도 정리한다.
+        for thread in self.workers:
+            thread.join(timeout=0.25)
+            if thread.is_alive():
+                _terminate_process_tree(self.proc)
+                thread.join(timeout=1)
+                if thread.is_alive():
+                    self.failed = True
+        for stream in (self.proc.stderr, self.proc.stdout, self.proc.stdin)[len(self.workers):]:
+            stream.close()
+        if self.proc.poll() is None:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                self.proc.wait(timeout=1)
+        RUNS.detach_proc(self.run_id, self.proc)
+
+
+def _object(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _text(value):
+    return value if isinstance(value, str) else ""
+
+
+def stream_cli(
+    agent_id: str,
+    prompt_text: str,
+    workdir: pathlib.Path,
+    run_id: str,
+    cli_session_id=None,
+    timeout=240,
+    effort=None,
+    model=None,
+    *,
+    web_search_only: bool = False,
+):
     """로컬 CLI 에이전트를 스트리밍 실행하며 이벤트 딕셔너리를 yield 한다.
 
     yield 이벤트:
@@ -520,26 +892,69 @@ def stream_cli(agent_id: str, prompt_text: str, workdir: pathlib.Path, run_id: s
       {"type": "done", "text": "...", "cli_session_id": "...", "model": "..."}
       {"type": "error", "message": "...", "resume_failed": bool, "auth_required"?: bool}
     """
+    cancelled = {"type": "error", "message": "응답을 중단했어요.", "cancelled": True, "resume_failed": False}
+    if RUNS.is_cancelled(run_id):
+        yield cancelled
+        return
+    if cli_session_id and not _SAFE_SESSION_RE.fullmatch(_text(cli_session_id)):
+        yield {"type": "error", "message": "이어갈 대화 번호를 확인할 수 없어요.", "resume_failed": False}
+        return
+    too_big = input_budget(agent_id, prompt_text).get("transport_notice")
+    if too_big:
+        yield {"type": "error", "message": too_big, "resume_failed": False}
+        return
     agent = AGENTS.get(agent_id)
     if not agent or not agent["installed"]:
         yield {"type": "error", "message": "%s 가 이 컴퓨터에 설치되어 있지 않아요." % (agent["name"] if agent else agent_id), "resume_failed": False}
         return
 
     workdir = pathlib.Path(workdir)
-    workdir.mkdir(parents=True, exist_ok=True)
+    try:
+        workdir.mkdir(parents=True, exist_ok=True)
+        if agent_id == "gemini":
+            if web_search_only:
+                ensure_agy_web_research_agent(workdir)
+            else:
+                ensure_agy_readonly_agent(workdir)
+    except (OSError, ValueError):
+        yield {"type": "error", "message": "에이전트 작업 폴더를 준비하지 못했어요.", "resume_failed": False}
+        return
     exe = agent["bin"]
-    claude_no_persist = (agent_id == "claude") and (not cli_session_id)
+    claude_no_persist = (agent_id == "claude") and (not cli_session_id or web_search_only)
     if agent_id == "claude":
-        cmd = _claude_cmd(exe, cli_session_id, effort=effort, model=model, persist_session=False)
+        cmd = _claude_cmd(
+            exe,
+            None if web_search_only else cli_session_id,
+            effort=effort,
+            model=model,
+            persist_session=False,
+            web_search_only=web_search_only,
+        )
     elif agent_id == "gemini":
-        ensure_agy_readonly_agent(workdir)
-        cmd = _gemini_cmd(exe, cli_session_id, model=model, effort=effort)
+        cmd = _gemini_cmd(
+            exe,
+            None if web_search_only else cli_session_id,
+            model=model,
+            effort=effort,
+            web_search_only=web_search_only,
+        )
     else:
-        cmd = _codex_cmd(exe, workdir, cli_session_id, model=model, effort=effort)
+        cmd = _codex_cmd(
+            exe,
+            workdir,
+            None if web_search_only else cli_session_id,
+            model=model,
+            effort=effort,
+            web_search_only=web_search_only,
+        )
 
-    sub_env = dict(os.environ)
+    sub_env = exp_now.agent_env(exe)
     sub_env["PYTHONUTF8"] = "1"
     sub_env["PYTHONIOENCODING"] = "utf-8"
+
+    if RUNS.is_cancelled(run_id):          # 끄는 중에 뒤따르는 호출은 띄우지 않는다
+        yield cancelled
+        return
 
     try:
         proc = subprocess.Popen(
@@ -553,87 +968,78 @@ def stream_cli(agent_id: str, prompt_text: str, workdir: pathlib.Path, run_id: s
             encoding="utf-8",
             errors="replace",
             bufsize=1,
+            **({} if osutil.IS_WIN else {"start_new_session": True}),     # 끌 때 묶음째 끄려고
             **osutil.no_window_kwargs(),
         )
-    except OSError as e:
-        yield {"type": "error", "message": "에이전트 실행 실패: %s" % e, "resume_failed": False}
+        proc.own_group = not osutil.IS_WIN
+        proc._stop_lock = threading.Lock()
+        proc._stopped = False
+    except (OSError, ValueError):
+        yield {"type": "error", "message": "에이전트를 실행하지 못했어요. 설치 상태를 확인해 주세요.", "resume_failed": False}
         return
 
+    pipes = _CliPipes(proc, run_id, timeout)
     if not RUNS.attach_proc(run_id, proc):
-        yield {"type": "error", "message": "응답을 중단했어요.", "cancelled": True, "resume_failed": False}
+        pipes.close()
+        yield cancelled
         return
-
-    stderr_chunks = []
-
-    def _drain_stderr():
-        try:
-            for line in proc.stderr:
-                stderr_chunks.append(line)
-        except Exception:
-            pass
-
-    t_err = threading.Thread(target=_drain_stderr, daemon=True)
-    t_err.start()
-
-    try:
-        proc.stdin.write(prompt_text)
-        proc.stdin.close()
-    except OSError:
-        pass
 
     accumulated = []
     got_session_id = cli_session_id
     got_model = ""
-    deadline = time.time() + timeout
-    timed_out = threading.Event()
     final_result_text = None
+    codex_item_id = None
+    codex_text = ""
     is_error = False
     error_detail = ""
     api_error_count = 0
+    saw_end = False
     last_think_emit = 0.0
 
-    def _kill_on_timeout():
-        timed_out.set()
-        _terminate_process_tree(proc)
-
-    t_timeout = threading.Timer(timeout, _kill_on_timeout)
-    t_timeout.daemon = True
-    t_timeout.start()
-
     try:
-        for raw_line in proc.stdout:
-            if RUNS.is_cancelled(run_id):
-                yield {"type": "error", "message": "응답을 중단했어요.", "cancelled": True, "resume_failed": False}
-                return
-            if timed_out.is_set() or time.time() > deadline:
-                timed_out.set()
-                _terminate_process_tree(proc)
-                yield {"type": "error", "message": "응답 시간이 %d초를 넘어 중단했어요." % timeout, "resume_failed": bool(cli_session_id)}
-                return
+        for raw_line in pipes.answers(prompt_text):
             line = raw_line.strip()
             if not line:
                 continue
             try:
                 ev = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
+                continue
+            if not isinstance(ev, dict):
                 continue
 
+            etype = ev.get("type")
             if agent_id == "claude":
-                sid = ev.get("session_id")
-                if sid and not claude_no_persist and sid != got_session_id:
-                    got_session_id = sid
-                    yield {"type": "session", "cli_session_id": got_session_id}
-                if not got_model:
-                    m_name = _extract_claude_model(ev)
-                    if m_name:
-                        got_model = m_name
-                        yield {"type": "model", "model": got_model}
-                etype = ev.get("type")
+                sid = None if claude_no_persist else ev.get("session_id")
+                extract_model = _extract_claude_model
+            elif agent_id == "gemini":
+                sid = ev.get("conversation_id") or _object(ev.get("result")).get("conversation_id")
+                extract_model = _extract_gemini_model
+            else:
+                sid = ev.get("thread_id")
+                extract_model = _extract_codex_model
+            if _SAFE_SESSION_RE.fullmatch(_text(sid)) and sid != got_session_id:
+                got_session_id = sid
+                yield {"type": "session", "cli_session_id": got_session_id}
+                if RUNS.is_cancelled(run_id) or pipes.timed_out.is_set():
+                    break
+            if not got_model:
+                got_model = clean_model_name(extract_model(ev))
+                if got_model:
+                    yield {"type": "model", "model": got_model}
+            if RUNS.is_cancelled(run_id) or pipes.timed_out.is_set():
+                break
+
+            if agent_id == "claude":
                 if etype == "stream_event":
-                    inner = ev.get("event") or {}
+                    inner = _object(ev.get("event"))
+                    if inner.get("type") == "error":
+                        is_error = True
+                        error_detail = str(inner.get("error") or "")
+                        break
                     if inner.get("type") == "content_block_delta":
-                        delta = inner.get("delta") or {}
-                        if delta.get("type") == "text_delta" and delta.get("text"):
+                        delta = _object(inner.get("delta"))
+                        if delta.get("type") == "text_delta" and _text(delta.get("text")):
                             chunk = delta["text"]
                             accumulated.append(chunk)
                             api_error_count = 0
@@ -642,7 +1048,9 @@ def stream_cli(agent_id: str, prompt_text: str, workdir: pathlib.Path, run_id: s
                     now_t = time.time()
                     if not accumulated and (now_t - last_think_emit >= 2.0):
                         last_think_emit = now_t
-                        est = int(ev.get("estimated_tokens") or 0)
+                        est = ev.get("estimated_tokens")
+                        if not isinstance(est, int):
+                            est = 0
                         if est < 500:
                             tmsg = "자료와 기준을 읽으며 방향을 잡는 중이에요… (정상 작동 중)"
                         elif est < 1300:
@@ -652,126 +1060,108 @@ def stream_cli(agent_id: str, prompt_text: str, workdir: pathlib.Path, run_id: s
                         yield {"type": "status", "message": tmsg}
                 elif etype == "system" and ev.get("subtype") == "api_error":
                     api_error_count += 1
-                    err_obj = ev.get("error") or {}
-                    err_msg = (
-                        (err_obj.get("formatted") or err_obj.get("message") or "")
-                        if isinstance(err_obj, dict)
-                        else str(err_obj)
-                    )
                     yield {
                         "type": "status",
-                        "message": "AI 서버 연결이 잠시 끊겨 재시도 중이에요… (%d회%s)"
-                        % (api_error_count, (" · " + err_msg[:40]) if err_msg else ""),
+                        "message": "AI 서버 연결이 잠시 끊겨 재시도 중이에요… (%d회)" % api_error_count,
                     }
                     if api_error_count >= 3 and not accumulated:
                         is_error = True
-                        error_detail = err_msg or "AI 서버 연결 끊김(ECONNRESET)"
-                        _terminate_process_tree(proc)
+                        error_detail = str(ev.get("error") or "")
                         break
+                elif etype == "error" or (etype == "assistant" and ev.get("error")):
+                    is_error = True
+                    error_detail = str(ev.get("error") or ev.get("message") or "")
+                    break
                 elif etype == "result":
-                    if ev.get("is_error"):
+                    if ev.get("is_error") or ev.get("error") or _text(ev.get("subtype")).startswith("error"):
                         is_error = True
-                        error_detail = str(ev.get("result") or "")
-                    elif isinstance(ev.get("result"), str) and ev["result"]:
-                        final_result_text = ev["result"]
+                        error_detail = str(ev.get("result") or ev.get("errors") or ev.get("error") or "")
+                        break
+                    saw_end = True
+                    final_result_text = _text(ev.get("result"))
             elif agent_id == "gemini":
-                # Antigravity CLI (agy --output-format stream-json)
                 ev_kind = ev.get("event")
-                cid = ev.get("conversation_id")
-                if not cid and isinstance(ev.get("result"), dict):
-                    cid = ev["result"].get("conversation_id")
-                if cid and cid != got_session_id:
-                    got_session_id = cid
-                    yield {"type": "session", "cli_session_id": got_session_id}
-                if not got_model:
-                    m_name = _extract_gemini_model(ev)
-                    if m_name:
-                        got_model = m_name
-                        yield {"type": "model", "model": got_model}
                 if ev_kind == "step_update":
-                    su = ev.get("step_update") or {}
+                    su = _object(ev.get("step_update"))
                     if su.get("step_type") == "agent_response":
-                        chunk = su.get("text_delta") or ""
+                        chunk = _text(su.get("text_delta"))
                         if chunk:
                             accumulated.append(chunk)
                             yield {"type": "delta", "text": chunk}
-                elif ev_kind == "result":
-                    res = ev.get("result") or {}
-                    status_val = str(res.get("status") or "").upper()
-                    if status_val == "ERROR" or res.get("error"):
-                        is_error = True
-                        error_detail = str(res.get("error") or res.get("finished_reason") or "")
-                    elif isinstance(res.get("response"), str) and res["response"]:
-                        final_result_text = res["response"]
-            else:
-                # codex exec --json
-                tid = ev.get("thread_id")
-                if tid and tid != got_session_id:
-                    got_session_id = tid
-                    yield {"type": "session", "cli_session_id": got_session_id}
-                if not got_model:
-                    m_name = _extract_codex_model(ev)
-                    if m_name:
-                        got_model = m_name
-                        yield {"type": "model", "model": got_model}
-                etype = ev.get("type")
-                item = ev.get("item") or {}
-                if etype in ("item.updated", "item.completed") and item.get("type") == "agent_message":
-                    txt = item.get("text") or ""
-                    prev = "".join(accumulated)
-                    if txt and txt.startswith(prev):
-                        diff = txt[len(prev):]
-                        if diff:
-                            accumulated.append(diff)
-                            yield {"type": "delta", "text": diff}
-                    elif txt and not prev:
-                        accumulated.append(txt)
-                        yield {"type": "delta", "text": txt}
-                elif etype == "error":
+                elif ev_kind == "error":
                     is_error = True
-                    error_detail = str(ev.get("message") or "")
+                    error_detail = str(ev.get("error") or ev.get("message") or "")
+                    break
+                elif ev_kind == "result":
+                    res = _object(ev.get("result"))
+                    status = _text(res.get("status")).upper()
+                    if not res or res.get("error") or status in (
+                        "ERROR", "FAILED", "FAILURE", "CANCELLED", "CANCELED", "TIMEOUT", "ABORTED"
+                    ):
+                        is_error = True
+                        error_detail = str(res.get("error") or res.get("finished_reason") or status)
+                        break
+                    saw_end = True
+                    final_result_text = _text(res.get("response"))
+            else:
+                # Codex의 누적 스냅숏은 같은 항목끼리만 비교한다. 중간 안내와 최종 답은 별개다.
+                item = _object(ev.get("item"))
+                if etype in ("item.updated", "item.completed") and item.get("type") == "agent_message":
+                    txt = _text(item.get("text"))
+                    if txt:
+                        previous = codex_text if item.get("id") == codex_item_id else ""
+                        codex_item_id = item.get("id")
+                        codex_text = txt
+                        diff = txt[len(previous):] if txt.startswith(previous) else txt
+                        if diff:
+                            yield {"type": "delta", "text": diff}
+                elif etype in ("turn.failed", "error") or (etype == "turn.completed" and ev.get("error")):
+                    error_detail = str(ev.get("error") or ev.get("message") or "")
+                    if etype == "error" and error_detail.lower().startswith("reconnecting"):
+                        yield {"type": "status", "message": "AI 서버에 다시 연결하고 있어요…"}
+                        continue
+                    is_error = True
+                    break
+                elif etype == "turn.completed":
+                    saw_end = True
     finally:
-        t_timeout.cancel()
-        try:
-            proc.wait(timeout=5)
-        except Exception:
-            _terminate_process_tree(proc)
-        t_err.join(timeout=1)
-        for strm in (proc.stdout, proc.stderr):
-            if strm is not None:
-                try:
-                    strm.close()
-                except OSError:
-                    pass
+        pipes.close()
 
     if RUNS.is_cancelled(run_id):
-        yield {"type": "error", "message": "응답을 중단했어요.", "cancelled": True, "resume_failed": False}
+        yield cancelled
+        return
+    if pipes.timed_out.is_set():
+        yield {"type": "error", "message": timeout_message(timeout), "resume_failed": False}
         return
 
-    if timed_out.is_set():
-        yield {"type": "error", "message": "응답 시간이 %d초를 넘어 중단했어요." % timeout, "resume_failed": bool(cli_session_id)}
-        return
-
-    full_text = "".join(accumulated)
-    if not full_text and final_result_text:
-        full_text = final_result_text
-        yield {"type": "delta", "text": full_text}
-
+    streamed = "".join(accumulated)
+    full_text = codex_text if agent_id == "codex" else (final_result_text or streamed)
     rc = proc.returncode
-    err_txt = (error_detail or "".join(stderr_chunks)).strip()
-    if is_error or (rc != 0 and not full_text):
-        resume_failed = bool(cli_session_id)
-        msg, auth_req = format_cli_error(agent_id, agent["name"], err_txt, rc)
-        err_ev = {"type": "error", "message": msg, "resume_failed": resume_failed}
+    if is_error or pipes.failed or (rc != 0 and not full_text.strip()):
+        err_txt = (error_detail or pipes.stderr).strip()
+        msg, auth_req = format_cli_error(agent_id, agent["name"], err_txt, rc if pipes.finished else None, public=True)
+        retry = retry_reason(agent_id, err_txt, cli_session_id)
+        if pipes.failed and not is_error and not rc:
+            msg = "요청이나 응답을 끝까지 전달하지 못했어요. 다시 시도해 주세요."
+            retry = None
+        err_ev = {"type": "error", "message": msg, "resume_failed": retry == "session_lost"}
         if auth_req:
             err_ev["auth_required"] = True
+        if retry:
+            err_ev["retry"] = retry
         yield err_ev
         return
+
+    if final_result_text and final_result_text.startswith(streamed) and len(final_result_text) > len(streamed):
+        yield {"type": "delta", "text": final_result_text[len(streamed):]}
+        if RUNS.is_cancelled(run_id):
+            yield cancelled
+            return
 
     done_ev = {"type": "done", "text": full_text, "cli_session_id": None if claude_no_persist else got_session_id}
     if got_model:
         done_ev["model"] = got_model
-    if rc != 0:
+    if rc != 0 or not saw_end or not full_text.strip():
         done_ev["incomplete"] = True
         done_ev["returncode"] = rc
     yield done_ev

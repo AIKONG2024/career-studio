@@ -13,6 +13,7 @@ import io
 import json
 import os
 import pathlib
+import posixpath
 import re
 import subprocess
 import sys
@@ -79,13 +80,74 @@ def fetch_posting_smart(url: str) -> dict:
     return extract_posting_metadata(url, got)
 
 
+SEARCH_WALLS = []   # 검색이 로그인 · 봇 확인 화면이었던 주소. 부른 쪽이 읽고 비운다
+_SEARCH_HOST = r"(?:^|\.)google\.(?:com|co\.kr)$"
+_SEARCH_RELAY = r"^/(?:goto|url|imgres|aclk)(?:[/.;]|$)"
+_PRIVATE_HOST = r"^(?:accounts?|auth|login|sso)\."
+_PRIVATE_PATH = r"(?:^|/)(?:accounts?|auth|authorize|login|log-in|log_in|signin|sign-in|sign_in|sso|oauth2?|captcha|challenge|sorry|mypage|my-page|dashboard|private|admin)(?:[/.;]|$)"
+
+
+def research_page_policy(rules):
+    """브라우저에서도 마지막 주소가 금지된 곳이면 본문을 읽지 않도록 같은 규칙을 보낸다."""
+    return {"noAutoHosts": [rule["host"] for rule in rules.get("no_auto_read", [])],
+            "bodyMin": rules.get("min_page_chars", 180),
+            "privateHost": _PRIVATE_HOST, "privatePath": _PRIVATE_PATH,
+            "relayHost": _SEARCH_HOST, "relayPath": _SEARCH_RELAY}
+
+
+def check_research_url(url, rules, *, resolve=True) -> str:
+    """공개 자료 주소를 확인한다. 검색이나 DOM에서 읽은 후보는 접근 직전에 DNS도 확인한다."""
+    if not isinstance(url, str) or re.search(r"[\\\x00-\x1f\x7f]", url):
+        raise exp.ExpError("bad_url", "주소에 사용할 수 없는 문자가 있어요.")
+    url = exp_fetch.check_url(url, resolve=None)
+    parts = urllib.parse.urlsplit(url)
+    if not parts.hostname:
+        raise exp.ExpError("bad_url", "공개 사이트의 전체 주소를 확인해 주세요.")
+    host = parts.hostname.encode("idna").decode("ascii").lower().rstrip(".")
+    if "%" in parts.netloc or (parts.port is not None and parts.port == 0):
+        raise exp.ExpError("bad_url", "주소에 사용할 수 없는 호스트나 포트예요.")
+    path = "/" + posixpath.normpath(urllib.parse.unquote(parts.path).lower()).lstrip("/")
+    skip = exp_company.no_auto_read(parts.scheme + "://" + host, rules)
+    if skip:
+        raise exp.ExpError("no_auto_read", skip["reason"])
+    if re.search(_SEARCH_HOST, host) and re.search(_SEARCH_RELAY, path):
+        raise exp.ExpError("no_auto_read", "검색 결과의 경유 주소는 열지 않아요.")
+    if re.search(_PRIVATE_HOST, host) or re.search(_PRIVATE_PATH, path):
+        raise exp.ExpError("no_auto_read", exp_fetch.BLOCKED_MESSAGE)
+    if resolve:
+        exp_fetch.check_url(url)
+    return url
+
+
+def _public_search_results(rows):
+    rules = exp_company.load_rules()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        urls = {}
+        for key in ("url", "site_url"):
+            if key == "site_url" and key not in row:
+                continue
+            try:
+                url = check_research_url(row.get(key) or "", rules, resolve=False)
+            except (ValueError, exp.ExpError):
+                url = ""
+            urls[key] = url
+        if urls.get("site_url"):
+            site = urllib.parse.urlsplit(urls["site_url"])
+            if site.path not in ("", "/") or site.query or site.fragment:
+                urls["site_url"] = ""
+        if any(urls.values()):
+            yield {**row, **urls}
+
+
 def _aside_search(query: str, timeout: int = 60) -> list:
     if not has_aside():
         return []
     with tempfile.TemporaryDirectory(prefix="jaso-intel-") as d:
         out = str(pathlib.Path(d) / "s")
         code, _, _ = exp_fetch._plain(
-            [sys.executable, str(ASIDE_SCRIPT), "search", "--q", query, "--out", out],
+            [sys.executable, str(ASIDE_SCRIPT), "search", "--studio", "--q", query, "--out", out],
             None,
             str(ROOT),
             timeout,
@@ -96,18 +158,22 @@ def _aside_search(query: str, timeout: int = 60) -> list:
             got = json.loads(pathlib.Path(out + ".json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return []
-    return [r for r in (got.get("results") or []) if isinstance(r, dict) and isinstance(r.get("url"), str)]
+    found = list(_public_search_results(got.get("results") or []))
+    # 결과가 하나라도 있으면 막힌 화면이 아니다(결과 글에 '로그인 후 이용' 같은 말이 있을 수 있다)
+    if not found and exp_fetch.blocked_reason(got.get("url"), got.get("title"), got.get("text")):
+        SEARCH_WALLS.append(got.get("url") or "")
+    return found
 
 
-def _aside_fetch_to(url: str, dest_no_ext: pathlib.Path, wait_ms: int = 4500, timeout: int = 60) -> tuple:
+def _aside_fetch_to(url: str, dest_no_ext: pathlib.Path, wait_ms: int = 4500, timeout: int = 60, *,
+                    link_policy=None) -> tuple:
     if not has_aside():
         return "", ""
-    code, _, _ = exp_fetch._plain(
-        [sys.executable, str(ASIDE_SCRIPT), "fetch", "--url", url, "--wait", str(wait_ms), "--out", str(dest_no_ext)],
-        None,
-        str(ROOT),
-        timeout,
-    )
+    check_research_url(url, exp_company.load_rules(), resolve=False)
+    cmd = [sys.executable, str(ASIDE_SCRIPT), "fetch", "--url", url, "--wait", str(wait_ms), "--settle", "--out", str(dest_no_ext)]
+    if link_policy is not None:
+        cmd += ["--links", "--research-links", json.dumps(link_policy)]
+    code, _, _ = exp_fetch._plain(cmd, None, str(ROOT), timeout)
     if code != 0:
         return "", ""
     return exp_fetch.read_saved(str(dest_no_ext) + ".txt")
@@ -117,6 +183,43 @@ def _http_get_bytes(url: str, timeout: int = 20) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "JasoStudio/2.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
+
+
+# OpenDART 의 status 값을 사람 말로. '013'(자료 없음)은 오류가 아니다
+_OPENDART_STATUS = {
+    "010": "등록되지 않은 인증키예요. 설정의 OpenDART 인증키를 확인해 주세요.",
+    "011": "지금 쓸 수 없는 인증키예요. OpenDART 에서 키 상태를 확인해 주세요.",
+    "012": "이 인터넷 주소에서는 쓸 수 없는 인증키예요.",
+    "020": "요청 한도를 넘었어요. 잠시 뒤나 내일 다시 모아 주세요.",
+    "800": "OpenDART 가 점검 중이에요. 잠시 뒤 다시 모아 주세요.",
+    "901": "인증키의 사용 기간이 끝났어요. OpenDART 에서 키를 확인해 주세요.",
+}
+
+
+def _opendart_status(status) -> str:
+    status = str(status or "")
+    if status in ("", "000", "013"):
+        return ""
+    return "OpenDART: " + _OPENDART_STATUS.get(status, "자료를 받지 못했어요(오류 번호 %s)." % status[:3])
+
+
+def _opendart_refusal(raw: bytes) -> str:
+    """기업 목록 대신 온 답(XML 또는 JSON)에서 status 를 읽는다."""
+    m = re.search(r'status\W{0,4}(\d{3})', raw[:600].decode("utf-8", errors="replace"))
+    return (m and _opendart_status(m.group(1))) or "OpenDART 기업코드 목록을 받지 못했어요."
+
+
+def _opendart_table(rows: list, year: int, basis: str) -> dict:
+    """사업보고서 한 번의 답(당기 · 전기 · 전전기)으로 3개년 표를 만든다. 없는 계정은 빈 값. AI 를 거치지 않고 그린다."""
+    names = {"revenue": ("매출액", "영업수익", "수익(매출액)"), "op": ("영업이익", "영업이익(손실)"),
+             "net": ("당기순이익", "당기순이익(손실)")}
+    found = {key: next((r for r in rows if (r.get("account_nm") or "").strip() in want), {}) for key, want in names.items()}
+    first = next((r for r in found.values() if r), {})
+    years = [
+        {"year": year - back, **{key: (r.get(column) or "").strip() for key, r in found.items()}}
+        for back, column in ((2, "bfefrmtrm_amount"), (1, "frmtrm_amount"), (0, "thstrm_amount"))
+    ]
+    return {"years": years, "basis": basis, "unit": first.get("currency") or "KRW", "rcept_no": first.get("rcept_no") or ""}
 
 
 def _opendart_lookup(company: str, api_key: str, cache_dir: pathlib.Path) -> dict:
@@ -141,20 +244,22 @@ def _opendart_lookup(company: str, api_key: str, cache_dir: pathlib.Path) -> dic
                 "%s/corpCode.xml?crtfc_key=%s" % (OPENDART_BASE, urllib.parse.quote(key)),
                 timeout=30,
             )
+            if not zipfile.is_zipfile(io.BytesIO(raw_zip)):
+                out["error"] = _opendart_refusal(raw_zip)
+                return out
             with zipfile.ZipFile(io.BytesIO(raw_zip)) as zf:
                 xml_name = next((n for n in zf.namelist() if n.lower().endswith(".xml")), None)
                 if xml_name:
                     corp_xml.write_bytes(zf.read(xml_name))
         if not corp_xml.is_file():
-            out["error"] = "OpenDART 기업코드 목록을 받지 못했습니다."
+            out["error"] = "OpenDART 기업코드 목록을 받지 못했어요."
             return out
 
         tree = ET.parse(str(corp_xml))
         root_el = tree.getroot()
         target_plain = re.sub(r"\s+", "", clean_co).lower()
-        exact_listed = None
-        exact_any = None
-        partial_listed = None
+        exact = {}        # 이름이 똑같은 법인은 고유 기업코드로 센다.
+        similar = []      # 이름을 품은 상장 회사들(고르지 않고 보여 주기만 한다)
         for item in root_el.findall("list"):
             cname = (item.findtext("corp_name") or "").strip()
             ccode = (item.findtext("corp_code") or "").strip()
@@ -163,19 +268,26 @@ def _opendart_lookup(company: str, api_key: str, cache_dir: pathlib.Path) -> dic
             if not ccode:
                 continue
             if cplain == target_plain:
-                if scode:
-                    exact_listed = (ccode, cname, scode)
-                    break
-                exact_any = exact_any or (ccode, cname, scode)
-            elif target_plain in cplain and scode and not partial_listed:
-                partial_listed = (ccode, cname, scode)
+                exact[ccode] = (ccode, cname, scode)
+            elif target_plain in cplain and scode:
+                similar.append((ccode, cname, scode))
 
-        picked = exact_listed or exact_any or partial_listed
-        if not picked:
-            out["error"] = "OpenDART에서 '%s' 기업 코드를 찾지 못했습니다(비상장/외국법인일 수 있음)." % clean_co
+        if len(exact) != 1:
+            # 다른 회사를 말없이 고르지 않는다. 후보를 보여 주고 정식 이름은 사용자가 정한다
+            if exact:
+                rows = sorted(exact.values(), key=lambda row: not row[2])[:6]
+                out["candidates"] = ["%s(%s, 기업코드 %s)" % (n, "종목코드 " + s if s else "비상장", c)
+                                     for c, n, s in rows]
+                out["error"] = "OpenDART에 '%s' 이름의 회사가 %d곳이라 고르지 않았어요." % (clean_co, len(exact))
+            elif similar:
+                out["candidates"] = ["%s(%s)" % (n, s) for _, n, s in similar[:6]]
+                out["error"] = ("OpenDART에 '%s' 이름과 똑같은 회사가 없어 고르지 않았어요. 비슷한 이름: %s"
+                                % (clean_co, ", ".join(out["candidates"][:4])))
+            else:
+                out["error"] = "OpenDART에서 '%s' 회사를 찾지 못했어요(비상장이나 외국 법인일 수 있어요)." % clean_co
             return out
 
-        corp_code, corp_name, stock_code = picked
+        corp_code, corp_name, stock_code = next(iter(exact.values()))
         out["corp_code"] = corp_code
         out["corp_name"] = corp_name
         out["stock_code"] = stock_code
@@ -186,6 +298,7 @@ def _opendart_lookup(company: str, api_key: str, cache_dir: pathlib.Path) -> dic
                 "%s/company.json?crtfc_key=%s&corp_code=%s" % (OPENDART_BASE, urllib.parse.quote(key), corp_code)
             ).decode("utf-8", errors="replace")
         )
+        out["error"] = _opendart_status(info_raw.get("status"))
         if info_raw.get("status") == "000":
             out["company_info"] = {
                 "corp_name": info_raw.get("corp_name") or corp_name,
@@ -198,6 +311,7 @@ def _opendart_lookup(company: str, api_key: str, cache_dir: pathlib.Path) -> dic
                 "adres": info_raw.get("adres") or "",
                 "induty_code": info_raw.get("induty_code") or "",
             }
+            out["ir_url"] = info_raw.get("ir_url") or ""
 
         # 3) 최근 1년 주요 공시 목록 (최대 12건)
         bgn = (datetime.date.today() - datetime.timedelta(days=365)).strftime("%Y%m%d")
@@ -207,6 +321,7 @@ def _opendart_lookup(company: str, api_key: str, cache_dir: pathlib.Path) -> dic
                 % (OPENDART_BASE, urllib.parse.quote(key), corp_code, bgn)
             ).decode("utf-8", errors="replace")
         )
+        out["error"] = out["error"] or _opendart_status(list_raw.get("status"))
         if list_raw.get("status") == "000":
             for r in (list_raw.get("list") or [])[:12]:
                 rno = r.get("rcept_no") or ""
@@ -232,6 +347,7 @@ def _opendart_lookup(company: str, api_key: str, cache_dir: pathlib.Path) -> dic
                 )
             except Exception:
                 continue
+            out["error"] = out["error"] or _opendart_status(fin_raw.get("status"))
             if fin_raw.get("status") == "000" and fin_raw.get("list"):
                 rows = [r for r in fin_raw["list"] if r.get("fs_div") == "CFS"] or fin_raw["list"]
                 picked_fin = {}
@@ -246,10 +362,14 @@ def _opendart_lookup(company: str, api_key: str, cache_dir: pathlib.Path) -> dic
                     elif nm in ("당기순이익", "당기순이익(손실)") and "net" not in picked_fin:
                         picked_fin["net"] = r.get("thstrm_amount") or ""
                 if picked_fin:
-                    out["financials"].append({"year": str(yr), "basis": "연결 사업보고서", **picked_fin})
+                    basis = "연결" if rows[0].get("fs_div") == "CFS" else "별도"
+                    out["financials"].append({"year": str(yr), "basis": basis + " 사업보고서", **picked_fin})
+                    out["table"] = _opendart_table(rows, yr, basis)
                     break
-    except Exception as e:
-        out["error"] = "OpenDART 조회 중 일부 오류: %s" % str(e)[:140]
+    except (OSError, ValueError, zipfile.BadZipFile, ET.ParseError) as e:
+        # 오류 글에는 인증키가 든 주소가 섞일 수 있어 그대로 옮기지 않는다
+        out["error"] = ("OpenDART 에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 모아 주세요." if isinstance(e, OSError)
+                        else "OpenDART 의 답을 읽지 못했어요. 잠시 뒤 다시 모아 주세요.")
     return out
 
 
@@ -319,7 +439,7 @@ def collect_company_intel_sources(
             except exp.ExpError:
                 continue
             clean_u = exp_company._clean_url(u)
-            if clean_u in seen_urls:
+            if clean_u in seen_urls or exp_company.no_auto_read(clean_u, rules):
                 continue
             host = (urllib.parse.urlsplit(clean_u).hostname or "").lower()
             # DART/KIND는 예외로 항상 보존, 그 외는 리뷰/블로그/커뮤니티 제외
@@ -384,8 +504,11 @@ def collect_company_intel_sources(
         dest = raw_folder / ("%s_%d_%s" % (stamp, idx, host_slug))
         ftitle, fbody = _aside_fetch_to(cand["url"], dest, wait_ms=4200, timeout=50)
         fbody = exp_fetch.tidy(fbody)
-        if len(fbody) >= 180:
-            saved_path = pathlib.Path(str(dest) + ".txt")
+        saved_path = pathlib.Path(str(dest) + ".txt")
+        if exp_company.no_auto_read(exp_fetch.saved_url(saved_path), rules):   # 그리로 넘어간 것도 남기지 않는다
+            saved_path.unlink(missing_ok=True)
+            continue
+        if len(fbody) >= rules["min_page_chars"]:
             rel = saved_path.resolve().relative_to(ws.root.resolve()).as_posix()
             saved_sources.append({
                 "kind": cand["kind"],

@@ -479,6 +479,15 @@ li {{ margin-bottom: 3px; }}
 </html>"""
 
 
+def _complete_pdf(path: pathlib.Path) -> bytes:
+    """끝까지 쓴 PDF 면 그 내용, 아니면 빈 값."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return b""
+    return data if data.startswith(b"%PDF-") and b"%%EOF" in data[-1024:] else b""
+
+
 def html_to_pdf_bytes(html_content: str) -> bytes:
     chrome = find_chrome()
     if not chrome:
@@ -486,47 +495,51 @@ def html_to_pdf_bytes(html_content: str) -> bytes:
     td = tempfile.mkdtemp(prefix="jaso-pdf-")
     try:
         in_html = pathlib.Path(td) / "doc.html"
-        out_pdf = pathlib.Path(td) / "out.pdf"
-        err_log = pathlib.Path(td) / "err.log"
-        prof = pathlib.Path(td) / "profile"
-        prof.mkdir(parents=True, exist_ok=True)
         in_html.write_text(html_content, encoding="utf-8")
-        cmd = [
-            chrome,
-            "--headless=new",
-            "--user-data-dir=%s" % prof,
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--disable-extensions",
-            "--disable-gpu",
-            "--disable-crash-reporter",
-            "--disable-breakpad",
-            "--no-pdf-header-footer",
-            "--allow-file-access-from-files",
-            "--print-to-pdf=%s" % out_pdf,
-            in_html.resolve().as_uri(),
-        ]
-        try:
-            # stdout/stderr 파이프를 자식 프로세스(crashpad 등)가 물고 있어 EOF를 못 받는 멈춤을 막기 위해 파일로 받는다
-            with open(err_log, "wb") as ef:
-                r = subprocess.run(
+        # 브라우저는 PDF 를 다 쓰고도 뒷정리에서 오류 코드로 끝나거나 끝나지 않는 일이 있다(부하가 높을 때).
+        # 그래서 종료 코드가 아니라 결과 파일을 보고, 온전하지 않으면 새 프로필로 한 번만 더 만든다
+        why = ""
+        for attempt in (1, 2):
+            out_pdf = pathlib.Path(td) / ("out%d.pdf" % attempt)
+            prof = pathlib.Path(td) / ("profile%d" % attempt)
+            prof.mkdir(parents=True, exist_ok=True)
+            cmd = [
+                chrome,
+                "--headless=new",
+                "--user-data-dir=%s" % prof,
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-extensions",
+                "--disable-gpu",
+                # 쓰고 버리는 프로필이라 암호 저장소가 필요 없다. 빠지면 Mac 이 '키체인을 찾을 수 없습니다' 창을 띄우기도 한다
+                "--use-mock-keychain",
+                "--password-store=basic",
+                "--disable-crash-reporter",
+                "--disable-breakpad",
+                "--no-pdf-header-footer",
+                "--allow-file-access-from-files",
+                "--print-to-pdf=%s" % out_pdf,
+                in_html.resolve().as_uri(),
+            ]
+            try:
+                # stdout/stderr 파이프를 자식 프로세스(crashpad 등)가 물고 있어 EOF를 못 받는 멈춤을 막기 위해 버린다
+                subprocess.run(
                     cmd,
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
-                    stderr=ef,
+                    stderr=subprocess.DEVNULL,
                     timeout=60,
                     **osutil.no_window_kwargs(),
                 )
-        except (OSError, subprocess.TimeoutExpired) as e:
-            raise RuntimeError(
-                "PDF를 만들지 못했어요(%s). 대신 미리 보기에서 브라우저의 인쇄(Mac은 ⌘P, 윈도우는 Ctrl+P)로 PDF로 저장할 수 있어요."
-                % type(e).__name__
-            )
-        if r.returncode != 0 or not out_pdf.is_file():
-            raise RuntimeError(
-                "PDF를 만들지 못했어요. 대신 미리 보기에서 브라우저의 인쇄(Mac은 ⌘P, 윈도우는 Ctrl+P)로 PDF로 저장할 수 있어요."
-            )
-        return out_pdf.read_bytes()
+            except (OSError, subprocess.TimeoutExpired) as e:
+                why = "(%s)" % type(e).__name__
+            data = _complete_pdf(out_pdf)
+            if data:
+                return data
+        raise RuntimeError(
+            "PDF를 만들지 못했어요%s. 대신 미리 보기에서 브라우저의 인쇄(Mac은 ⌘P, 윈도우는 Ctrl+P)로 PDF로 저장할 수 있어요."
+            % why
+        )
     finally:
         # 윈도우 Edge/Chrome은 종료 직후 Crashpad가 profile 폴더를 잠깐 잡을 수 있어 정리 오류를 무시한다
         shutil.rmtree(td, ignore_errors=True)
