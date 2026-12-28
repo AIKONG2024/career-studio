@@ -1,0 +1,111 @@
+/* 작성과 제출을 나누되 각 화면의 편집 영역은 같은 크기로 유지한다. */
+.doc-desk { height:100%; display:flex; flex-direction:column; min-width:0; min-height:0; container:desk / inline-size; }
+.desk-opening { align-self:flex-start; margin:4px 16px; }
+.desk-retained:not([hidden]) { display:flex; flex-direction:column; height:100%; min-height:0; }
+.desk-page { min-height:0; min-width:0; flex:1 1 auto; overflow:hidden; }
+.document-shelf {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:8px 14px; align-items:center; background:none;
+  /* 추가 서류 판이 아래 편집기와 덮는 대화 패널보다 위에 뜬다 */
+  position:relative; z-index:17;
+  flex:none; border-bottom:1px solid var(--rule); padding:7px clamp(14px,2.5vw,40px);
+}
+.document-choices,.document-actions { display:flex; align-items:center; min-width:0; }
+/* 주로 쓰는 세 서류와, 나머지를 담은 추가 서류 */
+.document-choices {
+  position:relative; gap:2px; padding:3px; background:var(--fill-1); box-shadow:inset 0 0 0 1px var(--rule); border-radius:var(--r-pill);
+}
+.document-actions { gap:8px; }
+.document-choices>button,.document-extra-toggle,.document-actions>button {
+  display:inline-flex; flex:none; align-items:center; justify-content:center; gap:6px;
+  min-height:34px; padding:4px 14px; border:0; border-radius:var(--r-pill); background:none; color:var(--soft);
+  font:inherit; font-size:max(13px,calc(var(--font-base,15px) - 1px)); font-weight:560; letter-spacing:-.015em;
+  white-space:nowrap; cursor:pointer;
+}
+.document-shelf button>svg { flex:none; }
+.document-choices>button:hover,.document-extra-toggle:is(:hover,[aria-expanded=true]) { color:var(--ink); }
+.document-choices>button:focus-visible,.document-extra-toggle:focus-visible { outline-offset:-2px; }
+.document-choices>button[aria-disabled=true] { cursor:progress; }
+.document-choices>[aria-current],.document-extra-toggle[aria-current] {
+  color:var(--ink); font-weight:680; background:var(--bg);
+  box-shadow:var(--specular),0 0 0 .5px var(--rule-strong),0 2px 8px rgba(15,23,42,.09);
+}
+:root[data-theme=tomoshibi] :is(.document-choices>[aria-current],.document-extra-toggle[aria-current]) {
+  background:var(--fill-3); box-shadow:var(--specular);
+}
+.document-choices>[aria-current]>svg,.document-extra-toggle[aria-current]>svg:first-child { color:var(--accent); }
+.document-extra { position:relative; flex:none; }
+.document-extra-toggle { padding-inline-end:11px; }
+.document-extra-toggle[aria-expanded=true]>svg:last-child { transform:rotate(180deg); }
+.document-extra-menu.glass { position:absolute; z-index:1; right:0; top:calc(100% + 10px); display:grid; gap:2px; width:max-content; min-width:188px; padding:7px; transform-origin:top right; }
+.document-extra-menu>button {
+  display:flex; align-items:center; gap:9px; min-height:40px; padding:6px 12px; border:0; border-radius:var(--r-chip); background:none;
+  color:var(--soft); font:inherit; font-size:14px; font-weight:600; text-align:left; cursor:pointer;
+}
+.document-extra-menu>button:hover { background:var(--fill-2); color:var(--ink); }
+.document-extra-menu>[aria-current] { background:var(--fill-1); color:var(--ink); }
+.document-extra-menu>[aria-current]>svg:last-child { margin-left:auto; color:var(--accent); }
+.document-actions>button { min-height:36px; padding:4px 11px; }
+.document-actions>button:hover:not(:disabled) { color:var(--ink); background:var(--deep-bg); }
+.document-actions>button:disabled { color:var(--faint); cursor:progress; }
+.document-actions .document-export {
+  padding-inline:15px; background:var(--ink); color:var(--bg); font-weight:660;
+  box-shadow:var(--cta-shadow);
+}
+.document-actions .document-export:hover:not(:disabled) { background:var(--ink-hover); color:var(--bg); }
+.document-actions .document-export:active:not(:disabled) { background:var(--ink-active); }
+.document-actions .document-export:disabled { background:var(--deep-bg); color:var(--faint); box-shadow:none; }
+.document-actions .document-export[aria-current] { box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--accent); }
+@media (prefers-reduced-motion:no-preference) {
+  .document-choices>button,.document-extra-toggle,.document-actions>button {
+    transition:color var(--speed-highlight-out) var(--ease-out-quint),background-color var(--speed-highlight-out) var(--ease-out-quint),
+      box-shadow var(--speed-highlight-out) var(--ease-out-quint),transform var(--speed-press) var(--ease-out-quint);
+  }
+  .document-choices>button:hover,.document-actions>button:hover { transition-duration:0ms,0ms,0ms,var(--speed-press); }
+  .document-choices>button:active,.document-actions>button:active:not(:disabled) { transform:scale(.975); }
+}
+@container desk (max-width:505px) {
+  .document-shelf { padding:6px 8px; }
+  .document-choices { width:100%; }
+  .document-choices>button,.document-extra { flex:1 0 auto; }
+  .document-extra-toggle { width:100%; }
+  .document-choices>button,.document-extra-toggle { padding-inline:7px; font-size:13px; }
+  .document-choices>button>svg,.document-actions>button>span { display:none; }
+}
+@media (pointer:coarse) {
+  .document-choices>button,.document-extra-toggle,.document-extra-menu>button,.document-actions>button { min-height:44px; }
+}
+/* 회사 대화(CompanyConversation)와 서류 대화가 함께 쓰는 알림과 입력 칸 */
+.desk-trouble { background:var(--warn-soft); color:var(--warn); padding:10px 12px; line-height:1.6; border-radius:var(--r-control); font-size:14px; overflow-wrap:anywhere; }
+.desk-entry { display:flex; align-items:flex-end; margin-top:9px; padding:12px; gap:8px; border:1px solid var(--rule-strong); border-radius:var(--r-panel); }
+.desk-entry:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.desk-entry textarea {
+  display:block; width:100%; min-height:48px; max-height:28vh; margin:0; padding:0; border:none; outline:none; resize:vertical;
+  background:none; color:var(--ink); font:inherit; font-size:15px; line-height:1.55;
+}
+.studio-shell .desk-entry .btn { flex:none; padding:0; width:36px; height:36px; border-radius:50%; }
+.desk-entry .btn svg { flex:none; }
+/* 맞춤법과 읽기 검사: 다섯 서류가 함께 쓴다 */
+.korean-review { margin:12px 0; border:1px solid var(--rule); border-radius:var(--r-control); background:var(--bg); width:100%; }
+.kr-summary { display:flex; width:100%; align-items:center; gap:7px; padding:12px 14px; cursor:pointer; background:none; border:0; color:var(--ink); font:inherit; font-size:14px; font-weight:600; text-align:left; }
+.kr-summary>svg { flex:none; }
+.kr-summary>svg:first-child { color:var(--accent); }
+.kr-summary[aria-expanded=true]>svg:last-child { transform:rotate(180deg); }
+.kr-summary>span { margin-left:auto; font-size:13px; color:var(--mute); font-weight:480; }
+.kr-body { padding:0 14px 12px; font-size:14px; line-height:1.65; }
+.kr-body p { margin:4px 0; color:var(--soft); }
+.kr-body .kr-note { color:var(--mute); font-size:13px; }
+.kr-body article { padding:12px 0; border-top:1px solid var(--rule); overflow-wrap:anywhere; }
+.kr-body blockquote { white-space:pre-wrap; border-left:3px solid var(--accent); background:var(--accent-soft); margin:8px 0; padding:5px 10px; }
+@container desk (max-width:540px) {
+  .kr-summary { flex-wrap:wrap; }
+}
+
+/* 공고가 서류를 두고 적은 문장. 서류 탭 위에 한 줄로 접어 두고 편집기 높이를 거의 쓰지 않는다 */
+.posting-doc-hint { flex:none; align-self:center; width:min(100% - 32px, 760px); margin:2px 16px 6px; font-size:0.8125rem; color:var(--soft); }
+.posting-doc-hint > summary { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 10px; border-radius:var(--r-pill); cursor:pointer; list-style:none; font-weight:620; }
+.posting-doc-hint > summary::-webkit-details-marker { display:none; }
+.posting-doc-hint > summary:hover { background:var(--fill-1); color:var(--ink); }
+.posting-doc-hint > summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.posting-doc-hint[open] { padding:8px 12px; border:1px solid var(--rule); border-radius:var(--r-tile); background:var(--surface); }
+.posting-doc-hint > ul { margin:6px 0; padding-left:18px; max-height:min(28vh, 220px); overflow:auto; color:var(--ink); font-size:0.875rem; line-height:1.6; overflow-wrap:anywhere; word-break:keep-all; }
+.posting-doc-hint > small { font-size:0.8125rem; color:var(--mute); }
