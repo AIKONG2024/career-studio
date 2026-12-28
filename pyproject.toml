@@ -29,6 +29,13 @@ only-include = ["tools", "방법"]
 # Git에서 제외한 빌드 결과 중 실행 화면에 필요한 파일만 설치본에 넣는다.
 artifacts = [
   "/tools/studio_v3/web/dist/index.html",
+  "/tools/studio_v3/web/dist/first-paint.css",
+  "/tools/studio_v3/web/dist/first-paint.js",
+  # 'sources/' 제외에 걸리는 경험 편집 화면의 코드만 명시한다. 조사 원문은 싣지 않는다.
+  "/tools/studio_v3/web/src/components/sources/*.tsx",
+  "/tools/studio_v3/web/src/components/sources/*.ts",
+  "/tools/studio_v3/web/src/components/sources/*.css",
+  "/tools/studio_v3/web/src/components/sources/state/*.ts",
   "/tools/studio_v3/web/dist/assets/*.js",
   "/tools/studio_v3/web/dist/assets/*.css",
 ]
@@ -85,6 +92,13 @@ exclude = [
 only-include = ["pyproject.toml", "tools", "방법"]
 artifacts = [
   "/tools/studio_v3/web/dist/index.html",
+  "/tools/studio_v3/web/dist/first-paint.css",
+  "/tools/studio_v3/web/dist/first-paint.js",
+  # 'sources/' 제외에 걸리는 경험 편집 화면의 코드만 명시한다. 조사 원문은 싣지 않는다.
+  "/tools/studio_v3/web/src/components/sources/*.tsx",
+  "/tools/studio_v3/web/src/components/sources/*.ts",
+  "/tools/studio_v3/web/src/components/sources/*.css",
+  "/tools/studio_v3/web/src/components/sources/state/*.ts",
   "/tools/studio_v3/web/dist/assets/*.js",
   "/tools/studio_v3/web/dist/assets/*.css",
 ]
@@ -139,6 +153,7 @@ cache-keys = [
   { file = "tools/**/*.ts" },
   { file = "tools/**/*.tsx" },
   { file = "tools/**/*.swift" },
+  { file = "tools/**/*.ps1" },
   { file = "tools/**/*.css" },
   { file = "tools/**/*.html" },
   { file = "tools/**/*.json" },
