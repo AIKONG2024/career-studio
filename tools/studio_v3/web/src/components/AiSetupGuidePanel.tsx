@@ -1,3 +1,4 @@
+import { Activity } from './motion/Activity';
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -160,7 +161,7 @@ export const AgentInstallGuideBox: React.FC<GuideBoxProps> = ({
       )}
 
       <p className="ai-guide-manual-note">
-        AI가 깔려 있지 않아도 경험 정리와 자소서 · 이력서 · 포트폴리오를 손으로 직접 쓰고 저장할 수 있어요.
+        AI가 깔려 있지 않아도 경험을 정리하고 다섯 종류의 지원 서류를 직접 작성해 저장할 수 있어요.
       </p>
     </div>
   );
@@ -172,6 +173,7 @@ interface PickerProps {
   onSelect: (agentId: string) => void;
   onRefresh: () => Promise<void>;
   refreshing: boolean;
+  initializing?: boolean;
   refreshMsg: string | null;
   refreshErr: string | null;
   serverPlatform?: string;
@@ -183,6 +185,7 @@ export const AiAgentPickerSection: React.FC<PickerProps> = ({
   onSelect,
   onRefresh,
   refreshing,
+  initializing,
   refreshMsg,
   refreshErr,
   serverPlatform,
@@ -210,12 +213,14 @@ export const AiAgentPickerSection: React.FC<PickerProps> = ({
           className="ai-setup-refresh-btn"
           onClick={() => void onRefresh()}
           disabled={refreshing}
+          aria-busy={refreshing}
         >
-          <RefreshCw size={13} className={refreshing ? 'ai-spin' : ''} aria-hidden="true" />
-          {refreshing ? '다시 찾는 중…' : '다시 찾기'}
+          {refreshing ? <Activity variant="button" label="설치된 AI 찾는 중"/>
+            : <><RefreshCw size={13} aria-hidden="true" /> 다시 찾기</>}
         </button>
       </div>
 
+      {initializing && <Activity label="AI 연결 상태 확인 중"/>}
       <div className="ai-agent-grid" role="radiogroup" aria-label="연결할 AI 에이전트 선택">
         {list.map((a) => {
           const selected = selectedAgent === a.id;

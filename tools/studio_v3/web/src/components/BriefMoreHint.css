@@ -1,0 +1,39 @@
+.cover-brief-drawer {
+  scroll-padding-bottom: 36px;
+}
+
+.brief-more-hint {
+  position: sticky;
+  bottom: -10px; /* 목록 아래 여백만큼 내려 붙여요 */
+  margin-bottom: -10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  border: 0;
+  border-top: 1px solid var(--rule-strong);
+  background: var(--soft-bg);
+  color: var(--mute);
+  font-size: max(12px, 0.8rem);
+  cursor: pointer;
+}
+
+.brief-more-hint[hidden] {
+  display: none;
+}
+
+@media (max-height: 760px) {
+  .brief-more-hint {
+    bottom: -8px;
+    margin-bottom: -8px;
+  }
+}
+
+/* 화면이 높으면 경험 줄이 셋은 보이게 */
+@media (min-height: 800px) {
+  .write-room .cover-brief-drawer:not(.is-expanded) {
+    max-height: clamp(120px, 40%, 320px);
+  }
+}

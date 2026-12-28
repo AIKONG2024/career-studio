@@ -1,3 +1,4 @@
+import { Activity } from './motion/Activity';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { safetyApi, type AppSheetData, type AppSheetQuestionItem } from '../api_safety';
 import { copyToClipboard } from '../utils/text';
+import { AiPolicyNotice } from './AiPolicyNotice';
 import './AppSheetModal.css';
 
 interface Props {
@@ -32,12 +34,12 @@ function formatDday(dday: number | null, deadline: string): string {
   return deadline ? `마감 ${deadline}` : '';
 }
 
-function buildAllCopyText(items: AppSheetQuestionItem[]): string {
+export function buildAllCopyText(items: AppSheetQuestionItem[]): string {
   return items
     .map((it) => {
       const head = it.title ? `문항 ${it.index}. ${it.title}` : `문항 ${it.index}`;
-      const body = (it.text || '').trim();
-      return body ? `${head}\n${body}` : head;
+      const body = it.text || '';
+      return body.trim() ? `${head}\n${body}` : head;
     })
     .join('\n\n');
 }
@@ -49,8 +51,16 @@ export const AppSheetButton: React.FC<Props> = ({
   onSelectQuestion,
   onNotify,
 }) => {
-  const [open, setOpen] = useState(false);
-  const [sheet, setSheet] = useState<AppSheetData | null>(null);
+  const [openedTarget, setOpenedTarget] = useState<string>();
+  const open = openedTarget === targetId;
+  const close = () => setOpenedTarget(undefined);
+  const [opening, setOpening] = useState(false);
+  const openingRef = useRef(false);
+  const foreground = useRef<symbol | null>(null);
+  const targetRef = useRef(targetId);
+  targetRef.current = targetId;
+  const [sheetState, setSheetState] = useState<{ targetId: string; data: AppSheetData }>();
+  const sheet = sheetState?.targetId === targetId ? sheetState.data : null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -59,51 +69,46 @@ export const AppSheetButton: React.FC<Props> = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const loadSheet = useCallback(
-    async (silent = false) => {
-      if (!targetId) return;
-      if (!silent) {
-        setLoading(true);
-        setError('');
+  const loadSheet = useCallback(async () => {
+    if (!targetId || foreground.current) return;
+    const run = Symbol();
+    foreground.current = run;
+    setLoading(true);
+    setError('');
+    try {
+      const data = await safetyApi.getAppSheet(targetId);
+      if (foreground.current === run) setSheetState({ targetId, data });
+    } catch (e: any) {
+      if (foreground.current === run) setError(e?.message || '지원서 한 장을 불러오지 못했어요.');
+    } finally {
+      if (foreground.current === run) {
+        foreground.current = null;
+        setLoading(false);
       }
-      try {
-        const data = await safetyApi.getAppSheet(targetId);
-        setSheet(data);
-        setError('');
-      } catch (e: any) {
-        if (!silent) {
-          setError(e?.message || '지원서 한 장을 불러오지 못했어요.');
-        }
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [targetId]
-  );
+    }
+  }, [targetId]);
 
-  // 저장·문항 전환 시 조용히 미리 검사해 다른 회사 이름이 있으면 단추 옆에 바로 알림
+  // 창을 열어 볼 때만 작업을 알린다. 닫혀 있으면 잠깐 기다려 단추의 경고를 갱신한다.
   useEffect(() => {
+    if (open) {
+      void loadSheet();
+      return () => { foreground.current = null; };
+    }
     let alive = true;
     const timer = window.setTimeout(() => {
       if (!alive || !targetId) return;
-      safetyApi
-        .getAppSheet(targetId)
-        .then((data) => {
-          if (alive) setSheet(data);
-        })
-        .catch(() => {});
+      safetyApi.getAppSheet(targetId).then(data => {
+        if (alive) setSheetState({ targetId, data });
+      }).catch(() => {});
     }, 250);
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [targetId, watchKey]);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [open, loadSheet, targetId, watchKey]);
 
   // 모달 열릴 때 초점 이동 · Esc 닫기 · Tab 순환
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;
-    window.setTimeout(() => {
+    const focusTimer = window.setTimeout(() => {
       const first = dialogRef.current?.querySelector<HTMLElement>(
         'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
@@ -113,7 +118,7 @@ export const AppSheetButton: React.FC<Props> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        setOpen(false);
+        close();
         return;
       }
       if (e.key === 'Tab' && dialogRef.current) {
@@ -136,18 +141,27 @@ export const AppSheetButton: React.FC<Props> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKeyDown);
       (prevFocus || triggerRef.current)?.focus?.();
     };
   }, [open]);
 
   const handleOpen = async () => {
-    if (onBeforeOpen) {
-      const ok = await onBeforeOpen();
-      if (!ok) return;
+    if (openingRef.current || open || !targetId) return;
+    openingRef.current = true;
+    if (onBeforeOpen) setOpening(true);
+    try {
+      if (onBeforeOpen && !await onBeforeOpen()) return;
+      if (targetRef.current !== targetId) return;
+      setLoading(true);
+      setOpenedTarget(targetId);
+    } catch (e) {
+      onNotify(e instanceof Error ? e.message : '지원서 한 장을 열지 못했어요.', true);
+    } finally {
+      openingRef.current = false;
+      setOpening(false);
     }
-    setOpen(true);
-    await loadSheet(false);
   };
 
   const handleCopyAll = async () => {
@@ -169,8 +183,8 @@ export const AppSheetButton: React.FC<Props> = ({
   };
 
   const handleCopyOne = async (item: AppSheetQuestionItem) => {
-    const body = (item.text || '').trim();
-    if (!body) {
+    const body = item.text || '';
+    if (!body.trim()) {
       onNotify(`문항 ${item.index}에 복사할 글이 아직 없어요.`, true);
       return;
     }
@@ -198,12 +212,15 @@ export const AppSheetButton: React.FC<Props> = ({
         ref={triggerRef}
         type="button"
         className="appsheet-trigger-btn"
+        aria-label={overCnt > 0 ? `지원서 한 장, 글자 수 초과 ${overCnt}건` : '지원서 한 장'} title="지원서 한 장"
         onClick={() => void handleOpen()}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-busy={opening}
+        disabled={opening}
       >
-        <FileSpreadsheet size={13} aria-hidden="true" />
-        지원서 한 장
+        {opening ? <Activity variant="button" label="저장된 글 확인 중"/>
+          : <><FileSpreadsheet size={13} aria-hidden="true" /><span className="fc-sheet-label">지원서 한 장</span></>}
         {overCnt > 0 && <span aria-label={`글자 수 초과 ${overCnt}건`}>({overCnt}건 초과)</span>}
       </button>
 
@@ -211,7 +228,7 @@ export const AppSheetButton: React.FC<Props> = ({
         <div
           className="appsheet-backdrop"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setOpen(false);
+            if (e.target === e.currentTarget) close();
           }}
         >
           <div
@@ -246,15 +263,16 @@ export const AppSheetButton: React.FC<Props> = ({
                     type="button"
                     className="appsheet-btn"
                     disabled={loading}
-                    onClick={() => void loadSheet(false)}
+                    onClick={() => void loadSheet()}
                     aria-label="지원서 한 장 다시 검사"
+                    aria-busy={loading}
                   >
                     <RefreshCw size={13} aria-hidden="true" /> 다시 검사
                   </button>
                   <button
                     type="button"
                     className="appsheet-btn"
-                    onClick={() => setOpen(false)}
+                    onClick={() => close()}
                     aria-label="지원서 한 장 닫기"
                   >
                     <X size={14} aria-hidden="true" /> 닫기
@@ -294,7 +312,7 @@ export const AppSheetButton: React.FC<Props> = ({
             <div className="appsheet-body">
               {loading && (
                 <div className="appsheet-state-box" role="status">
-                  <span>지원서 한 장을 불러오고 다른 회사 이름을 검사하는 중이에요…</span>
+                  <Activity variant="panel" label="문항과 회사 이름 확인 중" live={false}/>
                 </div>
               )}
 
@@ -305,7 +323,7 @@ export const AppSheetButton: React.FC<Props> = ({
                   </span>
                   <span>{error}</span>
                   <div>
-                    <button type="button" className="appsheet-btn" onClick={() => void loadSheet(false)}>
+                    <button type="button" className="appsheet-btn" onClick={() => void loadSheet()}>
                       다시 불러오기
                     </button>
                   </div>
@@ -322,6 +340,43 @@ export const AppSheetButton: React.FC<Props> = ({
                       <span>
                         지금 회사 이름이 비어 있거나 임시 이름이에요. 기업 분석에서 실제 회사 이름을 적으면 다른 회사 이름이 섞여 있는지 자동으로 확인해요.
                       </span>
+                    </div>
+                  )}
+
+                  <AiPolicyNotice sentences={sheet.ai_notice} />
+
+                  {(sheet.interview_questions || sheet.items.some((it) => it.interview_notes)) && (
+                    <details className="appsheet-notice">
+                      <summary className="appsheet-notice-title" style={{ cursor: 'pointer', minHeight: 24, display: 'list-item' }}>
+                        면접 준비: 예상 질문과 낸 글의 방어 메모
+                      </summary>
+                      <ul className="appsheet-notice-list">
+                        {(sheet.interview_questions || []).map((q, i) => (
+                          <li key={`q${i}`}>
+                            {q.question}
+                            {q.hint ? ` (답변 방향: ${q.hint})` : ''}
+                          </li>
+                        ))}
+                        {sheet.items.flatMap((it) =>
+                          (it.interview_notes || []).map((n, i) => <li key={`${it.id}-${i}`}>문항 {it.index}: {n}</li>)
+                        )}
+                      </ul>
+                    </details>
+                  )}
+
+                  {sheet.uncovered_requirements && (
+                    <div className="appsheet-notice warn" role="status">
+                      <span className="appsheet-notice-title">
+                        <Info size={14} aria-hidden="true" /> 근거 경험을 고른 문항이 아직 없는 공고 요건이에요
+                      </span>
+                      <ul className="appsheet-notice-list">
+                        {sheet.uncovered_requirements.map((r, i) => (
+                          <li key={i}>
+                            [{r.kind}] {r.text}
+                            {r.source_title ? ` (근거로 ‘${r.source_title}’이 있어요)` : ' (연결된 경험이 없어요)'}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
 
@@ -361,7 +416,7 @@ export const AppSheetButton: React.FC<Props> = ({
                                   <span className="appsheet-pill">아직 비어 있음</span>
                                 ) : item.status === 'over' ? (
                                   <span className="appsheet-pill bad">
-                                    <AlertTriangle size={12} aria-hidden="true" /> {item.over_chars}자 넘었어요
+                                    <AlertTriangle size={12} aria-hidden="true" /> {item.over_chars}{item.unit || '자'} 넘었어요
                                   </span>
                                 ) : (
                                   <span className="appsheet-pill ok">
@@ -369,7 +424,9 @@ export const AppSheetButton: React.FC<Props> = ({
                                   </span>
                                 )}
                                 <span className={`appsheet-q-chars ${item.over_chars > 0 ? 'is-over' : ''}`}>
-                                  {item.limit_chars
+                                  {item.unit === '바이트'
+                                    ? `${(item.counted ?? 0).toLocaleString()}${item.limit_chars ? ` / ${item.limit_chars.toLocaleString()}` : ''}바이트 어림 (공백 포함 ${item.chars_with_space.toLocaleString()}자)`
+                                    : item.limit_chars
                                     ? `공백 포함 ${item.chars_with_space.toLocaleString()} / ${item.limit_chars.toLocaleString()}자 (공백 제외 ${item.chars_no_space.toLocaleString()}자)`
                                     : `공백 포함 ${item.chars_with_space.toLocaleString()}자 (공백 제외 ${item.chars_no_space.toLocaleString()}자)`}
                                 </span>
@@ -393,7 +450,7 @@ export const AppSheetButton: React.FC<Props> = ({
                                   type="button"
                                   className="appsheet-btn"
                                   onClick={() => {
-                                    setOpen(false);
+                                    close();
                                     onSelectQuestion(item.id);
                                   }}
                                 >

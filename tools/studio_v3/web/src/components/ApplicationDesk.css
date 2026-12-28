@@ -1,0 +1,1229 @@
+.application-desk,
+.application-frame {
+  --app-surface: var(--bg);
+  --app-canvas: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  font-size: 15px;
+}
+
+.application-desk {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  background: none;
+}
+
+.application-desk .app-desk-inner {
+  --app-gutter: clamp(16px, 3.5vw, 54px);
+  --app-row-padding: clamp(14px, 2.2vw, 24px);
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  max-width: 1440px;
+  min-height: 100%;
+  margin-inline: auto;
+  align-content: start;
+  padding: clamp(24px, 4vw, 48px) var(--app-gutter) 56px;
+}
+
+.application-desk :is(h1, h2, p, ul),
+.application-frame .app-detail-name strong {
+  margin: 0;
+}
+
+.application-desk ul {
+  list-style: none;
+  padding: 0;
+}
+
+.application-desk .app-desk-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.application-desk h1 {
+  font-size: clamp(26px, 3vw, 32px);
+  font-weight: 760;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
+.application-desk h2 {
+  font-size: 19px;
+  font-weight: 730;
+  line-height: 1.3;
+  letter-spacing: -.027em;
+}
+
+:is(.application-desk, .application-frame) .app-button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--app-surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 680;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+
+:is(.application-desk, .application-frame) .app-button:hover:not(:disabled) {
+  background: var(--app-canvas);
+  border-color: var(--mute);
+}
+
+.application-desk .app-button.app-primary {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--cta-shadow);
+  transition: background-color var(--speed-hover) var(--ease-out-quint), transform var(--spring-move-fast);
+}
+
+.application-desk .app-button.app-primary:hover:not(:disabled) {
+  border-color: var(--ink-hover);
+  background: var(--ink-hover);
+  transform: translateY(-1px);
+}
+
+.application-desk .app-button.app-primary:active:not(:disabled) {
+  transform: scale(.975);
+  transition-duration: 100ms;
+  transition-timing-function: ease-out;
+}
+
+:is(.application-desk, .application-frame) :is(.app-button, .app-row-main):disabled {
+  cursor: wait;
+  background: var(--deep-bg);
+  color: var(--faint);
+  border-color: var(--rule);
+  box-shadow: none;
+}
+
+:is(.application-desk, .application-frame) :is(button, summary, input, textarea, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:is(.application-desk, .application-frame) button > svg {
+  flex: none;
+}
+
+:is(.application-desk, .application-frame) .app-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.application-desk .app-register-toggle {
+  flex: none;
+}
+
+/* 최근 지원서와 지원서 목록 */
+.application-desk .app-feature {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 18px;
+  padding: clamp(18px, 2.8vw, 34px);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  background: var(--app-surface);
+  box-shadow: var(--shadow-paper);
+}
+
+.application-desk .app-feature-caption {
+  grid-column: 1 / -1;
+  padding-inline-end: 48px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 710;
+}
+
+.application-desk .app-identity {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.application-desk .app-monogram {
+  display: grid;
+  flex: none;
+  width: 42px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: var(--r-control);
+  background: var(--deep-bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 760;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.application-desk .app-feature .app-monogram {
+  width: clamp(56px, 6vw, 76px);
+  border-radius: var(--r-control);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: clamp(20px, 2.5vw, 29px);
+  letter-spacing: -.025em;
+}
+
+.application-desk .app-identity-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  line-height: 1.35;
+}
+
+.application-desk .app-identity-text strong {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+
+.application-desk .app-feature .app-identity-text strong {
+  font-size: clamp(1.375rem, 3vw, 1.875rem);
+  letter-spacing: -.025em;
+}
+
+.application-desk .app-identity-text > span {
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.application-desk .app-feature .app-identity-text > span {
+  font-size: 16px;
+}
+
+.application-desk .app-feature-action {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  align-self: end;
+}
+
+.application-desk .app-feature-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 10px clamp(14px, 2.5vw, 38px);
+}
+
+.application-desk :is(.app-feature-value, .app-row-value) {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 4px;
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.application-desk .app-field-name {
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.application-desk .app-list-section,
+.application-desk .app-archive {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.application-desk :is(.app-list-section h2, .app-archive-toggle) > span {
+  margin-inline-start: 2px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 610;
+  font-variant-numeric: tabular-nums;
+}
+
+.application-desk .app-list { min-width: 0; }
+.application-desk .app-list-labels { display: none; }
+
+.application-desk .app-list > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
+  gap: 14px;
+}
+
+.application-desk .app-row {
+  position: relative;
+  min-width: 0;
+}
+
+/* 올리면 폭과 상관없이 6px 커지고(.lift), 누르면 살짝 눌렸다 튕겨 돌아온다(.press) */
+.application-desk .app-row-main { --press: .99; }
+.application-desk :is(.app-feature, .app-row-main) {
+  transition: transform var(--spring-move-fast), scale 300ms var(--ease-lift), border-color var(--spring-fade);
+}
+.application-desk .app-row-main:active:not(:disabled) { transition-duration: 100ms; transition-timing-function: ease-out; }
+/* 커지는 동안 카드가 층을 만들어 펼친 메뉴가 다음 카드 밑으로 들어간다. 그 카드를 위로 올린다 */
+.application-desk :is(.app-row, .app-feature):is(:hover, :has(.app-actions[open])) { z-index: 3; }
+
+.application-desk .app-row-main {
+  display: grid;
+  grid-template-columns: minmax(0, .65fr) minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  gap: 14px 16px;
+  width: 100%;
+  height: 100%;
+  padding: var(--app-row-padding);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  background: var(--app-surface);
+  box-shadow: var(--shadow-paper);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.application-desk .app-row-main .app-identity {
+  grid-column: 1 / -1;
+  padding-inline-end: 60px;
+}
+
+.application-desk .app-row-main [data-field="progress"] {
+  grid-column: 1 / -1;
+  align-self: end;
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.application-desk :is(.app-row-main:hover:not(:disabled), .app-feature:hover) {
+  border-color: var(--rule-strong);
+}
+
+.application-desk .app-row-arrow {
+  position: absolute;
+  inset-inline-end: calc(var(--app-row-padding) + 39px);
+  top: calc(var(--app-row-padding) + 13px);
+  color: var(--mute);
+}
+
+.application-desk .app-row-main:hover .app-row-arrow { color: var(--accent); }
+
+.application-desk .app-deadline-pill {
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--deep-bg);
+  color: var(--soft);
+  font-weight: 710;
+  font-variant-numeric: tabular-nums;
+}
+
+.application-desk .app-deadline-pill[data-tone="soon"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.application-desk .app-deadline-date {
+  color: var(--soft);
+  font-size: .75rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.application-desk .app-stage-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* 다음에 할 단계 */
+.application-desk .app-stage {
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  background: var(--deep-bg);
+  color: var(--ink);
+  font-size: .8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.application-desk .app-stage[data-step="research"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.application-desk .app-stage[data-step="submit"] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.application-desk .app-progress[data-tone="review"] { color: var(--warn); }
+.application-desk .app-progress:is([data-tone="stored"], [data-tone="waiting"]) { color: var(--soft); }
+.application-desk .app-progress:is([data-tone="writing"], [data-tone="ready"]) { color: var(--accent); }
+
+.application-desk .app-doc-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.application-desk .app-doc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--canvas);
+  color: var(--mute);
+  font-size: .75rem;
+  font-weight: 620;
+}
+
+.application-desk .app-doc-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.application-desk .app-doc-pill:not([data-present])::before {
+  height: 1px;
+  border-radius: 0;
+}
+
+.application-desk .app-doc-pill[data-present="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.application-desk .app-doc-pill[data-present="true"]::before { background: currentColor; }
+
+/* 행별 더보기 */
+.application-desk .app-actions {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: var(--app-row-padding);
+  top: calc(var(--app-row-padding) + 3px);
+}
+
+.application-desk .app-feature .app-actions {
+  inset-inline-end: clamp(18px, 2.8vw, 34px);
+  top: calc(clamp(18px, 2.8vw, 34px) - 7px);
+  translate: none;
+}
+
+.application-desk .app-actions[open] {
+  z-index: 4;
+}
+
+.application-desk .app-actions summary {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  color: var(--soft);
+  list-style: none;
+  cursor: pointer;
+}
+
+.application-desk .app-actions summary::-webkit-details-marker {
+  display: none;
+}
+
+.application-desk .app-actions summary:hover,
+.application-desk .app-actions[open] summary {
+  border-color: var(--rule);
+  background: var(--app-canvas);
+  color: var(--ink);
+}
+
+.application-desk .app-actions-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  display: grid;
+  gap: 2px;
+  width: min(220px, calc(100vw - 48px));
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--app-surface);
+  box-shadow: var(--shadow-float);
+}
+
+.application-desk .app-actions-panel button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--r-control);
+  color: var(--ink);
+  background: transparent;
+  text-align: start;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.application-desk .app-actions-panel button:hover:not(:disabled) {
+  background: var(--app-canvas);
+}
+
+.application-desk .app-actions-panel button:disabled {
+  background: var(--deep-bg);
+  color: var(--faint);
+  border-color: var(--rule);
+  cursor: wait;
+}
+
+.application-desk .app-actions-panel .app-danger,
+.application-desk .app-register-error {
+  color: var(--bad);
+}
+
+.application-desk .app-actions-result {
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.application-desk .app-archive-toggle {
+  justify-self: start;
+}
+
+.application-desk .app-archive-toggle[aria-expanded="true"] > svg:last-child {
+  rotate: 180deg;
+}
+
+.application-desk .app-empty {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 42px 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  background: var(--app-surface);
+  text-align: center;
+}
+
+.application-desk .app-empty svg {
+  color: var(--accent);
+}
+
+.application-desk .app-empty p {
+  color: var(--soft);
+}
+
+/* 결정과 요건 표시 */
+.application-desk .app-signals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.application-desk .app-metric {
+  padding: 2px 9px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  color: var(--soft);
+  font-size: .75rem;
+  font-weight: 640;
+  line-height: 1.65;
+}
+
+/* 보기 전환과 결정 고르기 */
+.application-desk .app-desk-heading > .ei-tabs { margin-inline-end: auto; }
+.application-desk .ei-tabs button { min-height: 34px; }
+.application-desk :is(.app-decision-filter, .ei-picks) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.application-desk :is(.app-decision-filter, .ei-picks) button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 5px 13px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--app-surface);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  color: var(--soft);
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 620;
+  cursor: pointer;
+}
+.application-desk :is(.app-decision-filter, .ei-picks) button:hover:not(:disabled) { color: var(--ink); box-shadow: inset 0 0 0 1px var(--mute); }
+.application-desk :is(.app-decision-filter, .ei-picks) button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--ei-info) 11%, var(--app-surface));
+  box-shadow: inset 0 0 0 1.5px var(--ei-info);
+  color: var(--ink);
+  font-weight: 700;
+}
+.application-desk .ei-picks button:disabled { color: var(--faint); cursor: not-allowed; }
+.application-desk .app-decision-filter span { color: var(--soft); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.application-desk .ei-picks small {
+  overflow: hidden;
+  max-width: 12em;
+  color: inherit;
+  font-size: .75rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 파이프라인 보드 */
+.application-desk .ei-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(248px, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: -2px;
+  padding: 2px 2px 10px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+.application-desk .ei-col {
+  min-width: 0;
+  min-height: 260px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--fill-1);
+  scroll-snap-align: start;
+}
+.application-desk .ei-col h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 11px;
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 680;
+  letter-spacing: -.015em;
+}
+.application-desk .ei-col h2 span {
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+  color: var(--soft);
+  font-size: .75rem;
+  text-align: center;
+}
+.application-desk .ei-col ul { display: grid; gap: 8px; }
+.application-desk .ei-col-empty { padding: 26px 8px; color: var(--mute); font-size: .8125rem; text-align: center; }
+.application-desk .ei-job {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 11px;
+  background: var(--ei-surface);
+  box-shadow: 0 0 0 1px var(--ei-line), 0 1px 2px rgba(15, 23, 42, .05);
+  transition: box-shadow 160ms var(--ease), translate 160ms var(--ei-out);
+}
+.application-desk .ei-job:hover {
+  box-shadow: 0 0 0 1px var(--ei-line-strong), 0 12px 26px -16px rgba(15, 23, 42, .34);
+  translate: 0 -1px;
+}
+.application-desk .ei-job-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.application-desk .ei-job-head strong { min-width: 0; font-size: 1rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.45; overflow-wrap: anywhere; }
+.application-desk .ei-job-role { color: var(--soft); font-size: .8125rem; overflow-wrap: anywhere; }
+.application-desk .ei-job p { margin-top: 3px; font-size: .8125rem; line-height: 1.5; }
+.application-desk .ei-job-fit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--soft);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.application-desk .ei-job-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; }
+.application-desk .pipe-decision {
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 8px;
+  background-color: color-mix(in oklab, var(--ei-tone) 12%, var(--ei-surface));
+  color: var(--ei-tone);
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 660;
+  cursor: pointer;
+}
+.application-desk .pipe-decision:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--ei-tone); }
+.application-desk .pipe-decision:disabled { cursor: wait; }
+.application-desk .pipe-decision option { background: var(--ei-surface); color: var(--ink); }
+.application-desk .app-button.pipe-open { min-height: 32px; padding: 4px 10px; font-size: .8125rem; white-space: nowrap; }
+
+/* 지원처 비교 */
+.application-desk .ei-compare { display: grid; gap: 12px; min-width: 0; }
+.application-desk .ei-compare-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-width: 0; }
+.application-desk .ei-picks { flex: 1 1 320px; }
+.application-desk .ei-compare-count { color: var(--soft); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.application-desk .ei-diff { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; font-size: .875rem; font-weight: 640; cursor: pointer; }
+.application-desk .ei-diff input { width: 17px; height: 17px; margin: 0; accent-color: var(--ei-info); }
+.application-desk .ei-compare-empty { padding: 14px; color: var(--soft); font-size: .875rem; text-align: center; }
+.application-desk .ei-scroll {
+  min-width: 0;
+  max-height: min(76vh, 760px);
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--ei-surface);
+  box-shadow: var(--ei-card-shadow);
+}
+.application-desk .ei-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.application-desk .ei-matrix { --first: 148px; --col: 210px; width: 100%; min-width: calc(var(--first) + var(--cols, 1) * var(--col)); border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.application-desk .ei-matrix :is(th, td) {
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--ei-line);
+  background: var(--ei-surface);
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.application-desk .ei-matrix th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  width: var(--first);
+  border-inline-end: 1px solid var(--ei-line);
+  color: var(--soft);
+  font-size: .8125rem;
+  font-weight: 640;
+}
+.application-desk .ei-matrix thead th { position: sticky; top: 0; z-index: 2; background: var(--ei-raised); }
+.application-desk .ei-matrix thead strong { display: block; font-size: 1rem; font-weight: 720; letter-spacing: -.02em; }
+.application-desk .ei-matrix small { display: block; margin-top: 2px; color: var(--soft); font-size: .75rem; font-weight: 500; }
+.application-desk .ei-matrix tfoot :is(th, td) { position: sticky; bottom: 0; z-index: 2; border-bottom: 0; background: var(--ei-raised); }
+.application-desk .ei-matrix :is(thead, tfoot) th:first-child { z-index: 3; }
+.application-desk .ei-matrix tbody tr:hover > *,
+.application-desk .ei-matrix:has(tbody td:nth-child(2):hover) tbody td:nth-child(2),
+.application-desk .ei-matrix:has(tbody td:nth-child(3):hover) tbody td:nth-child(3),
+.application-desk .ei-matrix:has(tbody td:nth-child(4):hover) tbody td:nth-child(4),
+.application-desk .ei-matrix:has(tbody td:nth-child(5):hover) tbody td:nth-child(5) {
+  background: color-mix(in oklab, var(--ei-info) 6%, var(--ei-surface));
+}
+.application-desk .ei-matrix td .ei-seg { margin-inline-end: 9px; }
+.application-desk .ei-matrix [data-best] .ei-cell-text { font-weight: 740; }
+.application-desk .ei-matrix [data-idle] .ei-cell-text { color: var(--soft); }
+.application-desk .ei-best {
+  display: inline-block;
+  margin-inline-start: 7px;
+  color: var(--ei-ok);
+  font-size: .75rem;
+  font-style: normal;
+  font-weight: 720;
+}
+.application-desk [data-row="deadline"] .ei-best { color: var(--ei-crit); }
+.application-desk .ei-matrix small[data-block="true"] { color: var(--ei-crit); font-weight: 640; }
+.application-desk .ei-matrix small[data-block="true"]::before { content: "▲ "; content: "▲ " / ""; }
+.application-desk .ei-matrix [data-row="position"] .ei-cell-text { font-size: .8125rem; line-height: 1.6; }
+.application-desk .ei-hidden-note :is(th, td) { color: var(--soft); font-size: .8125rem; }
+
+/* 등록 */
+.application-desk .app-register {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(16px, 2.6vw, 30px);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-frame);
+  background: var(--app-surface);
+}
+
+.application-desk :is(.app-register-methods, .app-register-footer) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.application-desk .app-register-methods {
+  justify-self: start;
+  gap: 3px;
+  padding: 4px;
+  border-radius: var(--r-panel);
+  background: var(--app-canvas);
+}
+
+.application-desk .app-register-methods .app-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--soft);
+}
+
+.application-desk .app-register-methods .app-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.application-desk .app-register label {
+  display: block;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 670;
+}
+
+.application-desk .app-register label > span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--soft);
+}
+
+.application-desk .app-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--app-surface);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.application-desk textarea.app-input {
+  resize: vertical;
+}
+
+.application-desk .app-input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.application-desk .app-register-notes > summary {
+  display: flex;
+  width: fit-content;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.application-desk .app-register-notes > summary::-webkit-details-marker { display: none; }
+.application-desk .app-register-notes > summary > svg { flex: none; rotate: -90deg; }
+.application-desk .app-register-notes[open] > summary > svg { rotate: none; }
+.application-desk .app-register-notes em { color: var(--accent); font-size: 13px; font-style: normal; }
+
+.application-desk .app-register-role {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.application-desk .app-button.app-subtle-button {
+  min-height: 22px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.application-desk .app-register-link-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 148px) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.application-desk .app-register-meta-fields,
+.application-desk .app-register-body-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(164px, 100%), 1fr));
+  gap: 12px;
+}
+
+.application-desk .app-register-body-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+
+.application-desk .app-register-footer {
+  justify-content: flex-end;
+}
+
+.application-desk .app-register-footer .app-register-level {
+  margin-inline-end: auto;
+}
+
+.application-desk :is(.app-register-note, .app-register-notice, .app-register-error) {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.application-desk :is(.app-register-notice, .app-register-error, .app-register-progress) {
+  padding: 10px 13px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-control);
+  background: var(--app-canvas);
+}
+
+.application-desk .app-register-error {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.application-desk .app-register-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.application-desk .app-register-progress strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.application-desk .app-register-images {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+}
+
+.application-desk .app-register-images .app-subtle-button {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+/* 지원서 상세 */
+.application-frame {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: none;
+}
+
+.application-frame .app-detail-bar {
+  display: grid;
+  position: relative;
+  z-index: 21;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  min-height: 60px;
+  padding: 7px clamp(12px, 2vw, 28px);
+  border-bottom: 1px solid var(--rule);
+  background: none;
+}
+
+/* 4단계 스테퍼: 유리 한 줄 안에서 지금 단계의 알약이 미끄러진다 */
+.application-frame .guide-stepper {
+  --r: var(--r-pill);
+  --_shadow: 0 2px 12px rgba(15, 23, 42, .08);
+  min-width: 0;
+  padding: 4px;
+}
+
+.application-frame .guide-stepper ol {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.application-frame .guide-stepper ol::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  left: 0;
+  width: 25%;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  box-shadow: var(--specular), 0 0 0 .5px var(--rule-strong), 0 2px 8px rgba(15, 23, 42, .1);
+  transform: translateX(calc(var(--step-idx, 0) * 100%));
+  transition: transform var(--spring-calm-fast);
+}
+
+:root[data-theme="tomoshibi"] .application-frame .guide-stepper ol::before {
+  background: var(--fill-3);
+  box-shadow: var(--specular);
+}
+
+.application-frame .guide-stepper button {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.018em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.application-frame .guide-stepper button:hover { color: var(--ink); }
+.application-frame .guide-stepper button[aria-current] { color: var(--ink); font-weight: 700; }
+
+.application-frame .guide-stepper i {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--fill-2);
+  color: var(--soft);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+
+.application-frame .guide-stepper [aria-current] i { background: var(--ink); color: var(--bg); }
+.application-frame .guide-stepper [data-done="true"] i { background: var(--accent); color: var(--accent-ink); }
+
+/* 집중해서 쓰는 동안에는 서류 줄과 함께 물러난다 */
+.application-frame:has(.compose-room[data-focus="true"]) .app-detail-bar:not(:hover, :focus-within) { opacity: .4; }
+@media (hover: none) { .application-frame:has(.compose-room[data-focus="true"]) .app-detail-bar:not(:hover, :focus-within) { opacity: .72; } }
+
+.application-frame .app-detail-identity,
+.application-frame .app-detail-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+
+.application-frame .app-detail-name {
+  min-height: 36px;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--rule);
+}
+
+.application-frame .app-detail-name > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.application-frame .app-detail-name strong {
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.application-frame .app-detail-name span {
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.application-frame .app-detail-identity > :is(.app-detail-back, .focus-lp-compact) {
+  flex: none;
+}
+
+.application-frame .app-button.app-detail-back {
+  min-height: 36px;
+  padding-inline: 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--soft);
+}
+
+.application-frame .app-detail-identity .focus-lp-trigger {
+  min-height: 32px;
+  border-radius: var(--r-control);
+  font-size: 12.5px;
+}
+
+.application-frame .app-detail-content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.application-frame .app-detail-content:is([data-step="dashboard"], [data-step="match"]) {
+  overflow: auto;
+}
+.application-frame .app-detail-content:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (max-width: 1080px) {
+  .application-frame .app-detail-bar { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+}
+
+@media (max-width: 780px) {
+  .application-desk .app-desk-inner {
+    gap: 18px;
+  }
+
+  .application-frame .app-detail-identity,
+  .application-frame .app-detail-name {
+    gap: 6px;
+  }
+
+  .application-frame .app-detail-name {
+    padding-inline-start: 8px;
+  }
+}
+
+@media (max-width: 780px) {
+  .application-desk .app-desk-heading { flex-wrap: wrap; justify-content: space-between; }
+  .application-desk .app-desk-heading > .ei-tabs { order: 3; }
+  .application-desk .ei-matrix { --first: 96px; --col: 190px; }
+  .application-desk .ei-matrix :is(th, td) { padding: 11px 13px; }
+  .application-desk :is(.app-decision-filter button, .ei-picks button, .ei-tabs button, .pipe-decision, .ei-diff, .app-button.pipe-open) { min-height: 40px; }
+}
+
+@media (max-width: 560px) {
+  .application-desk .app-feature {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .application-desk .app-feature-action {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+
+  .application-desk .app-register-toggle {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+
+  .application-desk .app-register-methods .app-button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+
+  .application-desk .app-register-link-fields {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .application-desk .app-register-link-fields > label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* 좁으면 지금 단계만 이름을 보이고 나머지는 번호로 남긴다. 이름은 화면 읽기에 그대로 읽힌다 */
+  .application-frame .guide-stepper ol { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; justify-content: stretch; }
+  .application-frame .guide-stepper ol::before { display: none; }
+  .application-frame .guide-stepper button { min-height: 44px; padding-inline: 10px; }
+  .application-frame .guide-stepper button[aria-current] { background: var(--fill-2); }
+  .application-frame .guide-stepper button:not([aria-current]) .guide-step-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  .application-frame .app-detail-identity {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .application-frame .app-detail-name {
+    display: grid;
+    align-content: center;
+    gap: 0;
+    line-height: 1.2;
+  }
+
+  .application-frame .app-detail-name span {
+    font-size: 12px;
+  }
+
+
+
+
+}
+
+@media (max-width: 360px) {
+  .application-desk .app-register-methods .app-button > svg {
+    display: none;
+  }
+
+  .application-desk .app-desk-inner {
+    --app-gutter: 12px;
+  }
+
+  .application-frame .app-detail-back span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.application-desk, .application-frame) {
+    scroll-behavior: auto;
+  }
+  .application-desk .ei-board { scroll-behavior: auto; }
+  .application-desk .ei-job:hover { translate: none; }
+  .application-desk :is(.app-button.app-primary, .app-feature, .app-row-main, .ei-job),
+  .application-frame .guide-stepper ol::before { transition: none; }
+  .application-desk :is(.app-button.app-primary, .app-feature, .app-row-main):is(:hover, :active) { transform: none; }
+}

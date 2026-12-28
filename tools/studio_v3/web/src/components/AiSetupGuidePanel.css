@@ -30,6 +30,7 @@
   font-size: 12px;
   font-weight: 700;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -62,6 +63,7 @@
 .ai-agent-card {
   padding: 10px 12px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   text-align: left;
@@ -77,7 +79,7 @@
 }
 
 .ai-agent-card.is-selected {
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--accent);
   background: var(--accent-soft);
 }
 
@@ -139,6 +141,7 @@
 .ai-guide-card {
   padding: 11px 13px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   display: flex;
   flex-direction: column;
@@ -169,6 +172,7 @@
 .ai-setup-os-tabs {
   display: inline-flex;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
 }
 
@@ -209,6 +213,7 @@
 .ai-guide-login-box {
   padding: 8px 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -235,6 +240,7 @@
   display: inline-block;
   padding: 1px 6px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -260,6 +266,7 @@
   font-size: 12px;
   font-weight: 700;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;

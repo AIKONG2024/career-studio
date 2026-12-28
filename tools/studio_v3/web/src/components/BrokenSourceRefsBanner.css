@@ -6,7 +6,8 @@
 
 .broken-ref-card {
   padding: 9px 10px;
-  border: 1.5px solid var(--bad);
+  border: 1px solid var(--bad);
+  border-radius: var(--r-chip);
   background: var(--bad-soft);
   color: var(--ink);
   display: flex;
@@ -60,6 +61,7 @@
   padding: 3px 7px;
   font-size: max(12px, 0.8rem);
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
 }
@@ -73,6 +75,7 @@
   font-size: max(12px, 0.8rem);
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;

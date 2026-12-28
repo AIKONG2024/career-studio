@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { Activity } from './motion/Activity';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { req } from '../api';
+import { BackupRestorePanel } from './BackupRestorePanel';
 import './BackupSettingsSection.css';
 
 interface BackupPlace {
@@ -49,6 +51,7 @@ interface BackupLast {
 
 interface BackupStatusResp {
   practice: boolean;
+  paused?: string | null;
   running: boolean;
   every_hours: number;
   due: boolean;
@@ -60,6 +63,9 @@ interface BackupStatusResp {
 interface Props {
   open: boolean;
   onNotify: (msg: string, isErr?: boolean) => void;
+  openRestore?: boolean;
+  /** 내 자료 폴더가 동기화 폴더 안이면 그 이름. 확실하지 않으면 비어 있다. */
+  sync?: string | null;
 }
 
 function formatBytes(n: number): string {
@@ -85,8 +91,9 @@ function formatTime(iso: string | null): string {
   }
 }
 
-export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
+export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify, openRestore, sync }) => {
   const [status, setStatus] = useState<BackupStatusResp | null>(null);
+  const inFlight = useRef(false);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -95,6 +102,8 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setLoading(true);
     setErr(null);
     try {
@@ -103,6 +112,7 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
     } catch (e: any) {
       setErr(e?.message || '백업 상태를 불러오지 못했어요.');
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   }, []);
@@ -121,6 +131,8 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
       setFormErr('백업할 폴더 경로를 입력해 주세요.');
       return;
     }
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(`add:${trimmed}`);
     setFormErr(null);
     try {
@@ -133,11 +145,14 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
       setFormErr(msg);
       onNotify(msg, true);
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };
 
   const removePlace = async (place: BackupPlace) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(`rm:${place.place}`);
     setFormErr(null);
     try {
@@ -150,12 +165,14 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
       setFormErr(msg);
       onNotify(msg, true);
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };
 
   const runBackupNow = async () => {
-    if (!status || status.places.length === 0) return;
+    if (inFlight.current || !status || status.places.length === 0) return;
+    inFlight.current = true;
     setBusy('run');
     setFormErr(null);
     try {
@@ -177,6 +194,7 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
       setFormErr(msg);
       onNotify(msg, true);
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };
@@ -197,19 +215,21 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
             type="button"
             className="backup-btn"
             disabled={loading || Boolean(busy)}
+            aria-busy={loading}
             onClick={() => void load()}
           >
-            <RefreshCw size={12} aria-hidden="true" />
-            <span>새로고침</span>
+            {loading && status ? <Activity variant="button" label="백업 상태 읽는 중"/>
+              : <><RefreshCw size={12} aria-hidden="true" /><span>새로고침</span></>}
           </button>
           <button
             type="button"
             className="backup-btn is-primary"
             disabled={loading || Boolean(busy) || places.length === 0}
+            aria-busy={busy === 'run'}
             onClick={() => void runBackupNow()}
           >
-            <Play size={12} aria-hidden="true" />
-            <span>{busy === 'run' ? '백업하는 중…' : '지금 백업'}</span>
+            {busy === 'run' ? <Activity variant="button" label="백업 파일 만드는 중"/>
+              : <><Play size={12} aria-hidden="true" /><span>지금 백업</span></>}
           </button>
         </div>
       </div>
@@ -217,6 +237,19 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
       <p className="backup-hint">
         자동 백업은 프로그램이 켜져 있는 동안 {everyHours}시간마다 내 경험 · 서류 · 설정을 zip 파일로 저장해요. 남의 합격 글과 기업 조사 원문은 담지 않아요.
       </p>
+
+      {sync && (
+        <p className="backup-hint">
+          내 자료 폴더가 {sync} 동기화 폴더 안에 있어요. 켜 둔 채 동기화되면 자료가 깨질 수 있으니, 백업 자리를 따로 정해 두세요.
+        </p>
+      )}
+
+      {status?.paused && (
+        <div className="backup-note" role="status">
+          <Info size={14} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+          <span>{status.paused}</span>
+        </div>
+      )}
 
       {status?.practice && (
         <div className="backup-note" role="status">
@@ -226,7 +259,7 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
       )}
 
       {loading && !status ? (
-        <div className="backup-empty">백업 상태를 불러오는 중이에요…</div>
+        <div className="backup-empty"><Activity label="백업 상태 읽는 중"/></div>
       ) : err ? (
         <div className="backup-err" role="alert">
           <span>{err}</span>
@@ -300,9 +333,10 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
                             type="button"
                             className="backup-btn is-danger-solid"
                             disabled={Boolean(busy)}
+                            aria-busy={busy === `rm:${p.place}`}
                             onClick={() => void removePlace(p)}
                           >
-                            {busy === `rm:${p.place}` ? '빼는 중…' : '빼기 확인'}
+                            {busy === `rm:${p.place}` ? <Activity variant="button" label="백업 자리 빼는 중"/> : '빼기 확인'}
                           </button>
                         </div>
                       </div>
@@ -328,10 +362,11 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
                         type="button"
                         className="backup-btn"
                         disabled={Boolean(busy)}
+                        aria-busy={busy === `add:${c.path}`}
                         onClick={() => void addPlace(c.path, c.label)}
                       >
-                        <FolderPlus size={12} aria-hidden="true" />
-                        <span>{busy === `add:${c.path}` ? '추가 중…' : '이 곳으로 추가'}</span>
+                        {busy === `add:${c.path}` ? <Activity variant="button" label="백업 자리 추가 중"/>
+                          : <><FolderPlus size={12} aria-hidden="true" /><span>이 곳으로 추가</span></>}
                       </button>
                     </div>
                   </li>
@@ -365,11 +400,12 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
               <button
                 type="button"
                 className="backup-btn"
+                aria-busy={busy === `add:${customPath.trim()}`}
                 disabled={Boolean(busy) || !customPath.trim()}
                 onClick={() => void addPlace(customPath)}
               >
                 <FolderPlus size={12} aria-hidden="true" />
-                <span>{busy?.startsWith('add:') ? '추가 중…' : '자리 추가'}</span>
+                <span>{busy === `add:${customPath.trim()}` ? <Activity variant="button" label="백업 자리 추가 중"/> : '자리 추가'}</span>
               </button>
             </div>
             {formErr && (
@@ -405,6 +441,8 @@ export const BackupSettingsSection: React.FC<Props> = ({ open, onNotify }) => {
           )}
         </>
       )}
+
+      {open && <BackupRestorePanel autoOpen={openRestore} />}
     </section>
   );
 };

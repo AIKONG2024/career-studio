@@ -1,5 +1,6 @@
 .acc-chk-wrap {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
 }
 
@@ -47,6 +48,7 @@
   gap: 4px;
   padding: 1px 7px;
   border: 1px solid var(--warn);
+  border-radius: var(--r-chip);
   background: var(--warn-soft);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -72,6 +74,7 @@
   margin-top: 8px;
   padding: 7px 10px;
   border: 1px solid var(--warn);
+  border-radius: var(--r-chip);
   background: var(--warn-soft);
   color: var(--ink);
   font-size: max(12px, 0.82rem);

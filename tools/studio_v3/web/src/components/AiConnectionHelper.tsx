@@ -1,3 +1,4 @@
+import { Activity } from './motion/Activity';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -45,12 +46,16 @@ export const AiConnectionHelper: React.FC<Props> = ({
   } | null>(null);
   const [modalMsg, setModalMsg] = useState<string | null>(null);
   const [modalSwitching, setModalSwitching] = useState(false);
+  const installedCheck = useRef(false);
+  const switchingAgent = useRef(false);
+  const modalVersion = useRef(0);
 
   const modalBoxRef = useRef<HTMLDivElement>(null);
   const primaryBtnRef = useRef<HTMLButtonElement>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
 
   const closeModal = useCallback((recovered: boolean) => {
+    modalVersion.current++;
     setModalMsg(null);
     setModalReq((cur) => {
       if (cur) cur.resolve(recovered);
@@ -62,6 +67,7 @@ export const AiConnectionHelper: React.FC<Props> = ({
     setMissingAgentHandler(
       (info) =>
         new Promise<boolean>((resolve) => {
+          modalVersion.current++;
           setModalMsg(null);
           if (info.platform) setPlatform(info.platform);
           setModalReq((cur) => {
@@ -140,7 +146,9 @@ export const AiConnectionHelper: React.FC<Props> = ({
   const selectedMissing = !loading && Boolean(selectedAgentInfo && !selectedAgentInfo.installed);
 
   const handleRefresh = async (fromModal = false) => {
-    if (refreshing) return;
+    if (installedCheck.current) return;
+    installedCheck.current = true;
+    const version = modalVersion.current;
     setRefreshing(true);
     setModalMsg(null);
     try {
@@ -150,6 +158,7 @@ export const AiConnectionHelper: React.FC<Props> = ({
       onAgentsChange(next);
       const foundCount = next.filter((a) => a.installed).length;
       if (fromModal && modalReq) {
+        if (version !== modalVersion.current) return;
         const matched = next.find((a) => a.id === modalReq.info.agent_id && a.installed);
         if (matched) {
           onNotify(`${matched.name}를 찾았어요. 바로 이어서 진행할게요.`);
@@ -170,26 +179,30 @@ export const AiConnectionHelper: React.FC<Props> = ({
       }
     } catch {
       const errMsg = 'AI 설치 상태를 다시 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
-      if (fromModal) setModalMsg(errMsg);
+      if (fromModal) { if (version === modalVersion.current) setModalMsg(errMsg); }
       else onNotify(errMsg, true);
     } finally {
+      installedCheck.current = false;
       setRefreshing(false);
     }
   };
 
   const handleQuickSwitch = async (targetAgent: { id: string; name: string }, fromModal = false) => {
-    if (modalSwitching) return;
+    if (switchingAgent.current) return;
+    switchingAgent.current = true;
+    const version = modalVersion.current;
     setModalSwitching(true);
     try {
       const saved = await api.saveSettings({ agent: targetAgent.id });
       onSettingsChange(saved);
       onNotify(`${targetAgent.name}로 바꿨어요.`);
-      if (fromModal) {
+      if (fromModal && version === modalVersion.current) {
         closeModal(true);
       }
     } catch {
       onNotify('AI 설정을 바꾸지 못했어요. 설정 창에서 다시 골라 주세요.', true);
     } finally {
+      switchingAgent.current = false;
       setModalSwitching(false);
     }
   };
@@ -245,19 +258,21 @@ export const AiConnectionHelper: React.FC<Props> = ({
                   type="button"
                   className="ai-first-btn is-accent"
                   disabled={modalSwitching}
+                  aria-busy={modalSwitching}
                   onClick={() => void handleQuickSwitch(installedList[0], false)}
                 >
-                  {installedList[0].name}로 바로 쓰기
+                  {modalSwitching ? <Activity variant="button" label="AI 설정 바꾸는 중"/> : installedList[0].name + '로 바로 쓰기'}
                 </button>
               )}
               <button
                 type="button"
                 className="ai-first-btn"
                 disabled={refreshing}
+                aria-busy={refreshing}
                 onClick={() => void handleRefresh(false)}
               >
-                <RefreshCw size={12} className={refreshing ? 'ai-spin' : ''} aria-hidden="true" />
-                {refreshing ? '찾는 중…' : '다시 찾기'}
+                {refreshing ? <Activity variant="button" label="설치된 AI 찾는 중"/>
+                  : <><RefreshCw size={12} aria-hidden="true" /> 다시 찾기</>}
               </button>
               <button
                 type="button"
@@ -283,7 +298,7 @@ export const AiConnectionHelper: React.FC<Props> = ({
           </div>
 
           <p className="ai-first-banner-sub">
-            AI가 없어도 경험 정리와 자소서 · 이력서 · 포트폴리오를 손으로 직접 쓰고 저장할 수 있어요.
+            AI가 없어도 경험을 정리하고 다섯 종류의 지원 서류를 직접 작성해 저장할 수 있어요.
           </p>
 
           {guideOpen && (
@@ -352,9 +367,10 @@ export const AiConnectionHelper: React.FC<Props> = ({
                     type="button"
                     className="ai-first-btn is-accent"
                     disabled={modalSwitching}
+                    aria-busy={modalSwitching}
                     onClick={() => void handleQuickSwitch(modalAlts[0], true)}
                   >
-                    {modalAlts[0].name}로 바꾸고 계속하기
+                    {modalSwitching ? <Activity variant="button" label="AI 설정 바꾸는 중"/> : modalAlts[0].name + '로 바꾸고 계속하기'}
                   </button>
                 </div>
               )}
@@ -372,10 +388,11 @@ export const AiConnectionHelper: React.FC<Props> = ({
                 type="button"
                 className="ai-first-btn"
                 disabled={refreshing}
+                aria-busy={refreshing}
                 onClick={() => void handleRefresh(true)}
               >
-                <RefreshCw size={12} className={refreshing ? 'ai-spin' : ''} aria-hidden="true" />
-                {refreshing ? '찾는 중…' : '다시 찾기'}
+                {refreshing ? <Activity variant="button" label="설치된 AI 찾는 중"/>
+                  : <><RefreshCw size={12} aria-hidden="true" /> 다시 찾기</>}
               </button>
               <button
                 type="button"

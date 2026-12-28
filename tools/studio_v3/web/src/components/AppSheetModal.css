@@ -15,6 +15,7 @@
   font-size: max(12px, 0.82rem);
   font-weight: 600;
   border: 1px solid var(--line);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -40,13 +41,14 @@
   background: var(--bad-soft);
   color: var(--bad);
   border: 1px solid var(--bad);
+  border-radius: var(--r-chip);
 }
 
 .appsheet-backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(12, 11, 10, 0.58);
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -56,10 +58,7 @@
 .appsheet-dialog {
   width: min(920px, 100%);
   max-height: calc(100vh - 40px);
-  background: var(--bg);
   color: var(--ink);
-  border: 1.5px solid var(--line);
-  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -122,6 +121,7 @@
   font-size: max(12px, 0.86rem);
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -166,6 +166,7 @@
   font-size: max(12px, 0.8rem);
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
 }
@@ -201,6 +202,7 @@
 .appsheet-notice {
   padding: 10px 14px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   font-size: max(12px, 0.86rem);
   line-height: 1.5;
@@ -248,6 +250,7 @@
 
 .appsheet-card {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 14px 16px;
   display: flex;
@@ -311,10 +314,12 @@
 }
 
 .appsheet-q-text {
+  font-variant-ligatures: none;
   margin: 0;
   padding: 10px 12px;
   background: var(--soft-bg);
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   font-size: 0.9rem;
   line-height: 1.65;
   color: var(--ink);
@@ -328,6 +333,7 @@
   padding: 10px 12px;
   background: var(--soft-bg);
   border: 1px dashed var(--rule-strong);
+  border-radius: var(--r-chip);
   font-size: max(12px, 0.86rem);
   color: var(--mute);
 }

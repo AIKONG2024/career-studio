@@ -38,6 +38,7 @@
 .backup-note {
   padding: 8px 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-size: 12px;
@@ -50,6 +51,7 @@
 .backup-empty {
   padding: 10px 12px;
   border: 1px dashed var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   font-size: 12.5px;
   color: var(--ink);
@@ -59,6 +61,7 @@
 .backup-err {
   padding: 10px 12px;
   border: 1px solid var(--bad);
+  border-radius: var(--r-chip);
   background: var(--bad-soft);
   color: var(--ink);
   font-size: 12.5px;
@@ -74,6 +77,7 @@
   padding: 0;
   list-style: none;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
 }
 
@@ -140,6 +144,7 @@
   gap: 4px;
   padding: 1px 7px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-size: 12px;
@@ -161,6 +166,7 @@
 .backup-confirm {
   padding: 8px 10px;
   border: 1px solid var(--bad);
+  border-radius: var(--r-chip);
   background: var(--bad-soft);
   color: var(--ink);
   font-size: 12px;
@@ -216,6 +222,7 @@
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-size: 12px;
@@ -261,6 +268,7 @@
 .backup-last {
   padding: 8px 10px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   font-size: 12px;
   color: var(--ink);
@@ -274,4 +282,136 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* 백업에서 되돌리기 */
+.backup-restore {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.backup-restore-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.backup-restore .backup-btn {
+  min-height: 28px;
+}
+
+.backup-restore-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.backup-restore-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.backup-restore-row.is-picked {
+  background: var(--soft-bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.backup-restore-picked,
+.backup-done {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
+  background: var(--soft-bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.backup-compare {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.backup-compare dt {
+  font-weight: 800;
+}
+
+.backup-compare dd {
+  margin: 0;
+}
+
+.backup-done-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--scrim);
+}
+
+.backup-done {
+  max-width: 420px;
+  background: var(--bg);
+}
+
+/* 자료 파일이 깨졌을 때 첫 화면의 알림 */
+.damaged-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(760px, calc(100% - 32px));
+  margin: 16px auto;
+  padding: 16px;
+  border: 2px solid var(--bad);
+  border-radius: var(--r-chip);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.damaged-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.damaged-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.damaged-close {
+  min-height: 28px;
+}
+
+/* 다른 창이 되돌려 새로 읽었을 때. 저장하지 못한 글을 보여 준다 */
+.damaged-banner.restored-elsewhere {
+  border: 1px solid var(--ink);
+}
+
+.restored-typed {
+  max-height: 9em;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
 }

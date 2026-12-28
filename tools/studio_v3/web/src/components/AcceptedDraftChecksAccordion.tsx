@@ -1,71 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, ChevronDown, ChevronRight, ClipboardCheck } from 'lucide-react';
-import type { ChatMessage } from '../types';
-import type { DraftChecksResult } from '../types_decisions';
-import type { StyleCheckResult } from '../types_style_types';
+import { acceptedDraftChecksAreStale } from '../utils/acceptedDraftChecks';
+import type { AcceptedDraftChecksSnapshot } from '../utils/acceptedDraftChecks';
 import { DraftChecksPanel } from './DraftChecksPanel';
 import './AcceptedDraftChecksAccordion.css';
 
-export interface AcceptedDraftChecksSnapshot {
-  checks?: DraftChecksResult | null;
-  styleCheck?: StyleCheckResult | null;
-  acceptedText: string;
-  wasEditedOnAccept?: boolean;
-}
-
-/**
- * 대화 기록(messages)에서 가장 최근에 '받기' 또는 '고쳐서 받기'한 자소서 초안의
- * 쓴 뒤의 물음(decision_checks)과 겉모양 참고(style_check)를 꺼낸다.
- */
-export function extractLastAcceptedDraftChecks(
-  messages: ChatMessage[]
-): AcceptedDraftChecksSnapshot | null {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i];
-    const patches = Array.isArray(m?.patches) ? m.patches : [];
-    for (let j = patches.length - 1; j >= 0; j--) {
-      const p = patches[j];
-      if (!p || (p.proposal_status !== 'accepted' && p.proposal_status !== 'edited')) continue;
-      const wasEdited = p.proposal_status === 'edited';
-      if (p.kind === 'v3-cover-draft' && p.data) {
-        const dc = p.data.decision_checks || null;
-        const sc = p.data.style_check || null;
-        if (dc || sc) {
-          return {
-            checks: dc,
-            styleCheck: sc,
-            acceptedText: String(p.data.text || ''),
-            wasEditedOnAccept: wasEdited,
-          };
-        }
-      }
-      if (p.kind === 'v3-cover-compare' && p.data?.slots) {
-        const slotKey = (p as any).choice === 'b' ? 'b' : 'a';
-        const slot = p.data.slots[slotKey];
-        if (slot && (slot.decision_checks || slot.style_check)) {
-          return {
-            checks: slot.decision_checks || null,
-            styleCheck: slot.style_check || null,
-            acceptedText: String(slot.text || ''),
-            wasEditedOnAccept: wasEdited,
-          };
-        }
-      }
-      if (p.kind === 'v3-cover-ab' && p.data) {
-        const variant = (p as any).choice === 'b' ? p.data.variant_b : p.data.variant_a;
-        if (variant && (variant.decision_checks || variant.style_check)) {
-          return {
-            checks: variant.decision_checks || null,
-            styleCheck: variant.style_check || null,
-            acceptedText: String(variant.text || ''),
-            wasEditedOnAccept: wasEdited,
-          };
-        }
-      }
-    }
-  }
-  return null;
-}
+export { extractLastAcceptedDraftChecks } from '../utils/acceptedDraftChecks';
+export type { AcceptedDraftChecksSnapshot } from '../utils/acceptedDraftChecks';
 
 interface Props {
   outputId: string;
@@ -91,10 +32,7 @@ export const AcceptedDraftChecksAccordion: React.FC<Props> = ({
   if (!snapshot || (!snapshot.checks && !snapshot.styleCheck)) return null;
 
   const itemCount = snapshot.checks?.items?.length || 0;
-  const isModified = Boolean(
-    snapshot.wasEditedOnAccept ||
-      (snapshot.acceptedText && currentText.trim() !== snapshot.acceptedText.trim())
-  );
+  const isModified = acceptedDraftChecksAreStale(snapshot, currentText);
 
   return (
     <section
@@ -116,7 +54,7 @@ export const AcceptedDraftChecksAccordion: React.FC<Props> = ({
           <ClipboardCheck size={14} aria-hidden="true" />
           <span className="acc-chk-title">
             {itemCount > 0
-              ? `마지막으로 받은 초안의 쓴 뒤의 물음 (${itemCount}가지)`
+              ? `받은 초안 점검 질문 (${itemCount}가지)`
               : '마지막으로 받은 초안의 겉모양 참고'}
           </span>
           {isModified && (
@@ -137,7 +75,7 @@ export const AcceptedDraftChecksAccordion: React.FC<Props> = ({
               <span>받았을 때의 답이에요. 고친 글과 다를 수 있어요.</span>
             </div>
           )}
-          <DraftChecksPanel checks={snapshot.checks} styleCheck={snapshot.styleCheck} />
+          <DraftChecksPanel embedded checks={snapshot.checks} styleCheck={snapshot.styleCheck} />
         </div>
       )}
     </section>

@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react';
 import type { ChatMessage, ChatPatch } from '../types';
+import { hasShortcutModeOpts } from '../utils/streamAbortStore';
 
 export interface AiReplyIssue {
   kind: 'v3-incomplete-reply' | 'v3-broken-patch';
   message: string;
   detail?: string;
   rawText?: string;
+  plainDraft?: boolean;
   retryMessage?: string;
+  asked?: Record<string, any>; // 단추로 부탁한 방식. 다시 부탁할 때 함께 보내요
 }
 
 export function extractAiReplyIssue(patches?: ChatPatch[] | null): AiReplyIssue | null {
@@ -21,6 +24,7 @@ export function extractAiReplyIssue(patches?: ChatPatch[] | null): AiReplyIssue 
       detail: d.detail || '',
       rawText: String(d.partial_text || '').trim(),
       retryMessage: String(d.retry_message || '').trim(),
+      asked: d.retry_opts,
     };
   }
   const brk = patches.find((p) => p?.kind === 'v3-broken-patch');
@@ -31,7 +35,9 @@ export function extractAiReplyIssue(patches?: ChatPatch[] | null): AiReplyIssue 
       message: d.message || '초안의 모양이 깨져서 카드로 만들지 못했어요.',
       detail: d.detail || '',
       rawText: String(d.raw_text || '').trim(),
+      plainDraft: d.reason === 'plain_draft',
       retryMessage: String(d.retry_message || '').trim(),
+      asked: d.retry_opts,
     };
   }
   return null;
@@ -40,7 +46,8 @@ export function extractAiReplyIssue(patches?: ChatPatch[] | null): AiReplyIssue 
 export function makeLocalIncompleteMessage(
   retryMessage: string,
   partialText: string,
-  detail?: string
+  detail?: string,
+  asked?: Record<string, any>
 ): ChatMessage {
   return {
     id: `inc-${Date.now()}`,
@@ -55,6 +62,7 @@ export function makeLocalIncompleteMessage(
           detail: detail || '',
           partial_text: (partialText || '').trim(),
           retry_message: (retryMessage || '').trim(),
+          ...(asked ? { retry_opts: asked } : {}),
         },
       },
     ],
@@ -63,7 +71,8 @@ export function makeLocalIncompleteMessage(
 
 interface Props {
   issue: AiReplyIssue;
-  onRetry?: (retryMsg: string) => void;
+  onRetry?: (retryMsg: string, asked?: Record<string, any>) => void;
+  onRestoreToInput?: (retryMsg: string, asked?: Record<string, any>) => void;
   fallbackRetryMessage?: string;
   disabled?: boolean;
 }
@@ -71,6 +80,7 @@ interface Props {
 export const BrokenAiReply: React.FC<Props> = ({
   issue,
   onRetry,
+  onRestoreToInput,
   fallbackRetryMessage = '',
   disabled = false,
 }) => {
@@ -78,7 +88,7 @@ export const BrokenAiReply: React.FC<Props> = ({
   const isIncomplete = issue.kind === 'v3-incomplete-reply';
   const heading = isIncomplete
     ? 'AI가 답을 끝내지 못했어요'
-    : '초안의 모양이 깨져서 카드로 만들지 못했어요';
+    : issue.message || '초안의 모양이 깨져서 카드로 만들지 못했어요';
   const toggleLabel = isIncomplete
     ? expanded
       ? '끊긴 답 접기'
@@ -134,10 +144,20 @@ export const BrokenAiReply: React.FC<Props> = ({
           <button
             type="button"
             className="btn sm solid"
-            disabled={disabled}
-            onClick={() => onRetry(retryText)}
+            disabled={disabled || !retryText}
+            onClick={() => onRetry(retryText, issue.asked)}
           >
-            <RotateCcw size={12} /> 다시 부탁하기
+            <RotateCcw size={12} /> {issue.plainDraft ? '카드로 다시 부탁하기' : '다시 부탁하기'}
+          </button>
+        )}
+        {onRestoreToInput && retryText && !hasShortcutModeOpts(issue.asked) && (
+          <button
+            type="button"
+            className="btn sm"
+            disabled={disabled}
+            onClick={() => onRestoreToInput(retryText, issue.asked)}
+          >
+            입력칸에 불러오기
           </button>
         )}
         {issue.rawText && (
