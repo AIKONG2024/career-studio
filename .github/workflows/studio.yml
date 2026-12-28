@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -36,24 +36,27 @@ jobs:
         run: |
           git rev-parse 'HEAD^{tree}'
           git -c core.quotepath=false ls-tree -r -t HEAD
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v4
+          python-version: '3.14'     # 묶음에 넣는 판
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '22'
-      - name: Compile and test
+      - name: Build web UI and update package
         run: |
           npm --prefix tools/studio_v3/web ci
           npm --prefix tools/studio_v3/web run build
+          # 전체 단위 시험은 올리기 전에 비공개 저장소와 주인의 컴퓨터에서 끝낸다. 여기서는 배포 시험만 한다
           python -m unittest discover -s tools/release/tests
           python tools/release/make_update.py --out dist/publish
+          # 바뀐 것의 기록에 이 판의 절이 없으면 여기서 멈춘다
+          python tools/release/notes.py body "$(jq -r .version dist/publish/studio.json)" > dist/publish/notes.md
       - name: Build clean installation packages
         run: |
           python tools/release/build.py --target all --out dist/install
           cp "dist/install/커리어 스튜디오 (Mac).zip" dist/publish/Studio-Mac.zip
           cp "dist/install/커리어 스튜디오 (Windows).zip" dist/publish/Studio-Windows.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: studio
           path: dist/publish/
@@ -61,12 +64,82 @@ jobs:
           compression-level: 0
           retention-days: 5
 
+  # 내보낼 바로 그 ZIP 을 처음부터 끝까지 써 본다
+  bundle:
+    needs: test-and-build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            package: Studio-Windows.zip
+          - os: macos-latest
+            package: Studio-Mac.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: studio
+          path: release
+      - name: Use the package end to end
+        run: python tools/ci/dist_smoke.py "release/${{ matrix.package }}" --work "${{ runner.temp }}/bundle" --out results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: gate-bundle-${{ matrix.os }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # 이미 공개한 판마다에서 앱 안의 업데이트로 올려 본다(목록: tools/ci/published_releases.json)
+  upgrade:
+    needs: test-and-build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: studio
+          path: release
+      - name: Update from every published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/ci/upgrade_from_published.py --release release --work "${{ runner.temp }}/upgrade" --out results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: gate-upgrade-${{ matrix.os }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 7
+
   windows-smoke:
     needs: test-and-build
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: studio
       - name: Open and close the packaged Windows app
@@ -193,50 +266,26 @@ jobs:
           }
 
   release:
-    needs: [test-and-build, windows-smoke]
+    needs: [test-and-build, bundle, upgrade, windows-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: studio
       - name: Publish tested version
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_NOTES: |-
-            ## 설치와 업데이트
-
-            - 처음 쓰는 분은 아래 **Assets**에서 Windows는 `Studio-Windows.zip`, Mac은 `Studio-Mac.zip`을 받으세요. 압축을 모두 풀고 **커리어 스튜디오 열기**를 실행하세요.
-            - 0.2.3을 쓰고 있다면 **설정 → 업데이트 확인 → 업데이트 준비**를 누르세요. 작업을 저장한 뒤 **커리어 스튜디오 끄기**를 실행하고 같은 폴더에서 다시 여세요. 브라우저 탭만 닫으면 이전 버전이 계속 실행됩니다.
-            - 새 버전부터는 상단의 **업데이트** 버튼을 이용할 수 있습니다. 업데이트에 Google 로그인이나 Aside 설치는 필요 없습니다. 개인 금고와 문체 예시는 공개 설치 파일에 포함되지 않습니다.
-            - 새 버전은 실행할 때 확인합니다. 6시간 안에 다시 열면 이전 확인 결과를 사용합니다. 설정에서 자동 확인을 끄거나 바로 확인할 수 있습니다. 저장 중이거나 여러 창을 열었다면 작업을 마치고 프로그램을 다시 열어 적용하세요.
-
-            ## 공고와 기업 자료
-
-            - **링크로 기업 분석 시작**을 누르면 설치된 브라우저를 Aside → Chrome → Edge 순으로 선택합니다. 승인 화면에서 사용할 브라우저와 전송 범위를 확인하세요.
-            - Chrome과 Edge는 로그인 정보가 없는 임시 창에서 공개 페이지만 읽습니다. 처음 사용할 때 PyPI에서 Playwright 도구(약 40~51MB)를 한 번 받습니다. 별도 설치 명령은 필요 없습니다.
-            - 공고와 공개 검색 결과를 토대로 AI가 추가 조사 주제를 최대 두 개 고릅니다. 이 요청에는 개인 경력과 자소서, 로그인 정보를 넣지 않습니다.
-            - 로그인이나 보안 확인이 필요하면 링크를 남겨 두고 **회사 이름과 공고 직접 입력하기**를 이용하세요.
-
-            ## 문체 예시 추가하기 (선택)
-
-            1. **도구 → 문체 고르기**에서 **문체 예시 받기**를 누르세요.
-            2. 자료를 전달한 분에게 따로 받은 비밀번호를 입력하고 **다운로드**를 누르세요. 자료를 받고 목록을 준비하는 데 몇 분이 걸릴 수 있습니다.
-            3. 예시가 자동으로 연결되면 직무와 문항을 골라 보세요. 파일을 옮기거나 스튜디오를 재시작할 필요가 없습니다.
-
-            이미 예시가 보이면 다시 받지 않아도 됩니다. 개인 학습에만 사용하고 자료와 비밀번호를 다른 사람에게 전달하지 마세요.
-
-            <details>
-            <summary>이전 버전에서 직접 파일을 받으려면</summary>
-
-            [문체 자료실](https://script.google.com/macros/s/AKfycbwL6txNQgk_YZXNV0yd6pouFANZYIyDcRQprNCR0PA1jJbKyO8O_0rtm9oGYs9793sRQQ/exec)에서 비밀번호를 확인하고 ZIP 파일을 받으세요. 스튜디오를 완전히 끈 뒤 ZIP을 별도 폴더에 풀고 `모범`, `분석` 두 폴더를 **커리어 스튜디오 열기** 파일 옆의 `engine`에 복사하세요. 기존 파일은 먼저 따로 보관하세요. `engine/모범/정리/LK.jsonl`과 `engine/분석/문항.jsonl`이 있는지 확인하고 다시 여세요.
-
-            </details>
         run: |
           version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' studio.json)
           test "$(sha256sum studio-engine.zip | cut -d' ' -f1)" = "$(jq -r '.sha256' studio.json)"
           gh release create "v$version" --target "$GITHUB_SHA" --title "커리어 스튜디오 $version" \
-            --notes "$RELEASE_NOTES" \
+            --notes-file notes.md \
             studio.json studio-engine.zip Studio-Mac.zip Studio-Windows.zip
+          # 저장소의 '공개한 판 잠그기'가 꺼져 있으면 파일을 바꿔 끼울 수 있다. 이미 공개된 뒤라 알리기만 하고 되돌리지 않는다
+          if [ "$(gh release view "v$version" --json isImmutable --jq .isImmutable)" != "true" ]; then
+            echo "::error::v$version is published but not locked. Turn on immutable releases in the repository settings."
+            exit 1
+          fi
