@@ -1,0 +1,1245 @@
+/* 설정 공간(.sd-backdrop). 공통 규칙보다 먼저 읽히므로 .sd-backdrop.sd-backdrop 으로 우선순위를 맞춘다.
+ * 모든 선택자는 .sd-backdrop(또는 다크 테마 결합) 안에만 한정한다. */
+.sd-backdrop {
+  --sd-surface: var(--surface, var(--bg));
+  --sd-canvas: var(--canvas, var(--soft-bg));
+  /* 유리는 창 한 겹뿐이다. 안쪽 카드와 칸은 유리를 겹치지 않고 옅은 채움만 쓴다 */
+  --sd-glass: color-mix(in srgb, var(--glass-base, var(--sd-surface)) var(--glass-alpha-thick, 86%), transparent);
+  --sd-blur: var(--glass-filter-thick, saturate(1.8) blur(36px));
+  --sd-fill-1: var(--fill-1, color-mix(in srgb, var(--ink) 5%, transparent));
+  --sd-fill-2: var(--fill-2, color-mix(in srgb, var(--ink) 10%, transparent));
+  --sd-fill-3: var(--fill-3, color-mix(in srgb, var(--ink) 15%, transparent));
+  --sd-raised: var(--sd-surface);
+  /* 밝은 화면의 카드는 종이처럼 희게 둔다. 채움을 두 번 겹치면 입력칸이 꺼진 칸처럼 탁해진다 */
+  --sd-card: color-mix(in srgb, var(--sd-surface) 88%, transparent);
+  --sd-rim: var(--rim, linear-gradient(135deg, rgb(255 255 255 / .95), rgb(255 255 255 / .35) 32%, rgb(0 0 0 / .06) 62%, rgb(255 255 255 / .85)));
+  --sd-size: max(15px, var(--font-base, 15px));
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.6vw, 28px);
+  background: rgb(16 17 20 / .38);
+  animation: sd-scrim 200ms ease backwards;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  font-size: var(--sd-size);
+}
+
+:root[data-theme="tomoshibi"] .sd-backdrop {
+  --sd-card: var(--sd-fill-1);
+  --sd-raised: color-mix(in srgb, var(--ink) 16%, var(--sd-surface));
+  --sd-rim: var(--rim, linear-gradient(135deg, rgb(255 255 255 / .46), rgb(255 255 255 / .12) 32%, rgb(255 255 255 / .06) 62%, rgb(255 255 255 / .24)));
+  background: rgb(0 0 0 / .56);
+}
+
+/* 바깥 막에 흐림이 있으면 창의 유리가 뒤 화면 대신 막만 비춘다 */
+.sd-backdrop.sd-backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.sd-backdrop.sd-backdrop .sd-dialog {
+  position: relative;
+  isolation: isolate;
+  width: min(820px, 100%);
+  max-height: min(88dvh, 800px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-frame, 24px);
+  background: transparent;
+  color: var(--ink);
+  box-shadow: var(--edge, 0 0 0 .5px var(--rule-strong)), var(--shadow-float);
+  /* 창에는 크기만 움직인다. 유리의 부모에 투명도를 걸면 뒤가 흐려지지 않는다 */
+  animation: sd-rise 300ms var(--ease-soft, cubic-bezier(.16, 1, .3, 1)) backwards;
+}
+
+/* 흐림을 창에 바로 걸면 복구를 마친 뒤의 전체 화면 안내(position: fixed)가 창 안에 갇혀 ::before 에 건다 */
+.sd-backdrop.sd-backdrop .sd-dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--sd-glass);
+  -webkit-backdrop-filter: var(--sd-blur);
+  backdrop-filter: var(--sd-blur);
+  animation: sd-materialize 300ms var(--ease-soft, cubic-bezier(.16, 1, .3, 1)) backwards;
+}
+
+.sd-backdrop.sd-backdrop .sd-dialog > :is(.sd-head, .sd-foot) {
+  animation: sd-fade 300ms var(--ease-soft, cubic-bezier(.16, 1, .3, 1)) backwards;
+}
+
+.sd-backdrop.sd-backdrop .sd-dialog::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--sd-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* 꾸밈은 어떤 것도 누르기를 가로채지 않는다 */
+.sd-backdrop.sd-backdrop :is(.sd-dialog, .sd-head, .sd-tabs, .sd-tab, .sd-body, .sd-panel, .sd-card, .sd-foot)::before,
+.sd-backdrop.sd-backdrop :is(.sd-dialog, .sd-head, .sd-tabs, .sd-tab, .sd-body, .sd-panel, .sd-card, .sd-foot)::after {
+  pointer-events: none;
+}
+
+.sd-backdrop.sd-backdrop :is(.sd-head, .sd-tabs, .sd-tab) {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
+}
+
+.sd-backdrop.sd-backdrop :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sd-backdrop.sd-backdrop [hidden] {
+  display: none !important;
+}
+
+/* ---------- 머리말과 3분류 탭 ---------- */
+.sd-backdrop.sd-backdrop .sd-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 26px 16px;
+  background: transparent;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sd-backdrop.sd-backdrop .sd-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sd-backdrop.sd-backdrop .sd-title {
+  margin: 0;
+  font-size: clamp(24px, 2.6vw, 28px);
+  font-weight: 760;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  color: var(--ink);
+}
+
+.sd-backdrop.sd-backdrop .sd-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-chip, 12px);
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+  transition: background var(--speed-hover) var(--ease-out-quint), color var(--speed-hover) var(--ease-out-quint);
+}
+
+.sd-backdrop.sd-backdrop .sd-close:hover:not(:disabled) {
+  background: var(--sd-fill-2);
+  color: var(--ink);
+}
+
+.sd-backdrop.sd-backdrop .sd-close:disabled {
+  background: var(--sd-fill-1);
+  color: var(--faint);
+  border-color: var(--rule);
+  cursor: not-allowed;
+}
+
+.sd-backdrop.sd-backdrop .sd-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--sd-fill-1);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 미끄러지는 알약: 첫 칸에 놓고 칸 단위로 옮긴다 */
+.sd-backdrop.sd-backdrop .sd-tabs::before {
+  content: "";
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill, 999px);
+  background: var(--sd-raised);
+  box-shadow: var(--shadow-paper);
+  transform: translateX(calc(var(--sd-tab-idx, 0) * (100% + 4px)));
+  transition: transform var(--spring-calm-fast, 350ms cubic-bezier(.27, 1.06, .18, 1));
+}
+
+.sd-backdrop.sd-backdrop .sd-tabs.is-dragging::before {
+  transition: transform 90ms ease-out;
+}
+
+.sd-backdrop.sd-backdrop .sd-tabs.is-dragging,
+.sd-backdrop.sd-backdrop .sd-tabs.is-dragging .sd-tab {
+  cursor: grabbing;
+}
+
+.sd-backdrop.sd-backdrop .sd-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill, 999px);
+  background: transparent;
+  color: var(--soft);
+  font-size: max(.875rem, calc(var(--sd-size) - .0625rem));
+  font-weight: 620;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--speed-hover) var(--ease-out-quint), color var(--speed-hover) var(--ease-out-quint), border-color var(--speed-hover) var(--ease-out-quint), box-shadow var(--speed-hover) var(--ease-out-quint);
+}
+
+.sd-backdrop.sd-backdrop .sd-tab svg {
+  flex: none;
+}
+
+.sd-backdrop.sd-backdrop .sd-tab:hover:not([aria-selected="true"]) {
+  color: var(--ink);
+  background: var(--sd-fill-1);
+}
+
+.sd-backdrop.sd-backdrop .sd-tab[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 720;
+}
+
+.sd-backdrop.sd-backdrop .sd-tab[aria-selected="true"] svg {
+  color: var(--accent);
+}
+
+.sd-backdrop.sd-backdrop .sd-tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.sd-backdrop.sd-backdrop .sd-tab-dot.is-warn {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent);
+}
+
+/* ---------- 본문 스크롤과 패널 ---------- */
+.sd-backdrop.sd-backdrop .sd-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 26px 28px;
+  scroll-padding-block: 52px;
+}
+
+/* 스크롤 가장자리: 머리말과 바닥 막대 가까이에서 48px 에 걸쳐 스며든다. 안쪽에는 유리가 없어 마스크를 걸어도 된다 */
+@supports (animation-timeline: scroll()) {
+  .sd-backdrop.sd-backdrop .sd-body {
+    mask-image:
+      linear-gradient(transparent, rgb(0 0 0 / .04) calc(var(--sd-edge-a) * .15), rgb(0 0 0 / .15) calc(var(--sd-edge-a) * .3), rgb(0 0 0 / .35) calc(var(--sd-edge-a) * .45), rgb(0 0 0 / .6) calc(var(--sd-edge-a) * .6), rgb(0 0 0 / .82) calc(var(--sd-edge-a) * .75), rgb(0 0 0 / .96) calc(var(--sd-edge-a) * .9), #000 var(--sd-edge-a)),
+      linear-gradient(0deg, transparent, rgb(0 0 0 / .04) calc(var(--sd-edge-b) * .15), rgb(0 0 0 / .15) calc(var(--sd-edge-b) * .3), rgb(0 0 0 / .35) calc(var(--sd-edge-b) * .45), rgb(0 0 0 / .6) calc(var(--sd-edge-b) * .6), rgb(0 0 0 / .82) calc(var(--sd-edge-b) * .75), rgb(0 0 0 / .96) calc(var(--sd-edge-b) * .9), #000 var(--sd-edge-b));
+    mask-composite: intersect;
+    animation: sd-edge-a linear both, sd-edge-b linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0px 48px, calc(100% - 48px) 100%;
+  }
+
+  /* 복구를 마친 뒤의 전체 화면 안내는 본문 안에 있어, 마스크가 남으면 본문 모양으로 잘린다 */
+  .sd-backdrop.sd-backdrop .sd-body:has(.backup-done-backdrop) {
+    mask-image: none;
+  }
+}
+
+.sd-backdrop.sd-backdrop .sd-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 탭을 바꾸면 카드가 차례로 내려앉는다. display 가 바뀔 때마다 다시 돈다 */
+.sd-backdrop.sd-backdrop .sd-panel:not([hidden]) > .sd-card {
+  animation: sd-item-in 320ms var(--ease-soft, cubic-bezier(.16, 1, .3, 1)) calc(var(--sd-i, 0) * 45ms) backwards;
+}
+.sd-backdrop.sd-backdrop .sd-panel > .sd-card:nth-child(2) { --sd-i: 1; }
+.sd-backdrop.sd-backdrop .sd-panel > .sd-card:nth-child(3) { --sd-i: 2; }
+.sd-backdrop.sd-backdrop .sd-panel > .sd-card:nth-child(4) { --sd-i: 3; }
+.sd-backdrop.sd-backdrop .sd-panel > .sd-card:nth-child(n + 5) { --sd-i: 4; }
+
+.sd-backdrop.sd-backdrop .sd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel, 20px);
+  background: var(--sd-card);
+}
+
+.sd-backdrop.sd-backdrop .sd-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sd-backdrop.sd-backdrop .sd-card-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1rem;
+  font-weight: 720;
+  line-height: 1.35;
+  letter-spacing: -.025em;
+  color: var(--ink);
+}
+
+.sd-backdrop.sd-backdrop .sd-icon-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-chip, 12px);
+  flex: none;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sd-backdrop.sd-backdrop .sd-icon-mark.is-violet {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sd-backdrop.sd-backdrop .sd-icon-mark.is-sky {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.sd-backdrop.sd-backdrop .sd-icon-mark.is-peach {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.sd-backdrop.sd-backdrop .sd-caption {
+  font-size: 0.78125rem;
+  font-weight: 580;
+  color: var(--mute);
+  line-height: 1.4;
+}
+
+.sd-backdrop.sd-backdrop .sd-divider {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: var(--rule);
+}
+
+/* ---------- 접기/펼치기 ---------- */
+.sd-backdrop.sd-backdrop .sd-fold {
+  display: flex;
+  flex-direction: column;
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-trigger {
+  min-height: 48px;
+  padding: 10px 12px;
+  margin: 0 -12px;
+  width: calc(100% + 24px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: var(--r-chip, 12px);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--speed-hover) var(--ease-out-quint);
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-trigger:hover {
+  background: var(--sd-fill-2);
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-title {
+  font-size: 0.9375rem;
+  font-weight: 680;
+  line-height: 1.35;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-summary {
+  font-size: 0.78125rem;
+  font-weight: 540;
+  color: var(--soft);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-summary.is-accent {
+  color: var(--accent);
+  font-weight: 640;
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-summary.is-ok {
+  color: var(--ok);
+  font-weight: 640;
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-chevron {
+  flex: none;
+  color: var(--mute);
+  transition: transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9)), color 200ms ease;
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-trigger[aria-expanded="true"] .sd-fold-chevron {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-body {
+  padding-top: 12px;
+  animation: sd-item-in 320ms var(--ease-soft, cubic-bezier(.16, 1, .3, 1)) backwards;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  .sd-backdrop.sd-backdrop .sd-fold-body {
+    interpolate-size: allow-keywords;
+    animation: sd-unfold 350ms var(--ease-soft, cubic-bezier(.16, 1, .3, 1)) backwards;
+  }
+}
+
+.sd-backdrop.sd-backdrop .sd-fold-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 22px;
+}
+
+/* ---------- 기본 프로필 입력 격자 ---------- */
+.sd-backdrop.sd-backdrop .sd-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.sd-backdrop.sd-backdrop .sd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sd-backdrop.sd-backdrop .sd-label {
+  font-size: 0.8125rem;
+  font-weight: 640;
+  color: var(--soft);
+  line-height: 1.35;
+}
+
+.sd-backdrop.sd-backdrop .input,
+.sd-backdrop.sd-backdrop .select {
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip, 12px);
+  background: var(--sd-fill-1);
+  color: var(--ink);
+  font-size: max(.875rem, calc(var(--sd-size) - .0625rem));
+  transition: border-color var(--speed-hover) var(--ease-out-quint), background var(--speed-hover) var(--ease-out-quint), box-shadow var(--speed-hover) var(--ease-out-quint);
+}
+
+.sd-backdrop.sd-backdrop .input:focus,
+.sd-backdrop.sd-backdrop .select:focus {
+  border-color: var(--accent);
+  background: var(--sd-surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  outline: none;
+}
+
+/* ---------- 내 자료 폴더 카드 ---------- */
+.sd-backdrop.sd-backdrop .sd-folder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.sd-backdrop.sd-backdrop .sd-folder-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.sd-backdrop.sd-backdrop .sd-folder-path {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: var(--r-chip, 12px);
+  background: var(--sd-fill-1);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78125rem;
+  line-height: 1.45;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.sd-backdrop.sd-backdrop .sd-err {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 640;
+  color: var(--bad);
+}
+
+/* ---------- 공용 단추 ---------- */
+.sd-backdrop.sd-backdrop .sd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-pill, 999px);
+  background: var(--sd-fill-1);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 660;
+  letter-spacing: -.018em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--speed-hover) var(--ease-out-quint), transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
+}
+
+.sd-backdrop.sd-backdrop .sd-btn:hover:not(:disabled) {
+  background: var(--sd-fill-2);
+  border-color: var(--line);
+}
+
+.sd-backdrop.sd-backdrop .sd-btn:active:not(:disabled) {
+  transform: scale(.98); transition: transform 100ms ease-out;
+}
+
+.sd-backdrop.sd-backdrop .sd-btn-primary {
+  min-height: 42px;
+  padding: 0 20px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--cta-shadow);
+  font-weight: 700;
+}
+
+.sd-backdrop.sd-backdrop .sd-btn-primary:hover:not(:disabled) {
+  border-color: var(--ink-hover);
+  background: var(--ink-hover);
+  color: var(--bg);
+  transform: translateY(-1px);
+}
+
+.sd-backdrop.sd-backdrop .sd-btn-primary:active:not(:disabled) {
+  transform: scale(.98); transition: transform 100ms ease-out;
+}
+
+.sd-backdrop.sd-backdrop .sd-btn-soft {
+  min-height: 38px;
+  padding: 0 14px;
+  border-color: var(--rule);
+  background: var(--sd-fill-1);
+  color: var(--ink);
+}
+
+.sd-backdrop.sd-backdrop .sd-btn-soft:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---------- 바닥 저장 막대 ---------- */
+.sd-backdrop.sd-backdrop .sd-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 26px;
+  border-top: 1px solid var(--rule);
+  background: transparent;
+}
+
+.sd-backdrop.sd-backdrop .sd-foot-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8125rem;
+  font-weight: 560;
+  color: var(--mute);
+  line-height: 1.4;
+}
+
+.sd-backdrop.sd-backdrop .sd-foot-note.is-dirty {
+  color: var(--accent);
+  font-weight: 660;
+}
+
+.sd-backdrop.sd-backdrop .sd-dirty-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--accent);
+}
+
+.sd-backdrop.sd-backdrop .sd-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ---------- 하위 섹션 v3 정돈 ---------- */
+/* AI 에이전트 선택 */
+.sd-backdrop.sd-backdrop .ai-setup-wrap {
+  gap: 12px;
+}
+
+.sd-backdrop.sd-backdrop .ai-setup-heading {
+  font-size: 1rem;
+  font-weight: 720;
+  letter-spacing: -.025em;
+}
+
+.sd-backdrop.sd-backdrop .ai-setup-refresh-btn,
+.sd-backdrop.sd-backdrop .ai-setup-toggle-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-chip, 12px);
+  border-color: var(--rule);
+  background: var(--sd-fill-1);
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 640;
+}
+
+.sd-backdrop.sd-backdrop .ai-setup-refresh-btn:hover:not(:disabled),
+.sd-backdrop.sd-backdrop .ai-setup-toggle-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-card {
+  min-height: 86px;
+  padding: 14px;
+  border-radius: var(--r-tile, 16px);
+  border: 1px solid var(--rule);
+  background: var(--sd-fill-1);
+  gap: 8px;
+  transition: border-color var(--speed-hover) var(--ease-out-quint), background var(--speed-hover) var(--ease-out-quint), box-shadow var(--speed-hover) var(--ease-out-quint);
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-card:hover {
+  border-color: var(--line);
+  background: var(--sd-fill-2);
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-card.is-selected {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-card-name {
+  font-size: 0.90625rem;
+  font-weight: 720;
+  letter-spacing: -.02em;
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-card-how {
+  font-size: 0.78125rem;
+  color: var(--soft);
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-status {
+  padding: 2px 8px;
+  border-radius: var(--r-pill, 999px);
+  border: 0;
+  font-size: 0.75rem;
+  font-weight: 680;
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-status.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.sd-backdrop.sd-backdrop .ai-agent-status.is-missing {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.sd-backdrop.sd-backdrop .ai-guide-card {
+  padding: 14px 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--rule);
+  background: transparent;
+  gap: 10px;
+}
+
+.sd-backdrop.sd-backdrop .ai-guide-card.is-warn {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--rule));
+}
+
+.sd-backdrop.sd-backdrop .ai-setup-os-tabs {
+  border-radius: var(--r-chip, 12px);
+  overflow: hidden;
+  border-color: var(--rule);
+}
+
+.sd-backdrop.sd-backdrop .ai-setup-os-tab {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 0.78125rem;
+}
+
+.sd-backdrop.sd-backdrop .ai-guide-login-box {
+  padding: 10px 12px;
+  border-radius: var(--r-chip, 12px);
+  border-color: var(--rule);
+}
+
+.sd-backdrop.sd-backdrop .ai-guide-code {
+  border-radius: var(--r-chip, 12px);
+  border-color: var(--rule);
+}
+
+/* AI 모델 세부 설정 (접기 내부) */
+.sd-backdrop.sd-backdrop .ai-opt-box {
+  margin-top: 0;
+  padding: 4px 0 0;
+  border: 0;
+  background: transparent;
+  gap: 14px;
+}
+
+.sd-backdrop.sd-backdrop .ai-opt-head {
+  display: none;
+}
+
+.sd-backdrop.sd-backdrop .ai-opt-preset {
+  padding: 14px 16px;
+  border-radius: var(--r-tile, 16px);
+  background: var(--accent-soft);
+}
+
+.sd-backdrop.sd-backdrop .ai-opt-label {
+  font-size: 0.84375rem;
+  font-weight: 700;
+}
+
+.sd-backdrop.sd-backdrop .ai-opt-help,
+.sd-backdrop.sd-backdrop .ai-opt-foot-note {
+  font-size: 0.78125rem;
+  color: var(--mute);
+  line-height: 1.5;
+}
+
+.sd-backdrop.sd-backdrop .ai-opt-reset-btn {
+  min-height: 42px;
+  border-radius: var(--r-pill, 999px);
+}
+
+.sd-backdrop.sd-backdrop .ai-opt-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sd-backdrop.sd-backdrop .ai-opt-last-box {
+  padding: 12px 14px;
+  border-radius: var(--r-chip, 12px);
+  border: 1px solid var(--rule);
+  background: var(--sd-fill-1);
+}
+
+.sd-backdrop.sd-backdrop .ai-opt-error {
+  border-radius: var(--r-chip, 12px);
+}
+
+/* OpenDART (접기 내부 — 중복 제목 숨김) */
+.sd-backdrop.sd-backdrop .sd-fold-dart > section > div:first-child {
+  display: none;
+}
+
+.sd-backdrop.sd-backdrop .fix3b-dart-saved-box,
+.sd-backdrop.sd-backdrop .fix3b-dart-confirm-box,
+.sd-backdrop.sd-backdrop .fix3b-dart-err-box {
+  border-radius: var(--r-chip, 12px);
+  padding: 12px 14px;
+}
+
+/* 승인한 작업 (접기 내부) */
+.sd-backdrop.sd-backdrop .approved-work-sec {
+  gap: 10px;
+}
+
+.sd-backdrop.sd-backdrop .approved-work-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.sd-backdrop.sd-backdrop .approved-work-hint {
+  font-size: 0.78125rem;
+  color: var(--mute);
+}
+
+.sd-backdrop.sd-backdrop .approved-work-empty,
+.sd-backdrop.sd-backdrop .approved-work-err,
+.sd-backdrop.sd-backdrop .approved-work-list {
+  border-radius: var(--r-chip, 12px);
+}
+
+.sd-backdrop.sd-backdrop .approved-work-list {
+  overflow: hidden;
+  border-color: var(--rule);
+}
+
+.sd-backdrop.sd-backdrop .approved-work-btn {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: var(--r-chip, 12px);
+  font-size: 0.78125rem;
+}
+
+.sd-backdrop.sd-backdrop .approved-work-kind {
+  border-radius: var(--r-chip, 12px);
+  border-color: var(--rule);
+}
+
+/* 화면 밝기 · 글자 크기 */
+.sd-backdrop.sd-backdrop .theme-pref-sec,
+.sd-backdrop.sd-backdrop .font-size-sec {
+  gap: 10px;
+}
+
+.sd-backdrop.sd-backdrop .theme-pref-title,
+.sd-backdrop.sd-backdrop .font-size-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.sd-backdrop.sd-backdrop .theme-pref-hint,
+.sd-backdrop.sd-backdrop .font-size-hint {
+  font-size: 0.78125rem;
+  color: var(--mute);
+}
+
+.sd-backdrop.sd-backdrop .theme-pref-grid,
+.sd-backdrop.sd-backdrop .font-size-grid {
+  gap: 10px;
+}
+
+.sd-backdrop.sd-backdrop .theme-pref-opt,
+.sd-backdrop.sd-backdrop .font-size-opt {
+  min-height: 66px;
+  padding: 12px 14px;
+  border-radius: var(--r-chip, 12px);
+  border: 1px solid var(--rule);
+  background: var(--sd-fill-1);
+  transition: border-color var(--speed-hover) var(--ease-out-quint), background var(--speed-hover) var(--ease-out-quint);
+}
+
+.sd-backdrop.sd-backdrop .theme-pref-opt:hover,
+.sd-backdrop.sd-backdrop .font-size-opt:hover {
+  border-color: var(--line);
+  background: var(--sd-fill-2);
+}
+
+.sd-backdrop.sd-backdrop .theme-pref-opt.is-active,
+.sd-backdrop.sd-backdrop .font-size-opt.is-active {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.sd-backdrop.sd-backdrop .theme-pref-opt-top,
+.sd-backdrop.sd-backdrop .font-size-opt-top {
+  font-size: 0.875rem;
+}
+
+.sd-backdrop.sd-backdrop .theme-pref-opt-desc,
+.sd-backdrop.sd-backdrop .font-size-opt-desc {
+  font-size: 0.78125rem;
+}
+
+/* 직무 전환 설정 (접기 내부 — aria-labelledby 유지하며 시각적 중복 제목 정리) */
+.sd-backdrop.sd-backdrop .cp-section {
+  padding-top: 0;
+  gap: 10px;
+}
+
+.sd-backdrop.sd-backdrop .cp-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sd-backdrop.sd-backdrop .cp-desc {
+  font-size: 0.8125rem;
+  color: var(--mute);
+}
+
+.sd-backdrop.sd-backdrop .cp-grid {
+  gap: 12px;
+}
+
+.sd-backdrop.sd-backdrop .cp-label {
+  font-size: 0.8125rem;
+}
+
+.sd-backdrop.sd-backdrop .cp-active-note {
+  padding: 10px 13px;
+  border-radius: var(--r-chip, 12px);
+  font-size: 0.78125rem;
+}
+
+/* 자동 백업과 복구 */
+.sd-backdrop.sd-backdrop .backup-sec {
+  gap: 12px;
+}
+
+.sd-backdrop.sd-backdrop .backup-title {
+  font-size: 1rem;
+  font-weight: 720;
+  letter-spacing: -.025em;
+}
+
+.sd-backdrop.sd-backdrop .backup-hint {
+  font-size: 0.8125rem;
+  color: var(--mute);
+  line-height: 1.55;
+}
+
+.sd-backdrop.sd-backdrop .backup-btn {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: var(--r-chip, 12px);
+  border-color: var(--rule);
+  background: var(--sd-fill-1);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.sd-backdrop.sd-backdrop .backup-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sd-backdrop.sd-backdrop .backup-btn.is-primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--cta-shadow);
+  transition: background-color var(--speed-hover) var(--ease-out-quint), transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
+}
+
+.sd-backdrop.sd-backdrop .backup-btn.is-primary:hover:not(:disabled) {
+  border-color: var(--ink-hover);
+  background: var(--ink-hover);
+  color: var(--bg);
+  transform: translateY(-1px);
+}
+
+.sd-backdrop.sd-backdrop .backup-btn.is-primary:active:not(:disabled) {
+  transform: scale(.98); transition: transform 100ms ease-out;
+}
+
+.sd-backdrop.sd-backdrop .backup-btn.is-danger {
+  border-color: color-mix(in srgb, var(--bad) 55%, var(--rule));
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.sd-backdrop.sd-backdrop .backup-btn.is-danger-solid {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: var(--accent-ink);
+}
+
+.sd-backdrop.sd-backdrop :is(.sd-btn, .backup-btn):disabled {
+  background: var(--sd-fill-2);
+  border-color: var(--rule);
+  color: var(--faint);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.sd-backdrop.sd-backdrop .backup-note,
+.sd-backdrop.sd-backdrop .backup-empty,
+.sd-backdrop.sd-backdrop .backup-err,
+.sd-backdrop.sd-backdrop .backup-last,
+.sd-backdrop.sd-backdrop .backup-confirm,
+.sd-backdrop.sd-backdrop .backup-restore-picked {
+  border-radius: var(--r-chip, 12px);
+  padding: 11px 14px;
+}
+
+.sd-backdrop.sd-backdrop .backup-list {
+  border-radius: var(--r-chip, 12px);
+  border-color: var(--rule);
+  overflow: hidden;
+}
+
+.sd-backdrop.sd-backdrop .backup-item {
+  padding: 11px 14px;
+}
+
+.sd-backdrop.sd-backdrop .backup-badge {
+  border-radius: var(--r-pill, 999px);
+  padding: 2px 9px;
+}
+
+.sd-backdrop.sd-backdrop .backup-subhead {
+  font-size: 0.84375rem;
+  font-weight: 700;
+}
+
+.sd-backdrop.sd-backdrop .backup-restore {
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  gap: 10px;
+}
+
+.sd-backdrop.sd-backdrop .backup-restore .backup-subhead {
+  font-size: 0.9375rem;
+  font-weight: 720;
+  color: var(--ink);
+}
+
+.sd-backdrop.sd-backdrop .backup-restore-row {
+  padding: 10px 12px;
+  border-radius: var(--r-chip, 12px);
+}
+
+.sd-backdrop.sd-backdrop .backup-done {
+  border-radius: var(--r-tile, 16px);
+  padding: 22px;
+  border-color: var(--rule);
+  box-shadow: var(--shadow-float);
+}
+
+/* 프로그램 업데이트 */
+.sd-backdrop.sd-backdrop .sd-update-card section {
+  gap: 10px;
+}
+
+.sd-backdrop.sd-backdrop .sd-update-card strong {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.sd-backdrop.sd-backdrop .sd-update-card label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8125rem;
+  color: var(--soft);
+}
+
+/* ---------- 누름 ---------- */
+/* 누를 때는 100ms 로 눌리고, 떼면 살짝 튕기며 돌아온다 */
+.sd-backdrop.sd-backdrop :is(.sd-btn, .sd-tab, .sd-close, .sd-fold-trigger, .ai-agent-card, .ai-setup-refresh-btn, .ai-setup-toggle-btn, .ai-opt-refresh, .ai-opt-box .btn, .backup-btn, .theme-pref-opt, .font-size-opt) {
+  transition: background-color var(--speed-hover) ease, border-color var(--speed-hover) ease, color var(--speed-hover) ease, box-shadow var(--speed-hover) ease, transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
+}
+
+.sd-backdrop.sd-backdrop :is(.sd-btn, .sd-tab, .sd-close, .sd-fold-trigger, .ai-agent-card, .ai-setup-refresh-btn, .ai-setup-toggle-btn, .ai-opt-refresh, .ai-opt-box .btn, .backup-btn, .theme-pref-opt, .font-size-opt):active:not(:disabled) {
+  transform: scale(var(--sd-press, .98));
+  transition: transform 100ms ease-out;
+}
+
+.sd-backdrop.sd-backdrop .sd-close { --sd-press: .95; }
+.sd-backdrop.sd-backdrop .sd-fold-trigger { --sd-press: .99; }
+
+/* ---------- 반응형 (320px ~ 1600px) ---------- */
+@media (max-width: 720px) {
+  .sd-backdrop.sd-backdrop {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-dialog {
+    width: 100%;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-head {
+    padding: 16px 16px 12px;
+    gap: 12px;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-body {
+    padding: 14px 14px 24px;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-card {
+    padding: 16px;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-fold-group {
+    padding: 10px 16px;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-foot {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sd-backdrop.sd-backdrop .ai-agent-grid,
+  .sd-backdrop.sd-backdrop .sd-profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 440px) {
+  .sd-backdrop.sd-backdrop .sd-tab {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 4px;
+    font-size: 0.78125rem;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-tab-dot {
+    position: absolute;
+    top: 7px;
+    right: 8px;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .sd-backdrop.sd-backdrop .sd-foot-actions {
+    margin-left: 0;
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+  }
+}
+
+:root[data-glass="solid"] .sd-backdrop.sd-backdrop .sd-dialog::before {
+  background: var(--sd-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .sd-backdrop.sd-backdrop .sd-dialog::before {
+    background: var(--sd-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .sd-backdrop.sd-backdrop .sd-dialog {
+    border: 1px solid CanvasText;
+  }
+  .sd-backdrop.sd-backdrop .sd-tab[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .sd-backdrop.sd-backdrop .sd-tabs { border: 1px solid ButtonText; }
+  .sd-backdrop.sd-backdrop .sd-tabs::before { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-backdrop.sd-backdrop *,
+  .sd-backdrop.sd-backdrop *::before,
+  .sd-backdrop.sd-backdrop *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .sd-backdrop.sd-backdrop :is(button, .btn):is(:hover, :active) { transform: none !important; }
+}
+
+@property --sd-edge-a { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sd-edge-b { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes sd-edge-a { to { --sd-edge-a: 48px; } }
+@keyframes sd-edge-b { from { --sd-edge-b: 48px; } }
+@keyframes sd-scrim { from { background-color: transparent; } }
+@keyframes sd-rise { from { transform: scale(.97); box-shadow: none; } }
+@keyframes sd-materialize { from { opacity: 0; -webkit-backdrop-filter: blur(0) saturate(1); backdrop-filter: blur(0) saturate(1); } }
+@keyframes sd-fade { from { opacity: 0; } }
+@keyframes sd-item-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes sd-unfold { from { height: 0; opacity: 0; overflow: clip; } 99% { overflow: clip; } }

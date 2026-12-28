@@ -1,3 +1,4 @@
+/* 모서리는 --r-*, 안쪽 바탕은 채움색(--fill-*)을 쓴다. 유리는 이 파일에서 만들지 않는다(ExperienceDesk.css). */
 /* fix4a: 소스 화면 사용성 · 접근성 · 주인 결정 사항 스타일
  * - 글자 12px 이상, 따로 서 있는 누르는 자리 24px 이상 (주로 28px+)
  * - 밝은 화면(종이) · 어두운 화면(등불) 모두 대비 4.5:1 이상 (--faint 글자 금지)
@@ -62,8 +63,8 @@
 .fix4a-collapse-btn {
   min-height: 26px;
   padding: 2px 10px;
-  border: 1px solid var(--rule-strong);
-  background: var(--soft-bg);
+  border: 0;
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
@@ -71,11 +72,11 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  border-radius: var(--r-pill);
 }
 
 .fix4a-collapse-btn:hover {
-  background: var(--deep-bg);
-  border-color: var(--line);
+  background: var(--g-fill-2, var(--fill-2, var(--deep-bg)));
 }
 
 .fix4a-collapse-btn:focus-visible {
@@ -94,12 +95,13 @@
 
 /* 바뀐 모습(글) + 숫자와 근거 통합 구역 (L-160) */
 .fix4a-result-group {
-  border: 1.5px solid var(--rule-strong);
-  background: var(--soft-bg);
+  border: 1px solid var(--rule);
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  border-radius: var(--r-tile, 16px);
 }
 
 .fix4a-result-group-head {
@@ -137,8 +139,9 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid var(--accent);
-  background: var(--accent-soft);
+  border: 0;
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
+  border-radius: var(--r-chip, 12px);
 }
 
 .fix4a-num-candidates-title {
@@ -157,20 +160,21 @@
 .fix4a-num-add-chip {
   min-height: 28px;
   padding: 2px 10px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--rule-strong);
   background: var(--bg);
-  color: var(--accent);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  border-radius: var(--r-pill);
 }
 
 .fix4a-num-add-chip:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .fix4a-num-add-chip:focus-visible {
@@ -190,11 +194,11 @@
 .fix4a-public-help {
   margin: 4px 0 0;
   padding: 7px 9px;
-  border-left: 2px solid var(--rule-strong);
-  background: var(--bg);
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   font-size: 12px;
   color: var(--soft);
   line-height: 1.5;
+  border-radius: var(--r-chip, 12px);
 }
 
 .fix4a-public-help strong {
@@ -210,6 +214,7 @@
   font-size: 12px;
   font-weight: 700;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-pill);
 }
 
 .fix4a-num-status-pill.verified {
@@ -237,6 +242,7 @@
   border: 1.5px solid var(--line);
   background: var(--ink);
   color: var(--bg);
+  border-radius: var(--r-pill);
 }
 
 .fix4a-num-toggle-btn:hover {
@@ -274,6 +280,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  border-radius: var(--r-chip, 12px);
 }
 
 .fix4a-kind-select:focus-visible {
@@ -283,12 +290,13 @@
 }
 
 .fix4a-preserved-blocks {
-  border: 1px dashed var(--rule-strong);
-  background: var(--soft-bg);
+  border: 0;
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  border-radius: var(--r-tile, 16px);
 }
 
 .fix4a-preserved-toggle {
@@ -318,6 +326,7 @@
   font-size: 12.5px;
   color: var(--soft);
   white-space: pre-wrap;
+  border-radius: var(--r-chip, 12px);
 }
 
 .fix4a-preserved-item-label {
@@ -342,12 +351,13 @@
 .fix4a-kind-dialog {
   width: min(520px, 100%);
   background: var(--bg);
-  border: 1.5px solid var(--line);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-float);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  border-radius: var(--r-dock, 28px);
 }
 
 .fix4a-kind-dialog-head {
@@ -381,24 +391,24 @@
   width: 100%;
   min-height: 52px;
   padding: 10px 14px;
-  border: 1px solid var(--rule-strong);
-  background: var(--soft-bg);
+  border: 1px solid transparent;
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   color: var(--ink);
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 3px;
+  border-radius: var(--r-tile, 16px);
 }
 
 .fix4a-kind-option-btn:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--g-fill-2, var(--fill-2, var(--deep-bg)));
 }
 
 .fix4a-kind-option-btn.is-current {
-  border: 1.5px solid var(--accent);
-  background: var(--accent-soft);
+  border: 1px solid var(--prism-2, #4f6bf5);
+  background: var(--g-fill-2, var(--fill-2, var(--deep-bg)));
 }
 
 .fix4a-kind-option-btn:focus-visible {
@@ -455,34 +465,37 @@
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.45;
+  border-radius: var(--r-chip, 12px);
 }
 
 /* 여러 파일 한 번에 가져오기 · 끌어 놓기 (L-141, L-050, L-009) */
 .fix4a-drop-active {
-  outline: 2px dashed var(--accent);
+  outline: 2px dashed var(--prism-2, #4f6bf5);
   outline-offset: -4px;
-  background: var(--accent-soft) !important;
+  background: var(--g-fill-2, var(--fill-2, var(--deep-bg))) !important;
 }
 
 .fix4a-drop-banner {
   padding: 10px 14px;
-  border: 1.5px dashed var(--accent);
-  background: var(--accent-soft);
+  border: 1.5px dashed var(--prism-2, #4f6bf5);
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
   display: flex;
   align-items: center;
   gap: 8px;
+  border-radius: var(--r-tile, 16px);
 }
 
 .fix4a-import-panel {
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--soft-bg);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  border-radius: var(--r-panel);
 }
 
 .fix4a-import-head {
@@ -522,8 +535,9 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 8px 10px;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--rule);
   background: var(--bg);
+  border-radius: var(--r-tile, 16px);
 }
 
 .fix4a-import-item.is-error {
@@ -540,13 +554,21 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 220px; /* 자리가 모자라면 단추가 아래 줄로 간다 */
 }
 
 .fix4a-import-file-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--ink);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fix4a-import-file-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -564,12 +586,13 @@
 }
 
 .fix4a-raw-card {
-  border: 1.5px solid var(--accent);
-  background: var(--soft-bg);
+  border: 1px solid var(--rule);
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  border-radius: var(--r-tile, 16px);
 }
 
 .fix4a-raw-head {
@@ -600,7 +623,8 @@
   gap: 8px;
   padding: 10px 12px;
   border: 1px dashed var(--rule-strong);
-  background: var(--soft-bg);
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
+  border-radius: var(--r-tile, 16px);
 }
 
 .fix4a-att-row {
@@ -619,6 +643,7 @@
   padding: 3px 6px 3px 8px;
   max-width: 280px;
   min-height: 30px;
+  border-radius: var(--r-chip, 12px);
 }
 
 .fix4a-att-link {
@@ -652,6 +677,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border-radius: var(--r-pill);
 }
 
 .fix4a-att-del:hover {
@@ -675,6 +701,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+  border-radius: var(--r-chip, 12px);
 }
 
 .fix4a-tag-btn {
@@ -689,6 +716,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  border-radius: var(--r-pill);
 }
 
 .fix4a-tag-btn:hover {
@@ -716,21 +744,23 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 6px 10px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--rule-strong);
   border-bottom: 0;
-  background: var(--accent-soft);
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   font-size: 12px;
   color: var(--ink);
   font-weight: 700;
+  border-radius: var(--r-chip, 12px) var(--r-chip, 12px) 0 0;
 }
 
 .fix4a-prop-older-drawer {
-  border: 1px solid var(--rule-strong);
-  background: var(--soft-bg);
+  border: 1px solid var(--rule);
+  background: var(--g-fill-1, var(--fill-1, var(--soft-bg)));
   padding: 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  border-radius: var(--r-tile, 16px);
 }
 
 .fix4a-prop-older-toggle {
@@ -768,7 +798,7 @@
 }
 
 .source-card-pane {
-  scroll-padding-top: 40px;
+  scroll-padding-top: 60px; /* 위에 붙어 있는 저장 표시에 가리지 않게 */
 }
 .source-save-bar {
   position: sticky;
@@ -872,9 +902,60 @@
   gap: 6px;
 }
 
-@media (max-width: 980px) {
-  .fix4a-quick-rail {
+.fix4a-mobile-switcher-btn,
+.fix4a-mobile-switcher-panel {
+  display: none;
+}
+
+@media (max-width: 1040px) {
+  .fix4a-quick-rail,
+  .fix4a-desktop-rail-toggle {
     display: none;
+  }
+
+  .fix4a-mobile-switcher-btn {
+    display: inline-flex;
+  }
+
+  .fix4a-mobile-switcher-btn svg.is-open {
+    transform: rotate(180deg);
+  }
+
+  .fix4a-mobile-switcher-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1.5px solid var(--rule-strong);
+    background: var(--soft-bg);
+    flex: none;
+  }
+
+  .fix4a-mobile-switcher-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .fix4a-mobile-switcher-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: min(44vh, 300px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fix4a-mobile-switcher-empty {
+    margin: 0;
+    padding: 10px 6px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--mute);
   }
 }
 
@@ -904,6 +985,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
+  border-radius: var(--r-chip, 12px);
 }
 
 .fix4a-nav-btn:hover:not(:disabled) {
@@ -933,6 +1015,7 @@
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  border-radius: var(--r-dock, 28px);
 }
 
 .fix4a-empty-dropzone-sub {
@@ -942,3 +1025,78 @@
   max-width: 520px;
   line-height: 1.55;
 }
+
+.gallery-kinds .gallery-short-label { display: none; }
+@media (max-width: 640px) {
+  .studio-shell .seg.gallery-kinds {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1.32fr 1.12fr 1fr;
+  }
+  .gallery-kinds .gallery-long-label { display: none; }
+  .gallery-kinds .gallery-short-label { display: inline; }
+  .gallery-short-label small { font: inherit; font-variant-numeric: tabular-nums; }
+  .studio-shell .seg.gallery-kinds button, .studio-shell .gallery-search-tools .seg button {
+    white-space: normal;
+    padding-inline: 1px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    min-height: 36px;
+    font-size: max(12px, .8rem);
+    flex: 1;
+    min-width: 0;
+  }
+  .gallery-search-tools { min-width: 0; flex: 1 1 100%; }
+  .gallery-search-tools .fix3b-search-wrap { flex: 1 1 100%; }
+  .gallery-search-tools .seg { flex: 1 1 228px; }
+  .gallery-search-tools .fix3b-sort-wrap { min-width: 0; }
+  .gallery-search-tools .fix3b-sort-select { min-height: 36px; }
+}
+
+/* ---------- 움직임 ---------- */
+@keyframes fix4a-turn { to { --ang: 360deg; } }
+@keyframes fix4a-sweep { from { background-position: 100% 100%; } 70%, to { background-position: 0 0; } }
+@keyframes fix4a-ready { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--prism-1, #12a8d8) 16%, transparent), 0 0 34px -4px var(--prism-2, #4f6bf5); } }
+@keyframes fix4a-bloom { from { scale: 0.985; } }
+
+/* '전체 분리 · 정리하기': 올리면 프리즘 테두리가 돌고, 나누는 동안 빛이 지나간다 */
+.split-go.split-go { position: relative; isolation: isolate; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9)); }
+.split-go.split-go:active:not(:disabled) { transform: scale(0.975); transition-duration: 100ms; transition-timing-function: ease-out; }
+.split-go svg { transition: transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9)); }
+.split-go::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+.split-go::after {
+  content: ""; position: absolute; inset: -4px; padding: 2px; border-radius: calc(var(--r-chip, 12px) + 4px); pointer-events: none;
+  background: conic-gradient(from var(--ang, 0deg), var(--prism-1, #12a8d8), var(--prism-2, #4f6bf5) 110deg, var(--prism-3, #e8578f) 200deg, var(--prism-2, #4f6bf5) 290deg, var(--prism-1, #12a8d8)); opacity: 0; transition: opacity 200ms ease;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.split-go[aria-busy="true"]::before {
+  background: linear-gradient(-65deg, transparent 40%, color-mix(in srgb, var(--prism-1, #12a8d8) 26%, transparent) 46%, color-mix(in srgb, var(--prism-2, #4f6bf5) 34%, transparent) 50%, transparent 60%) 100% 100% / 400% 400%;
+  animation: fix4a-sweep 2s linear infinite;
+}
+.split-go[aria-busy="true"]::after { opacity: 1; animation: fix4a-turn 6s linear infinite; }
+@media (hover: hover) {
+  .split-go:hover:not(:disabled)::after { opacity: 1; animation: fix4a-turn 2.4s linear infinite; }
+  .split-go:hover:not(:disabled) svg { transform: scale(1.18) rotate(12deg); }
+}
+
+/* 가져오는 중인 파일 줄 */
+.fix4a-import-item.is-working { position: relative; isolation: isolate; overflow: hidden; }
+.fix4a-import-item.is-working::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(-65deg, transparent 40%, color-mix(in srgb, var(--prism-2, #4f6bf5) 22%, transparent) 50%, transparent 60%) 100% 100% / 400% 400%;
+  animation: fix4a-sweep 2s linear infinite;
+}
+
+/* 끌어 온 파일을 놓을 자리. 화면 전체(.container)에는 배율을 걸지 않는다: 안의 고정 창이 어긋난다 */
+.fix4a-drop-active { animation: fix4a-ready 1.6s ease-in-out infinite; }
+.fix4a-att-zone { transition: scale var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9)); }
+.fix4a-att-zone.fix4a-drop-active { scale: 1.01; border-radius: var(--r-tile, 16px); }
+.fix4a-drop-banner { animation: fix4a-bloom var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9)), fix4a-ready 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .split-go.split-go, .split-go svg, .split-go::after, .fix4a-att-zone { transition: none; }
+  .split-go::before, .split-go::after, .fix4a-import-item.is-working::before, .fix4a-drop-active, .fix4a-drop-banner { animation: none !important; }
+  .split-go.split-go:active:not(:disabled), .split-go:hover:not(:disabled) svg { transform: none; }
+  .fix4a-att-zone.fix4a-drop-active { scale: none; }
+}
+@media (forced-colors: active) { .split-go::before, .split-go::after, .fix4a-import-item.is-working::before { display: none; } }

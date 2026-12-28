@@ -7,7 +7,7 @@ interface Props {
   record: AbortedStreamRecord | null;
   disabled?: boolean;
   onRestoreToInput: (msg: string) => void;
-  onRetryNow: (msg: string) => void;
+  onRetryNow: (msg: string, opts?: Record<string, any>) => void;
   onDismiss: () => void;
 }
 
@@ -43,7 +43,9 @@ export const StreamInterruptedBanner: React.FC<Props> = ({
         </button>
       </div>
       <div className="str-abort-desc">
-        보내려던 말을 아래 입력칸에 다시 담아 두었어요. 고쳐서 보내거나 바로 다시 요청할 수 있어요.
+        {record.opts
+          ? '단추로 부탁한 것이라 말만 고쳐 보내면 다른 답이 올 수 있어요. 바로 다시 보내면 같은 부탁이 그대로 가요.'
+          : '보내려던 말을 아래 입력칸에 다시 담아 두었어요. 고쳐서 보내거나 바로 다시 요청할 수 있어요.'}
       </div>
       <div className="str-abort-preview" title={record.message}>
         {record.message}
@@ -53,18 +55,20 @@ export const StreamInterruptedBanner: React.FC<Props> = ({
           type="button"
           className="str-abort-btn primary"
           disabled={disabled}
-          onClick={() => onRetryNow(record.message)}
+          onClick={() => onRetryNow(record.message, record.opts)}
         >
           <Send size={12} aria-hidden="true" /> 바로 다시 보내기
         </button>
-        <button
-          type="button"
-          className="str-abort-btn"
-          disabled={disabled}
-          onClick={() => onRestoreToInput(record.message)}
-        >
-          <RotateCcw size={12} aria-hidden="true" /> 입력칸에 다시 넣기
-        </button>
+        {!record.opts && (
+          <button
+            type="button"
+            className="str-abort-btn"
+            disabled={disabled}
+            onClick={() => onRestoreToInput(record.message)}
+          >
+            <RotateCcw size={12} aria-hidden="true" /> 입력칸에 다시 넣기
+          </button>
+        )}
       </div>
     </div>
   );

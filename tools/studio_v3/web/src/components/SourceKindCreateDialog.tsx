@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { SourceKind } from '../types';
+import { Activity } from './motion/Activity';
 import './SourceFix4a.css';
 
 interface Props {
@@ -39,10 +40,15 @@ export const SOURCE_KIND_OPTIONS: { id: SourceKind; label: string; desc: string;
 ];
 
 export const SourceKindCreateDialog: React.FC<Props> = ({ open, defaultKind, busy = false, onSelect, onClose }) => {
+  const [selectedKind, setSelectedKind] = useState<SourceKind | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const defaultBtnRef = useRef<HTMLButtonElement>(null);
   const busyRef = useRef(busy);
   busyRef.current = busy;
+
+  useEffect(() => {
+    if (!open || !busy) setSelectedKind(null);
+  }, [open, busy]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +103,7 @@ export const SourceKindCreateDialog: React.FC<Props> = ({ open, defaultKind, bus
         className="fix4a-kind-dialog"
         role="dialog"
         aria-modal="true"
+        aria-busy={busy || undefined}
         aria-labelledby="fix4a-kind-dialog-title"
       >
         <div className="fix4a-kind-dialog-head">
@@ -122,6 +129,7 @@ export const SourceKindCreateDialog: React.FC<Props> = ({ open, defaultKind, bus
         <div className="fix4a-kind-options">
           {SOURCE_KIND_OPTIONS.map((opt) => {
             const isCurrent = opt.id === defaultKind;
+            const creatingThis = busy && selectedKind === opt.id;
             return (
               <button
                 key={opt.id}
@@ -129,17 +137,28 @@ export const SourceKindCreateDialog: React.FC<Props> = ({ open, defaultKind, bus
                 type="button"
                 className={`fix4a-kind-option-btn ${isCurrent ? 'is-current' : ''}`}
                 disabled={busy}
-                onClick={() => onSelect(opt.id)}
+                aria-busy={creatingThis || undefined}
+                onClick={() => {
+                  setSelectedKind(opt.id);
+                  onSelect(opt.id);
+                }}
               >
                 <span className="fix4a-kind-option-name">
-                  {opt.label}
-                  {isCurrent && <span className="pill pill-accent">현재 탭</span>}
+                  {creatingThis ? (
+                    <Activity variant="button" label={`${opt.label} 만드는 중`} />
+                  ) : (
+                    <>
+                      {opt.label}
+                      {isCurrent && <span className="pill pill-accent">현재 탭</span>}
+                    </>
+                  )}
                 </span>
                 <span className="fix4a-kind-option-desc">{opt.desc}</span>
               </button>
             );
           })}
         </div>
+        {busy && !selectedKind && <Activity label="새 기록 만드는 중" />}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { Activity } from './motion/Activity';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import {
@@ -7,7 +8,7 @@ import {
   type StyleProfileMemo,
   type StyleProfileRule,
 } from '../api_rlhf';
-import { formatSaveError } from '../utils/saveGuard';
+import { formatSaveError, registerSaveGuard } from '../utils/saveGuard';
 
 interface Props {
   profile: ExtendedRlhfProfile;
@@ -29,6 +30,21 @@ export const StyleProfilePanel: React.FC<Props> = ({
   const [ruleDraft, setRuleDraft] = useState('');
   const [editingMemoKey, setEditingMemoKey] = useState<string | null>(null);
   const [memoDraft, setMemoDraft] = useState('');
+  // 고치기를 열 때의 글. 이것과 다르면 저장하지 않은 글이 있는 것이다
+  const openedRef = useRef({ rule: '', memo: '' });
+  const ruleDirtyRef = useRef(false);
+  const memoDirtyRef = useRef(false);
+  ruleDirtyRef.current = editingRuleId !== null && ruleDraft !== openedRef.current.rule;
+  memoDirtyRef.current = editingMemoKey !== null && memoDraft !== openedRef.current.memo;
+  const savingRef = useRef<Promise<boolean> | null>(null);
+  const okToSwitch = (dirty: boolean) =>
+    !dirty || window.confirm('고치던 글을 아직 저장하지 않았어요. 저장하지 않고 다른 것을 고칠까요?');
+
+  // 고치다 만 규칙이나 메모가 있으면 닫거나 옮기기 전에 묻는다. 저장이 나가 있으면 끝나기를 기다린다
+  useEffect(() => registerSaveGuard('style-profile', {
+    isDirty: () => ruleDirtyRef.current || memoDirtyRef.current,
+    flushNow: async () => (savingRef.current ? savingRef.current : false),
+  }), []);
 
   const rules: StyleProfileRule[] = profile.rules || [];
   const memos: StyleProfileMemo[] = profile.memos || [];
@@ -52,18 +68,28 @@ export const StyleProfilePanel: React.FC<Props> = ({
     }
   };
 
-  const saveRuleText = async (ruleId: string, nextText: string) => {
+  const saveRuleText = (ruleId: string, nextText: string) => {
+    if (savingRef.current) return;
+    savingRef.current = putRuleText(ruleId, nextText).finally(() => { savingRef.current = null; });
+  };
+
+  const putRuleText = async (ruleId: string, nextText: string): Promise<boolean> => {
     setBusy(true);
     try {
       const next = await rlhfExtraApi.saveProfilePrefs({
         custom_rule_texts: { [ruleId]: nextText.trim() },
       });
       onProfileUpdated(next);
-      setEditingRuleId(null);
-      setRuleDraft('');
+      // 다른 규칙을 되돌린 것이면 고치던 규칙은 열어 둔다
+      if (editingRuleId === ruleId) {
+        ruleDirtyRef.current = false;
+        setEditingRuleId(null);
+      }
       onNotify(nextText.trim() ? '규칙 문구를 고쳤어요.' : '원래 규칙 문구로 되돌렸어요.');
+      return true;
     } catch (e: any) {
       onNotify(formatSaveError(e, '규칙 문구를 저장하지 못했어요.'), true);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -85,18 +111,28 @@ export const StyleProfilePanel: React.FC<Props> = ({
     }
   };
 
-  const saveMemoEdit = async (itemKey: string, nextNote: string) => {
+  const saveMemoEdit = (itemKey: string, nextNote: string) => {
+    if (savingRef.current) return;
+    savingRef.current = putMemoEdit(itemKey, nextNote).finally(() => { savingRef.current = null; });
+  };
+
+  const putMemoEdit = async (itemKey: string, nextNote: string): Promise<boolean> => {
     setBusy(true);
     try {
       const saved = await rlhfExtraApi.updateCorpusMemo(itemKey, nextNote.trim());
       const nextProf = await rlhfExtraApi.getProfile();
       onProfileUpdated(nextProf);
       onMemoSynced?.(itemKey, saved.note);
-      setEditingMemoKey(null);
-      setMemoDraft('');
+      // 다른 메모를 지운 것이면 고치던 메모는 열어 둔다
+      if (editingMemoKey === itemKey) {
+        memoDirtyRef.current = false;
+        setEditingMemoKey(null);
+      }
       onNotify(saved.note ? '메모를 고쳤어요.' : '메모를 지웠어요.');
+      return true;
     } catch (e: any) {
       onNotify(formatSaveError(e, '메모를 저장하지 못했어요.'), true);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -117,6 +153,7 @@ export const StyleProfilePanel: React.FC<Props> = ({
           <Sparkles size={15} style={{ color: 'var(--accent)' }} aria-hidden="true" />
           내 문체 기준 (자소서 초안에 자동 반영)
         </span>
+        {busy && <Activity label="문체 기준 저장 중" />}
         <button type="button" className="style-icon-sm" onClick={onClose} aria-label="내 문체 기준 닫기">
           <X size={14} aria-hidden="true" />
         </button>
@@ -193,6 +230,8 @@ export const StyleProfilePanel: React.FC<Props> = ({
                             disabled={busy}
                             className="btn style-btn-sm"
                             onClick={() => {
+                              if (!okToSwitch(ruleDirtyRef.current)) return;
+                              openedRef.current.rule = rule.text;
                               setEditingRuleId(rule.id);
                               setRuleDraft(rule.text);
                             }}
@@ -205,7 +244,7 @@ export const StyleProfilePanel: React.FC<Props> = ({
                             type="button"
                             disabled={busy}
                             className="btn ghost style-btn-sm"
-                            onClick={() => void saveRuleText(rule.id, '')}
+                            onClick={() => saveRuleText(rule.id, '')}
                           >
                             <RotateCcw size={12} aria-hidden="true" /> 원래대로
                           </button>
@@ -222,13 +261,14 @@ export const StyleProfilePanel: React.FC<Props> = ({
                           id={`rule-edit-${rule.id}`}
                           className="input"
                           value={ruleDraft}
+                          readOnly={busy}
                           maxLength={200}
                           onChange={(e) => setRuleDraft(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.nativeEvent.isComposing) return;
                             if (e.key === 'Enter') {
                               e.preventDefault();
-                              void saveRuleText(rule.id, ruleDraft);
+                              saveRuleText(rule.id, ruleDraft);
                             } else if (e.key === 'Escape') {
                               setEditingRuleId(null);
                             }
@@ -238,7 +278,7 @@ export const StyleProfilePanel: React.FC<Props> = ({
                           type="button"
                           disabled={busy}
                           className="btn solid style-btn-sm"
-                          onClick={() => void saveRuleText(rule.id, ruleDraft)}
+                          onClick={() => saveRuleText(rule.id, ruleDraft)}
                         >
                           <Check size={12} aria-hidden="true" /> 저장
                         </button>
@@ -297,6 +337,8 @@ export const StyleProfilePanel: React.FC<Props> = ({
                               disabled={busy}
                               className="btn style-btn-sm"
                               onClick={() => {
+                                if (!okToSwitch(memoDirtyRef.current)) return;
+                                openedRef.current.memo = memo.text;
                                 setEditingMemoKey(memo.item_key);
                                 setMemoDraft(memo.text);
                               }}
@@ -311,7 +353,7 @@ export const StyleProfilePanel: React.FC<Props> = ({
                               title="메모 지우기"
                               onClick={() => {
                                 if (window.confirm('이 문체 메모를 지울까요?')) {
-                                  void saveMemoEdit(memo.item_key, '');
+                                  saveMemoEdit(memo.item_key, '');
                                 }
                               }}
                             >
@@ -331,13 +373,14 @@ export const StyleProfilePanel: React.FC<Props> = ({
                           id={`memo-edit-${memo.item_key}`}
                           className="input"
                           value={memoDraft}
+                          readOnly={busy}
                           maxLength={300}
                           onChange={(e) => setMemoDraft(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.nativeEvent.isComposing) return;
                             if (e.key === 'Enter') {
                               e.preventDefault();
-                              void saveMemoEdit(memo.item_key, memoDraft);
+                              saveMemoEdit(memo.item_key, memoDraft);
                             } else if (e.key === 'Escape') {
                               setEditingMemoKey(null);
                             }
@@ -347,7 +390,7 @@ export const StyleProfilePanel: React.FC<Props> = ({
                           type="button"
                           disabled={busy}
                           className="btn solid style-btn-sm"
-                          onClick={() => void saveMemoEdit(memo.item_key, memoDraft)}
+                          onClick={() => saveMemoEdit(memo.item_key, memoDraft)}
                         >
                           <Check size={12} aria-hidden="true" /> 저장
                         </button>

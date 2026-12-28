@@ -1,7 +1,8 @@
+import { Activity } from './motion/Activity';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, RefreshCw } from 'lucide-react';
 import { req } from '../api';
-import { anyConflicted, anyDirty, anyFailed, anyProposalEdit, anyStreaming } from '../utils/saveGuard';
+import { anyConflicted, anyDirty, anyFailed, anyProposalEdit, anyStreaming, unsentPlace } from '../utils/saveGuard';
 import './StudioUpdate.css';
 
 interface Update {
@@ -17,6 +18,7 @@ interface Update {
   instance?: string;
   restart?: boolean;
   reason?: string;
+  notes?: string;
 }
 
 function browserTabId(): string {
@@ -27,6 +29,8 @@ export function restartBlocker(): string {
   if (anyConflicted()) return '다른 창과 겹친 글을 먼저 정리해 주세요.';
   if (anyFailed()) return '저장에 실패한 글을 먼저 저장해 주세요.';
   if (document.querySelector('[data-save-status="saving"], [data-save-status="failed"]')) return '저장이 끝났는지 먼저 확인해 주세요.';
+  const place = unsentPlace();
+  if (place && !anyProposalEdit()) return `${place}에 보내지 않은 글이 있어요. 더하거나 지운 뒤 다시 눌러 주세요.`;
   if (anyDirty() || anyProposalEdit()) return '저장하지 않은 글이나 수정 중인 초안을 먼저 저장해 주세요.';
   if (anyStreaming()) return 'AI 작업이 끝날 때까지 기다려 주세요.';
   if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return '열린 작업 창을 먼저 마무리해 주세요.';
@@ -38,11 +42,20 @@ export function restartBlocker(): string {
   return '';
 }
 
+type UpdateAction = 'check' | 'install' | 'preference' | 'apply';
+const actionLabel: Record<UpdateAction, string> = {
+  check: '새 버전 확인 중',
+  install: '업데이트 받는 중',
+  preference: '업데이트 설정 저장 중',
+  apply: '업데이트 적용 요청 중',
+};
+
 const pause = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
 
 export function useStudioUpdate(blocker: () => string) {
   const [info, setInfo] = useState<Update>();
-  const [busy, setBusy] = useState(false);
+  const [actionPending, setActionPending] = useState<UpdateAction>();
+  const busy = Boolean(actionPending);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [restarting, setRestarting] = useState(false);
@@ -137,11 +150,11 @@ export function useStudioUpdate(blocker: () => string) {
     }
   }
 
-  async function run(action: 'check' | 'install' | 'preference' | 'apply', enabled?: boolean, autoRestart = false) {
+  async function run(action: UpdateAction, enabled?: boolean, autoRestart = false) {
     if (operation.current || !info?.enabled || (info.busy && action !== 'preference')) return;
     operation.current = true;
     revision.current++;
-    setBusy(true);
+    setActionPending(action);
     setError('');
     setNotice('');
     try {
@@ -156,26 +169,30 @@ export function useStudioUpdate(blocker: () => string) {
       setError(e instanceof Error ? e.message : '업데이트를 준비하지 못했어요.');
     } finally {
       operation.current = false;
-      setBusy(false);
+      setActionPending(undefined);
     }
   }
 
-  return { info, busy, error, notice, restarting, run };
+  return { info, busy, actionPending, error, notice, restarting, run };
 }
 
 export type StudioUpdateController = ReturnType<typeof useStudioUpdate>;
 
 export function StudioUpdateButton({ update }: { update: StudioUpdateController }) {
-  const { info, busy, error, notice, run } = update;
+  const { info, busy, actionPending, error, notice, run } = update;
   if (!info?.enabled || (!info.available && !info.pending)) return null;
+  const applying = actionPending === 'install' || actionPending === 'apply';
+  const rolledBack = info.failed && !info.pending ? 'v' + info.failed + ' 시작에 실패해 이전 판이에요. 눌러서 다시 받아요.' : '';
   return (
     <div className="studio-update-toolbar">
       <button className="btn studio-update-button" type="button" disabled={busy || info.busy || (!info.pending && !info.available)}
-        onClick={() => void run(info.available ? 'install' : 'apply', undefined, true)}>
-        <ArrowDownToLine size={14} aria-hidden="true" />
-        {busy ? '업데이트 준비 중…' : '업데이트 v' + (info.available ? info.latest : info.pending)}
+        aria-busy={applying} onClick={() => void run(info.available ? 'install' : 'apply', undefined, true)}>
+        {applying ? <Activity variant="button" label={actionLabel[actionPending]}/>
+          : <><ArrowDownToLine size={14} aria-hidden="true"/>업데이트 v{info.available ? info.latest : info.pending}</>}
       </button>
-      {(error || notice) && <span className="studio-update-message" role="status">{error || notice}</span>}
+      {/* 알림 상자는 한 번에 하나만 뜬다: 오류·실패가 새 판 설명보다 앞선다 */}
+      {info.available && info.notes && !(error || notice || rolledBack) && <span className="studio-update-message studio-update-notes" title={info.notes}><span>{info.notes}</span></span>}
+      {(error || notice || rolledBack) && <span className="studio-update-message" role="status">{error || notice || rolledBack}</span>}
     </div>
   );
 }
@@ -185,8 +202,8 @@ export function StudioUpdateRestart({ update }: { update: StudioUpdateController
   return (
     <div className="studio-update-restart" role="dialog" aria-modal="true" aria-label="업데이트 적용 중">
       <div className="modal-box">
-        <strong>커리어 스튜디오를 다시 열고 있어요.</strong>
-        <p role="status">{update.notice || '받은 프로그램을 적용하는 중이에요. 같은 화면으로 돌아올 때까지 기다려 주세요.'}</p>
+        <strong>{update.notice ? '다시 열기 상태 확인' : '커리어 스튜디오 다시 열기'}</strong>
+        <p role="status">{update.notice || <Activity live={false} label="업데이트 적용 후 다시 여는 중"/>}</p>
         {update.notice && <button type="button" className="btn" onClick={() => window.location.reload()}>화면 다시 불러오기</button>}
       </div>
     </div>
@@ -194,34 +211,37 @@ export function StudioUpdateRestart({ update }: { update: StudioUpdateController
 }
 
 export function StudioUpdate({ update }: { update: StudioUpdateController }) {
-  const { info, busy, error, notice, run } = update;
+  const { info, busy, actionPending, error, notice, run } = update;
   return (
     <section aria-label="프로그램 업데이트" style={{display:'grid', gap:8}}>
       <div style={{display:'flex', alignItems:'center', gap:10, flexWrap:'wrap'}}>
         <strong style={{fontSize:13}}>커리어 스튜디오 {info && 'v' + info.version}</strong>
         {info?.enabled && (
-          <button type="button" className="btn" disabled={busy || info.busy} onClick={() => void run('check')}>
-            <RefreshCw size={14} />
-            {info.busy ? '확인 중…' : '업데이트 확인'}
+          <button type="button" className="btn" disabled={busy || info.busy} aria-busy={actionPending === 'check'} onClick={() => void run('check')}>
+            {actionPending === 'check' ? <Activity variant="button" label={actionLabel.check}/>
+              : <><RefreshCw size={14} aria-hidden="true"/>업데이트 확인</>}
           </button>
         )}
         {info?.enabled && info.available && (
-          <button type="button" className="btn" disabled={busy || info.busy} onClick={() => void run('install')}>
-            <ArrowDownToLine size={14} />
-            {busy ? '받는 중…' : '업데이트 준비'}
+          <button type="button" className="btn" disabled={busy || info.busy} aria-busy={actionPending === 'install'} onClick={() => void run('install')}>
+            {actionPending === 'install' ? <Activity variant="button" label={actionLabel.install}/>
+              : <><ArrowDownToLine size={14} aria-hidden="true"/>업데이트 준비</>}
           </button>
         )}
       </div>
       {info?.enabled && <label style={{fontSize:12}}>
-        <input type="checkbox" checked={info.auto !== false} disabled={busy} onChange={e => void run('preference', e.target.checked)} />
+        <input type="checkbox" checked={info.auto !== false} disabled={busy} aria-busy={actionPending === 'preference'} onChange={e => void run('preference', e.target.checked)} />
         시작할 때 새 버전 자동 확인
       </label>}
       <div role="status" style={{fontSize:12, lineHeight:1.6, color:'var(--soft)'}}>
-        {error || notice || (info && (
+        {error || notice || (actionPending === 'preference'
+          ? <Activity live={false} label={actionLabel.preference}/>
+          : info?.busy && !actionPending ? <Activity live={false} label="업데이트 작업 중"/>
+          : info && (
           !info.enabled ? '설치용 프로그램에서 업데이트할 수 있어요.' :
           info.pending ? 'v' + info.pending + ' 준비 완료. 설정을 닫고 상단 업데이트 단추로 적용하거나 같은 설치 폴더에서 다시 열어 주세요.' :
+          info.failed ? 'v' + info.failed + ' 시작에 실패해 이전 판으로 돌아왔어요. ‘' + (info.available ? '업데이트 준비' : '업데이트 확인') + '’를 눌러 다시 받아 주세요.' :
           info.available ? 'v' + info.latest + '을 받을 수 있어요.' :
-          info.failed ? 'v' + info.failed + ' 시작에 실패해 이전 판으로 돌아왔어요.' :
           info.latest ? '현재 최신 버전이에요.' :
           '공개 GitHub 버전 정보만 확인해요. 로그인이나 개인 자료는 필요 없어요.'
         ))}

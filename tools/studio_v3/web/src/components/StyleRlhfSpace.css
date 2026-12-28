@@ -47,6 +47,7 @@
   font-size: 12px;
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--soft);
   line-height: 1.3;
@@ -131,6 +132,27 @@
   align-items: center;
 }
 
+.style-count-filter {
+  --rp-rule: var(--rule);
+  --rp-rule-strong: var(--rule-strong, var(--rule));
+  --rp-fill-1: var(--fill-1, var(--soft-bg));
+  --rp-fill-2: var(--fill-2, var(--soft-bg));
+  --rp-paper: var(--surface, var(--bg));
+  --rp-paper-deep: var(--canvas, var(--bg));
+  --rp-ink: var(--ink);
+  --rp-ink-soft: var(--soft);
+  --rp-mute: var(--mute);
+  --rp-teal: var(--accent);
+  --rp-teal-soft: var(--accent-soft);
+  --rp-error: var(--bad);
+  --rp-ease: var(--ease, ease);
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  justify-items: start;
+}
+.style-count-filter > .rp-cover-count-filter { justify-self: stretch; }
+
 .style-search-wrap {
   position: relative;
   flex: 1;
@@ -179,6 +201,7 @@
   font-size: 12px;
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--soft);
   cursor: pointer;
@@ -229,6 +252,7 @@
   text-align: left;
   padding: 10px 11px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -242,7 +266,7 @@
 }
 
 .style-list-card.is-active {
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--accent);
   background: var(--accent-soft);
 }
 
@@ -312,7 +336,7 @@
   align-items: flex-start;
   gap: 10px;
   padding-bottom: 12px;
-  border-bottom: 1.5px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .style-reader-meta-row {
@@ -339,6 +363,7 @@
 .style-brush-box {
   padding: 10px 12px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   display: flex;
   flex-direction: column;
@@ -379,6 +404,7 @@
   font-size: 12px;
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -479,6 +505,7 @@
   padding: 6px 9px;
   background: var(--soft-bg);
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
 }
 
 .style-hl-text {
@@ -491,7 +518,7 @@
 /* 본문 아래 메모 + 평가 영역 (L-017) */
 .style-eval-dock {
   padding-top: 14px;
-  border-top: 1.5px solid var(--rule-strong);
+  border-top: 1px solid var(--rule-strong);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -606,6 +633,7 @@
 .style-sample-hint {
   padding: 9px 11px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-size: 12.5px;
@@ -621,6 +649,7 @@
 .style-rule-card {
   padding: 9px 11px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -660,6 +689,7 @@
   font-size: 12px;
   font-weight: 700;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--soft);
   cursor: pointer;
@@ -694,6 +724,7 @@
   min-height: 28px;
   padding: 0;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -714,6 +745,7 @@
 
 .style-prompt-details {
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 8px 11px;
 }
@@ -733,6 +765,7 @@
   padding: 9px 10px;
   background: var(--bg);
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   font-size: 12px;
   line-height: 1.58;
   white-space: pre-wrap;
@@ -748,4 +781,34 @@
 .style-split-right summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.style-empty {
+  height: 100%;
+  overflow: auto;
+  padding: 32px 18px;
+}
+
+.style-empty-card {
+  max-width: 620px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.style-empty-card p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 13.5px;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.style-empty-title {
+  margin: 0;
+  font-size: 20px;
 }

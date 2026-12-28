@@ -1,22 +1,32 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { PanelLeftClose, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { SourceItem } from '../types';
+import { firstLine } from '../utils/experienceDesk';
 import { filterAndSortSources } from '../utils/sourceSearch';
-import './SourceFix4a.css';
+import { SourceSearchBar } from './SourceSearchBar';
+import { KindMark } from './SourceCardItem';
+import { Activity } from './motion/Activity';
 
 interface Props {
   sources: SourceItem[];
   activeId: string;
   kindLabel: string;
+  openingId?: string | null;
+  runningSourceIds?: ReadonlySet<string>;
   onSelect: (id: string) => void;
   onCollapse: () => void;
 }
 
 const RAIL_PAGE_SIZE = 50;
 
-export const SourceQuickRail: React.FC<Props> = React.memo(({ sources, activeId, kindLabel, onSelect, onCollapse }) => {
+/** 쓰던 화면을 떠나지 않고 다른 기록으로 옮겨 가는 목록. 부를 때만 위에 겹쳐 열린다. */
+export const SourceQuickRail: React.FC<Props> = React.memo(({ sources, activeId, kindLabel, openingId, runningSourceIds, onSelect, onCollapse }) => {
   const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(RAIL_PAGE_SIZE);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     setVisibleLimit(RAIL_PAGE_SIZE);
@@ -35,95 +45,63 @@ export const SourceQuickRail: React.FC<Props> = React.memo(({ sources, activeId,
     return activeItem ? [activeItem, ...head] : head;
   }, [visible, visibleLimit, activeId]);
 
-  const remaining = Math.max(0, visible.length - sliced.length);
+  const remaining = Math.max(0, visible.length - visibleLimit);
 
   return (
-    <aside className="fix4a-quick-rail" aria-label="경험 빠른 목록">
-      <div className="fix4a-quick-rail-head">
-        <div className="fix4a-quick-rail-top">
-          <span className="fix4a-quick-rail-title">
-            {kindLabel} ({sources.length})
-          </span>
-          <button
-            type="button"
-            className="fix4a-nav-btn"
-            aria-label="목록 접기"
-            title="왼쪽 목록 접기"
-            onClick={onCollapse}
-          >
-            <PanelLeftClose size={13} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="fix3b-search-wrap">
-          <label htmlFor="fix4a-rail-search" className="fix3b-sr-only">
-            경험 빠른 찾기
-          </label>
-          <Search size={12} className="fix3b-search-icon" aria-hidden="true" />
-          <input
-            id="fix4a-rail-search"
-            className="fix3b-search-input"
-            value={query}
-            placeholder="이름·내용 찾기"
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className="fix4a-quick-rail-list" role="list">
-        {visible.length === 0 ? (
-          <div style={{ padding: '14px 8px', fontSize: 12, color: 'var(--mute)', textAlign: 'center' }}>
-            찾는 경험이 없어요.
-          </div>
-        ) : (
-          <>
-            {sliced.map((s) => {
-              const isAct = s.id === activeId;
-              return (
+    <div id="xp-switcher" className="xp-switcher" role="region" aria-label={`다른 기록 열기: ${kindLabel}`}>
+      <SourceSearchBar
+        id="fix4a-rail-search"
+        className="xp-search"
+        label="다른 기록 찾기"
+        placeholder="다른 기록 찾기"
+        iconSize={17}
+        value={query}
+        onChange={setQuery}
+        inputRef={inputRef}
+      />
+      {visible.length === 0 ? (
+        <p className="xp-switcher-none">찾는 기록이 없어요.</p>
+      ) : (
+        <ul>
+          {sliced.map((s) => {
+            const isOpening = openingId === s.id;
+            const isRunning = Boolean(runningSourceIds?.has(s.id));
+            return (
+              <li key={s.id}>
                 <button
-                  key={s.id}
                   type="button"
-                  role="listitem"
-                  aria-current={isAct ? 'true' : undefined}
-                  className={`fix4a-rail-item ${isAct ? 'is-active' : ''}`}
+                  aria-current={s.id === activeId ? 'true' : undefined}
+                  aria-busy={isOpening || undefined}
                   onClick={() => {
-                    if (!isAct) onSelect(s.id);
+                    onCollapse();
+                    if (s.id !== activeId) onSelect(s.id);
                   }}
                 >
-                  <span className="fix4a-rail-item-title" title={s.title}>
-                    {s.title}
-                  </span>
-                  <span className="fix4a-rail-item-meta">
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {s.org || '소속 미입력'}
-                    </span>
-                    <span
-                      style={{
-                        fontWeight: 700,
-                        color: s.status === 'confirmed' ? 'var(--ok)' : 'var(--mute)',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {s.status === 'confirmed' ? '확정됨' : '정리 중'}
+                  <KindMark kind={s.kind} size={17} />
+                  <span className="xp-text">
+                    <span className="xp-title">{s.title || '제목 없는 기록'}</span>
+                    <span className="xp-line">
+                      {isOpening ? (
+                        <Activity label="여는 중" live={false} />
+                      ) : isRunning ? (
+                        <Activity label="AI 답하는 중" live={false} />
+                      ) : (
+                        s.org || firstLine(s)
+                      )}
                     </span>
                   </span>
                 </button>
-              );
-            })}
-            {remaining > 0 && (
-              <button
-                type="button"
-                className="btn sm"
-                style={{ width: '100%', marginTop: 4 }}
-                onClick={() => setVisibleLimit((n) => n + RAIL_PAGE_SIZE)}
-              >
-                {remaining}개 더 보기
-              </button>
-            )}
-          </>
-        )}
-      </div>
-    </aside>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {remaining > 0 && (
+        <button type="button" className="xp-quiet" onClick={() => setVisibleLimit((n) => n + RAIL_PAGE_SIZE)}>
+          {remaining}개 더 보기
+        </button>
+      )}
+    </div>
   );
 });
 

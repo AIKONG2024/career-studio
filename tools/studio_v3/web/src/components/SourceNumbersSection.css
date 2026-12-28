@@ -28,6 +28,7 @@
   align-items: center;
   padding: 2px 8px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--soft);
   font-size: 12px;
@@ -44,6 +45,7 @@
 .src-nums-empty {
   padding: 12px 14px;
   border: 1px dashed var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--mute);
   font-size: 12.5px;
@@ -57,6 +59,7 @@
 
 .src-num-card {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 10px 12px;
   display: flex;
@@ -148,6 +151,7 @@
   min-width: 28px;
   padding: 0 9px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: 12px;
@@ -183,18 +187,25 @@
   align-items: center;
   padding: 1px 7px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--soft);
   font-size: 12px;
 }
 
 .src-num-form {
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* 저장하는 동안 칸을 한꺼번에 잠그는 묶음. 자리는 차지하지 않는다 */
+.src-num-form > fieldset {
+  display: contents;
 }
 
 .src-num-form-grid {

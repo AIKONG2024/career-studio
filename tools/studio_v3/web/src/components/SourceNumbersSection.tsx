@@ -1,13 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { getNumberSchema } from '../api_numbers';
 import type { NumberSchema, SourceNumber } from '../types_numbers';
+import { placeOf, type NumberEdit, type NumberSaved } from '../utils/numberRows';
+import { registerSaveGuard } from '../utils/saveGuard';
+import { Activity } from './motion/Activity';
 import './SourceNumbersSection.css';
 import './SourceFix4a.css';
 
 interface Props {
   numbers: SourceNumber[];
-  onChange: (nextNumbers: SourceNumber[]) => Promise<void> | void;
+  onChange: (edit: NumberEdit) => Promise<NumberSaved>;
   candidateNumbers?: string[];
   onQuickAddNumber?: (value: string) => Promise<void> | void;
 }
@@ -18,7 +21,9 @@ const PUBLIC_CHOICE_HELP: Record<string, string> = {
   '쓰지 않음': '참고 기록으로만 남기고 어떤 서류에도 넣지 않아요.',
 };
 
-function explainPublicChoice(choice: string): string {
+function explainPublicChoice(choice: string, confirmed: boolean): string {
+  // 확인 전 숫자는 어디에도 쓰지 않는다: 넣을 수 있다고 말하기 전에 확인을 먼저 권한다
+  if (!confirmed && !choice.includes('쓰지')) return '먼저 확인해 주세요. ‘확인됨’으로 바꾸기 전에는 서류에 쓰지 않아요.';
   if (PUBLIC_CHOICE_HELP[choice]) return PUBLIC_CHOICE_HELP[choice];
   if (choice.includes('비율')) return PUBLIC_CHOICE_HELP['비율로만'];
   if (choice.includes('쓰지')) return PUBLIC_CHOICE_HELP['쓰지 않음'];
@@ -40,7 +45,12 @@ export const SourceNumbersSection: React.FC<Props> = ({
   onQuickAddNumber,
 }) => {
   const [schema, setSchema] = useState<NumberSchema | null>(null);
-  const [editingIndex, setEditingIndex] = useState<number | 'new' | null>(null);
+  // 고치는 숫자는 번호(id)로 기억한다: 위의 줄을 지우거나 다른 창의 글을 받아 차례가 바뀌어도 다른 숫자를 덮지 않게
+  const [editing, setEditing] = useState<{ id: string; index: number; row: SourceNumber } | 'new' | null>(null);
+  const foundAt = editing && editing !== 'new'
+    ? (editing.id ? numbers.findIndex((n) => n.id === editing.id) : editing.index)
+    : -1;
+  const editingIndex: number | 'new' | null = editing === null ? null : foundAt >= 0 && numbers[foundAt] ? foundAt : 'new';
   const [draft, setDraft] = useState<DraftState>({
     value: '',
     meaning: '',
@@ -48,9 +58,22 @@ export const SourceNumbersSection: React.FC<Props> = ({
     public: '',
     checked: '',
   });
+  const openedRef = useRef('');
+  const draftDirtyRef = useRef(false);
+  draftDirtyRef.current = editing !== null && JSON.stringify(draft) !== openedRef.current;
+  const savingRef = useRef<Promise<boolean> | null>(null);
+  const guardId = useId();
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [quickAdding, setQuickAdding] = useState<string | null>(null);
+  const [rowBusy, setRowBusy] = useState<{ key: string; kind: 'toggle' | 'delete' } | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const addBtnRef = useRef<HTMLButtonElement>(null);
   const valueInputRef = useRef<HTMLInputElement>(null);
@@ -70,10 +93,23 @@ export const SourceNumbersSection: React.FC<Props> = ({
   }, []);
 
   useEffect(() => {
-    if (editingIndex !== null) {
+    if (editing !== null) {
       window.setTimeout(() => valueInputRef.current?.focus(), 0);
     }
-  }, [editingIndex]);
+  }, [editing]);
+
+  // 적다 만 숫자가 있으면 카드를 옮기거나 창을 닫기 전에 묻는다. 저장이 나가 있으면 끝나기를 기다린다
+  useEffect(() => registerSaveGuard(`numbers:${guardId}`, {
+    isDirty: () => draftDirtyRef.current,
+    flushNow: async () => (savingRef.current ? savingRef.current : false),
+  }), [guardId]);
+
+  const openForm = (next: DraftState, at: { id: string; index: number; row: SourceNumber } | 'new') => {
+    setFormError('');
+    openedRef.current = JSON.stringify(next);
+    setDraft(next);
+    setEditing(at);
+  };
 
   const fieldMap = useMemo(() => {
     const map: Record<string, { label: string; ask?: string }> = {};
@@ -89,79 +125,70 @@ export const SourceNumbersSection: React.FC<Props> = ({
   const defaultPublic = publicChoices[0] || '';
 
   const openAddForm = () => {
-    setFormError('');
-    setDraft({
-      value: '',
-      meaning: '',
-      basis: '',
-      public: defaultPublic,
-      checked: unverifiedValue,
-    });
-    setEditingIndex('new');
+    openForm({ value: '', meaning: '', basis: '', public: defaultPublic, checked: unverifiedValue }, 'new');
   };
 
   const openEditForm = (idx: number) => {
     const cur = numbers[idx];
     if (!cur) return;
-    setFormError('');
-    setDraft({
+    openForm({
       value: cur.value || '',
       meaning: cur.meaning || '',
       basis: cur.basis || '',
       public: cur.public || defaultPublic,
       checked: cur.checked || unverifiedValue,
-    });
-    setEditingIndex(idx);
+    }, { id: cur.id || '', index: idx, row: cur });
   };
 
   const closeForm = () => {
-    setEditingIndex(null);
+    setEditing(null);
     setFormError('');
     window.setTimeout(() => addBtnRef.current?.focus(), 0);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingRef.current) return;
+    savingRef.current = saveDraft().finally(() => { savingRef.current = null; });
+  };
+
+  const saveDraft = async (): Promise<boolean> => {
     const val = draft.value.trim();
     const meaning = draft.meaning.trim();
     if (!val && !meaning) {
       setFormError('숫자나 무엇의 숫자인지 하나는 적어 주세요.');
-      return;
+      return false;
     }
+    const typed = { value: val, meaning, basis: draft.basis.trim(), public: draft.public || defaultPublic };
+    // 칸을 열 때 본 숫자를 함께 보낸다: 그사이 그 숫자가 바뀌었으면 여기 적은 것으로 덮기 전에 묻는다
+    const row = typeof editingIndex === 'number' && editing && editing !== 'new' ? editing.row : undefined;
     setSaving(true);
     setFormError('');
-    try {
-      const next = [...numbers];
-      if (editingIndex === 'new') {
-        next.push({
-          id: '',
-          value: val,
-          meaning,
-          basis: draft.basis.trim(),
-          checked: unverifiedValue,
-          public: draft.public || defaultPublic,
-        });
-      } else if (typeof editingIndex === 'number' && next[editingIndex]) {
-        next[editingIndex] = {
-          ...next[editingIndex],
-          value: val,
-          meaning,
-          basis: draft.basis.trim(),
-          checked: draft.checked || unverifiedValue,
-          public: draft.public || defaultPublic,
-        };
-      }
-      await onChange(next);
-      setEditingIndex(null);
-    } catch (err: any) {
-      setFormError(err?.message || '숫자를 저장하지 못했어요.');
-    } finally {
-      setSaving(false);
+    const saved = await onChange({
+      form: true,
+      row,
+      ask: '이 칸에 적은 것으로 바꿀까요?',
+      apply: (list) => {
+        const at = row ? placeOf(list, row) : -1;
+        if (at < 0) return [...list, { ...typed, id: '', checked: unverifiedValue }];
+        return list.map((n, i) => (i === at ? { ...n, ...typed, checked: draft.checked || unverifiedValue } : n));
+      },
+    });
+    setSaving(false);
+    if (saved === 'saved') {
+      draftDirtyRef.current = false;
+      setEditing(null);
+      return true;
     }
+    setFormError(saved === 'kept'
+      ? '저장된 숫자를 그대로 두었어요. 여기 적은 것은 남아 있어요. 그만두려면 취소를 눌러 주세요.'
+      : '숫자를 저장하지 못했어요. 적은 글은 그대로 있으니 다시 눌러 주세요.');
+    window.setTimeout(() => valueInputRef.current?.focus(), 0);
+    return false;
   };
 
   const handleToggleChecked = async (idx: number) => {
-    if (!verifiedValue || !unverifiedValue) return;
+    if (!verifiedValue || !unverifiedValue || rowBusy || saving) return;
     const cur = numbers[idx];
     if (!cur) return;
     const nextChecked = cur.checked === verifiedValue ? unverifiedValue : verifiedValue;
@@ -171,43 +198,69 @@ export const SourceNumbersSection: React.FC<Props> = ({
       );
       if (!ok) return;
     }
-    const next = numbers.map((item, i) => (i === idx ? { ...item, checked: nextChecked } : item));
-    await onChange(next);
+    const rowKey = cur.id || String(idx);
+    setRowBusy({ key: rowKey, kind: 'toggle' });
+    try {
+      await onChange({
+        row: cur,
+        ask: `그래도 '${nextChecked}'${nextChecked.endsWith('됨') ? '으로' : '로'} 표시할까요?`,
+        apply: (list) => {
+          const at = placeOf(list, cur);
+          return list.map((n, i) => (i === at ? { ...n, checked: nextChecked } : n));
+        },
+      });
+    } finally {
+      if (mountedRef.current) setRowBusy((prev) => (prev?.key === rowKey ? null : prev));
+    }
   };
 
   const handleQuickAdd = async (tok: string) => {
-    if (quickAdding || saving) return;
+    if (quickAdding || saving || rowBusy) return;
     setQuickAdding(tok);
     try {
       if (onQuickAddNumber) {
         await onQuickAddNumber(tok);
       } else {
-        const next: SourceNumber[] = [
-          ...numbers,
-          {
-            id: '',
-            value: tok,
-            meaning: '',
-            basis: '',
-            checked: unverifiedValue || '확인 필요',
-            public: defaultPublic || '그대로 써도 됨',
-          },
-        ];
-        await onChange(next);
+        await onChange({
+          apply: (list) => [
+            ...list,
+            {
+              id: '',
+              value: tok,
+              meaning: '',
+              basis: '',
+              checked: unverifiedValue || '확인 필요',
+              public: defaultPublic || '그대로 써도 됨',
+            },
+          ],
+        });
       }
     } finally {
-      setQuickAdding(null);
+      if (mountedRef.current) setQuickAdding(null);
     }
   };
 
   const handleDelete = async (idx: number) => {
+    if (rowBusy || saving) return;
     const cur = numbers[idx];
     if (!cur) return;
     const label = cur.value || cur.meaning || '이 숫자';
     if (!window.confirm(`'${label}' 항목을 지울까요?`)) return;
-    const next = numbers.filter((_, i) => i !== idx);
-    if (editingIndex === idx) setEditingIndex(null);
-    await onChange(next);
+    if (editingIndex === idx) setEditing(null);
+    const rowKey = cur.id || String(idx);
+    setRowBusy({ key: rowKey, kind: 'delete' });
+    try {
+      await onChange({
+        row: cur,
+        ask: '그래도 지울까요?',
+        apply: (list) => {
+          const at = placeOf(list, cur);
+          return list.filter((_, i) => i !== at);
+        },
+      });
+    } finally {
+      if (mountedRef.current) setRowBusy((prev) => (prev?.key === rowKey ? null : prev));
+    }
   };
 
   const handleFormKeyDown = (e: React.KeyboardEvent) => {
@@ -255,11 +308,18 @@ export const SourceNumbersSection: React.FC<Props> = ({
                 key={tok}
                 type="button"
                 className="fix4a-num-add-chip"
-                disabled={quickAdding !== null || saving}
+                disabled={quickAdding !== null || saving || Boolean(rowBusy)}
+                aria-busy={quickAdding === tok}
                 onClick={() => void handleQuickAdd(tok)}
               >
-                <Plus size={12} aria-hidden="true" />
-                {quickAdding === tok ? `'${tok}' 넣는 중…` : `${tok} · 표에 넣기`}
+                {quickAdding === tok ? (
+                  <Activity variant="button" label={`'${tok}' 넣는 중`} />
+                ) : (
+                  <>
+                    <Plus size={12} aria-hidden="true" />
+                    {`${tok} · 표에 넣기`}
+                  </>
+                )}
               </button>
             ))}
           </div>
@@ -284,6 +344,7 @@ export const SourceNumbersSection: React.FC<Props> = ({
                   onSubmit={handleSave}
                   onKeyDown={handleFormKeyDown}
                 >
+                  <fieldset disabled={saving}>
                   <div className="src-num-form-grid">
                     <label className="src-num-field">
                       <span className="src-num-label">{fieldMap.value?.label || '숫자'}</span>
@@ -327,7 +388,7 @@ export const SourceNumbersSection: React.FC<Props> = ({
                         ))}
                       </select>
                       <p className="fix4a-public-help">
-                        <strong>{draft.public || defaultPublic}</strong>: {explainPublicChoice(draft.public || defaultPublic)}
+                        <strong>{draft.public || defaultPublic}</strong>: {explainPublicChoice(draft.public || defaultPublic, draft.checked === verifiedValue)}
                       </p>
                     </label>
                     <label className="src-num-field">
@@ -350,15 +411,19 @@ export const SourceNumbersSection: React.FC<Props> = ({
                       <button type="button" className="btn sm" onClick={closeForm} disabled={saving}>
                         취소
                       </button>
-                      <button type="submit" className="btn sm solid" disabled={saving}>
-                        저장
+                      <button type="submit" className="btn sm solid" disabled={saving} aria-busy={saving}>
+                        {saving ? <Activity variant="button" label="저장하는 중" /> : '저장'}
                       </button>
                     </div>
                   </div>
+                  </fieldset>
                 </form>
               );
             }
 
+            const rowKey = item.id || String(idx);
+            const togglingThis = rowBusy?.key === rowKey && rowBusy.kind === 'toggle';
+            const deletingThis = rowBusy?.key === rowKey && rowBusy.kind === 'delete';
             return (
               <div
                 key={item.id || idx}
@@ -378,14 +443,18 @@ export const SourceNumbersSection: React.FC<Props> = ({
                       type="button"
                       className={`fix4a-num-toggle-btn ${isVerified ? 'is-revert' : ''}`}
                       aria-pressed={isVerified}
+                      aria-busy={togglingThis}
                       aria-label={
                         isVerified
                           ? `${item.value || item.meaning || '숫자'} 확인 필요로 되돌리기`
                           : `${item.value || item.meaning || '숫자'} 확인됨으로 표시`
                       }
+                      disabled={saving || Boolean(rowBusy)}
                       onClick={() => void handleToggleChecked(idx)}
                     >
-                      {isVerified ? (
+                      {togglingThis ? (
+                        <Activity variant="button" label="저장하는 중" />
+                      ) : isVerified ? (
                         <>
                           <RotateCcw size={12} aria-hidden="true" /> 확인 필요로 되돌리기
                         </>
@@ -399,7 +468,11 @@ export const SourceNumbersSection: React.FC<Props> = ({
                       type="button"
                       className="src-num-action-btn"
                       aria-label={`${item.value || item.meaning || '숫자'} 고치기`}
-                      onClick={() => openEditForm(idx)}
+                      disabled={saving || Boolean(rowBusy)}
+                      onClick={() => {
+                        if (draftDirtyRef.current && !window.confirm('적고 있던 숫자가 있어요. 저장하지 않고 이 숫자를 고칠까요?')) return;
+                        openEditForm(idx);
+                      }}
                     >
                       <Pencil size={12} /> 고치기
                     </button>
@@ -407,9 +480,17 @@ export const SourceNumbersSection: React.FC<Props> = ({
                       type="button"
                       className="src-num-action-btn danger"
                       aria-label={`${item.value || item.meaning || '숫자'} 지우기`}
+                      aria-busy={deletingThis}
+                      disabled={saving || Boolean(rowBusy)}
                       onClick={() => handleDelete(idx)}
                     >
-                      <Trash2 size={12} /> 지우기
+                      {deletingThis ? (
+                        <Activity variant="button" label="지우는 중" />
+                      ) : (
+                        <>
+                          <Trash2 size={12} /> 지우기
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -421,7 +502,7 @@ export const SourceNumbersSection: React.FC<Props> = ({
                 {item.public && (
                   <div className="src-num-meta">
                     <span className="src-num-public">{item.public}</span>
-                    <span>{explainPublicChoice(item.public)}</span>
+                    <span>{explainPublicChoice(item.public, item.checked === verifiedValue)}</span>
                   </div>
                 )}
               </div>
@@ -436,6 +517,7 @@ export const SourceNumbersSection: React.FC<Props> = ({
           onSubmit={handleSave}
           onKeyDown={handleFormKeyDown}
         >
+          <fieldset disabled={saving}>
           <div className="src-num-form-grid">
             <label className="src-num-field">
               <span className="src-num-label">{fieldMap.value?.label || '숫자'}</span>
@@ -479,7 +561,7 @@ export const SourceNumbersSection: React.FC<Props> = ({
             </select>
             <div className="fix4a-public-help">
               <div>
-                <strong>{draft.public || defaultPublic}</strong>: {explainPublicChoice(draft.public || defaultPublic)}
+                <strong>{draft.public || defaultPublic}</strong>: {explainPublicChoice(draft.public || defaultPublic, draft.checked === verifiedValue)}
               </div>
               <div style={{ marginTop: 4 }}>
                 · 그대로 써도 됨: 서류에 그대로 넣음 · 비율로만: 민감한 값 대신 증감률·비율로만 · 쓰지 않음: 서류에 넣지 않음
@@ -495,11 +577,12 @@ export const SourceNumbersSection: React.FC<Props> = ({
               <button type="button" className="btn sm" onClick={closeForm} disabled={saving}>
                 취소
               </button>
-              <button type="submit" className="btn sm solid" disabled={saving}>
-                더하기
+              <button type="submit" className="btn sm solid" disabled={saving} aria-busy={saving}>
+                {saving ? <Activity variant="button" label="저장하는 중" /> : '더하기'}
               </button>
             </div>
           </div>
+          </fieldset>
         </form>
       )}
     </section>

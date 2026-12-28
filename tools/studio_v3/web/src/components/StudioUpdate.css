@@ -7,19 +7,19 @@
   z-index: 45;
   width: min(290px, 80vw);
   padding: 10px 12px;
-  border: 1px solid var(--rule);
-  background: var(--bg);
   color: var(--ink);
   line-height: 1.5;
   font-size: 12px;
-  box-shadow: 0 4px 12px #0002;
 }
+/* 바뀐 것은 두 줄까지만. 여백이 있는 바깥 상자에 자르기를 걸면 셋째 줄이 비쳐 안쪽에 건다 */
+.studio-update-notes { width: min(400px, 80vw); }
+.studio-update-notes span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; word-break: keep-all; }
 .studio-update-restart {
   position: fixed;
   inset: 0;
   z-index: 9999;
   display: grid;
   place-items: center;
-  background: #0007;
+  background: var(--scrim);
 }
 .studio-update-restart .modal-box { padding: 24px; width: min(420px, 90vw); }
