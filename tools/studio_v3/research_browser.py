@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.parse
 
@@ -17,6 +18,12 @@ import osutil
 import pdf_fetch
 
 BrowserError = runtime.BrowserError
+
+
+def temporary_directory(prefix):
+    # Python 3.9에는 ignore_cleanup_errors 인자가 없다.
+    options = {"ignore_cleanup_errors": True} if sys.version_info >= (3, 10) else {}
+    return tempfile.TemporaryDirectory(prefix=prefix, **options)
 
 
 def status():
@@ -54,7 +61,7 @@ class ResearchBrowser:
         if not executable:
             raise BrowserError("승인한 브라우저를 찾지 못했어요. 설치 상태를 확인해 주세요.")
         if self._node is None:
-            self._temp = tempfile.TemporaryDirectory(prefix="studio-public-", ignore_cleanup_errors=True)
+            self._temp = temporary_directory("studio-public-")
             self._node = runtime.prepare(Path(self._temp.name))
         folder = self._node.parent
         source = folder / (action + ".cjs")

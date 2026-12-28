@@ -151,11 +151,59 @@ def _stat_key(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+_WINDOWS = sys.platform == "win32"
+
+
+def _windows_change_time(stream):
+    # Windows의 st_ctime은 생성 시각이다. 같은 파일에 같은 길이로 다시 쓰고
+    # 수정 시각도 복원했을 때를 구분하기 위해 열린 파일의 ChangeTime을 읽는다.
+    import ctypes
+    import msvcrt
+
+    handle = msvcrt.get_osfhandle(stream.fileno())
+    read_info = ctypes.WinDLL("kernel32", use_last_error=True).GetFileInformationByHandleEx
+    read_info.argtypes = (ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32)
+    read_info.restype = ctypes.c_int
+    # FILE_BASIC_INFO = 4개의 LARGE_INTEGER + 속성 및 정렬용 여백
+    basic = (ctypes.c_int64 * 5)()
+    if read_info(handle, 0, basic, ctypes.sizeof(basic)) and basic[3]:
+        return basic[3]
+    return None
+
+
+def _stream_stamp(stream):
+    key = _stat_key(os.fstat(stream.fileno()))
+    if not _WINDOWS:
+        return key
+    changed = _windows_change_time(stream)
+    if changed is not None:
+        return key + (changed,)
+    # ChangeTime을 제공하지 않는 파일 시스템에서도 읽던 자리를 바꾸지 않는다.
+    offset = stream.tell()
+    digest = hashlib.sha256()
+    try:
+        stream.seek(0)
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    finally:
+        stream.seek(offset)
+    return key + (digest.digest(),)
+
+
 def _stamp(path):
     try:
         info = path.lstat()
         if stat.S_ISREG(info.st_mode) and path.parent.resolve() == path.parent:
-            return _stat_key(info)
+            if not _WINDOWS:
+                return _stat_key(info)
+            # Windows에서는 경로와 열린 파일에서 얻은 장치·파일 번호가 다를 수 있다.
+            # 목록, 색인과 본문 모두 열린 파일을 기준으로 비교한다.
+            with path.open("rb") as stream:
+                key = _stream_stamp(stream)
+                after = path.lstat()
+                if (stat.S_ISREG(after.st_mode) and _stat_key(info) == _stat_key(after)
+                        and path.parent.resolve() == path.parent):
+                    return key
     except (OSError, RuntimeError):
         pass
     return None
@@ -195,7 +243,7 @@ def _rows(path, stamp):
     if stamp is None:
         return
     with path.open("rb") as stream:
-        if _stat_key(os.fstat(stream.fileno())) != stamp:
+        if _stream_stamp(stream) != stamp:
             raise _CorpusChanged
         offset = 0
         for raw in stream:
@@ -203,7 +251,7 @@ def _rows(path, stamp):
             if row is not None:
                 yield offset, row
             offset += len(raw)
-        if _stat_key(os.fstat(stream.fileno())) != stamp:
+        if _stream_stamp(stream) != stamp:
             raise _CorpusChanged
 
 
@@ -369,7 +417,7 @@ def _answers(catalog, positions, *, previews=False, probes=None):
     for source, rows in by_source.items():
         with catalog.paths[source].open("rb") as stream:
             stamp = catalog.stamps[source]
-            if _stat_key(os.fstat(stream.fileno())) != stamp:
+            if _stream_stamp(stream) != stamp:
                 raise _CorpusChanged
             last_offset = -1
             for offset, q_index, pos in sorted(rows):
@@ -395,7 +443,7 @@ def _answers(catalog, positions, *, previews=False, probes=None):
                     raise _CorpusChanged
                 answer = _answer(questions[q_index])
                 answers[pos] = (_preview(answer), reference_style.glance(answer)) if previews else answer
-            if _stat_key(os.fstat(stream.fileno())) != stamp:
+            if _stream_stamp(stream) != stamp:
                 raise _CorpusChanged
     return answers
 

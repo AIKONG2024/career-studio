@@ -133,7 +133,7 @@ def _scan(path, kind, stamp):
     by_key = {}
     try:
         with path.open("rb") as stream:
-            if reference_catalog._stat_key(os.fstat(stream.fileno())) != stamp:
+            if reference_catalog._stream_stamp(stream) != stamp:
                 return None
             for raw in stream:
                 row = reference_catalog._decode(raw)
@@ -145,7 +145,7 @@ def _scan(path, kind, stamp):
                     except (ValueError, RecursionError):
                         continue
                     by_key.setdefault(item["item_key"], item)
-            if reference_catalog._stat_key(os.fstat(stream.fileno())) == stamp:
+            if reference_catalog._stream_stamp(stream) == stamp:
                 return by_key
     except OSError:
         pass

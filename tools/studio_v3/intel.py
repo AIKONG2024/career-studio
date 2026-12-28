@@ -13,7 +13,6 @@ import pathlib
 import re
 import secrets
 import sys
-import tempfile
 import threading
 import urllib.parse
 
@@ -694,7 +693,7 @@ def read_user_urls(db, tid: str, urls: list, *, browser=None, confirm_home=False
         raise ValueError("공식 홈페이지로 확인할 주소 하나만 넣어 주세요.")
     company = (db.get_target_detail(tid) or {}).get("company") or ""
     with research_browser.ResearchBrowser(browser) as reader, \
-            tempfile.TemporaryDirectory(prefix="studio-url-", ignore_cleanup_errors=True) as tmp:
+            research_browser.temporary_directory("studio-url-") as tmp:
         for n, url in enumerate(urls, 1):
             check = functools.partial(progress, "주소 %d/%d 읽는 중" % (n, len(urls)), [r["title"] for r in results if r["ok"]])
             check()
