@@ -19,16 +19,6 @@ export interface AppealStopOption {
   hint: string;
 }
 
-export interface RhythmScoreSummary {
-  score: number;
-  passed: boolean;
-  display_label?: string;
-  status_label?: string;
-  disclaimer?: string;
-  axes: { id: string; label: string; score: number; max: number; note: string }[];
-  gaps?: string[];
-}
-
 interface Props {
   outputId: string;
   questionTitle: string;
@@ -44,8 +34,6 @@ interface Props {
   onRequestAbDrafts: () => void;
   onRequestPlanVsBaseline: () => void;
   onRequestPolishText: () => void;
-  pendingSimilarity?: RhythmScoreSummary | null;
-  onRequestRefineGaps?: () => void;
   sentenceMode: boolean;
   onToggleSentenceMode: () => void;
   rlhfProfile?: RlhfProfile | null;
@@ -66,8 +54,6 @@ export const CoverMoreToolsPanel: React.FC<Props> = ({
   onRequestAbDrafts,
   onRequestPlanVsBaseline,
   onRequestPolishText,
-  pendingSimilarity,
-  onRequestRefineGaps,
   sentenceMode,
   onToggleSentenceMode,
   rlhfProfile,
@@ -78,20 +64,8 @@ export const CoverMoreToolsPanel: React.FC<Props> = ({
 
   const activeTags: string[] = [];
   if (appealLevel !== 50) activeTags.push(`어필 ${appealLevel}`);
-  if (selectedStyleId) activeTags.push('호흡 참고 적용 중');
+  if (selectedStyleId) activeTags.push('겉모양 참고 적용 중');
   if (sentenceMode) activeTags.push('문장별 평가 중');
-
-  const rhythmTitle = pendingSimilarity?.display_label || '합격 글과 문장 호흡 견주기';
-  const rhythmStatus =
-    pendingSimilarity?.status_label ||
-    (pendingSimilarity
-      ? pendingSimilarity.score >= 75
-        ? '참고 범위 안'
-        : '다듬어 볼 점 있음'
-      : '');
-  const rhythmDisclaimer =
-    pendingSimilarity?.disclaimer ||
-    '합격 글의 문단·문장 호흡과 견준 참고 수치예요. 표절이나 합불 판정이 아니에요.';
 
   return (
     <section className="more-tools-wrap" aria-label="더 보기 보조 도구">
@@ -111,7 +85,7 @@ export const CoverMoreToolsPanel: React.FC<Props> = ({
           ))}
         </span>
         <span className="more-tools-sub">
-          어필 강도 · 두 초안 비교 · 호흡 견주기 · 문장 평가 · 겉모양 참고
+          어필 강도 · 두 초안 비교 · 문장 평가 · 겉모양 참고
         </span>
       </button>
 
@@ -213,56 +187,7 @@ export const CoverMoreToolsPanel: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* 3. 합격 글과 문장 호흡 견주기 (L-148) */}
-          <div className="more-section">
-            <div className="more-sec-head">
-              <h3 className="more-sec-title">{rhythmTitle}</h3>
-              {pendingSimilarity && (
-                <span className={`pill ${pendingSimilarity.score >= 75 ? 'pill-ok' : 'pill-warn'}`}>
-                  {pendingSimilarity.score}점 · {rhythmStatus}
-                </span>
-              )}
-            </div>
-            <div className="more-sec-desc">{rhythmDisclaimer}</div>
-            {pendingSimilarity && pendingSimilarity.axes && pendingSimilarity.axes.length > 0 ? (
-              <>
-                <div className="more-rhythm-axes">
-                  {pendingSimilarity.axes.map((ax) => (
-                    <span
-                      key={ax.id}
-                      title={ax.note}
-                      style={{ color: ax.score / ax.max < 0.7 ? 'var(--warn)' : undefined }}
-                    >
-                      <strong>{ax.label}</strong> {ax.score}/{ax.max}
-                    </span>
-                  ))}
-                </div>
-                {pendingSimilarity.gaps && pendingSimilarity.gaps.length > 0 && (
-                  <div className="more-rhythm-gaps">
-                    {pendingSimilarity.gaps.slice(0, 2).map((g, gi) => (
-                      <div key={gi}>· {g}</div>
-                    ))}
-                  </div>
-                )}
-                {pendingSimilarity.score < 80 && onRequestRefineGaps && (
-                  <button
-                    type="button"
-                    className="more-tools-btn"
-                    disabled={streaming}
-                    onClick={onRequestRefineGaps}
-                  >
-                    <Sparkles size={13} aria-hidden="true" /> 부족한 점 다듬기 부탁
-                  </button>
-                )}
-              </>
-            ) : (
-              <div className="more-sec-desc">
-                AI 초안을 받으면 문단·문장 호흡과 견준 참고 수치가 여기에 나와요.
-              </div>
-            )}
-          </div>
-
-          {/* 4. 문장별 평가 · 사람 말투 다듬기 */}
+          {/* 3. 문장별 평가 · 사람 말투 다듬기 */}
           <div className="more-section">
             <div className="more-sec-head">
               <h3 className="more-sec-title">
@@ -299,7 +224,7 @@ export const CoverMoreToolsPanel: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* 5. 겉모양 참고 (문단 · 문장 호흡 참고, L-161) */}
+          {/* 4. 겉모양 참고 (문단 · 문장 호흡 참고, L-161) */}
           <div className="more-section">
             <div className="more-sec-head">
               <h3 className="more-sec-title">겉모양 참고 · 문단과 문장 호흡 (선택)</h3>

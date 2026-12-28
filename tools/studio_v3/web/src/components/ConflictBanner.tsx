@@ -1,6 +1,29 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { Activity } from './motion/Activity';
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Check, Copy, Download, Upload } from 'lucide-react';
 import { copyToClipboard } from '../utils/text';
+
+// 배너가 떠 있는지 알린다: 같은 저장의 실패를 알림으로 한 번 더 띄우지 않으려고(App)
+let shown = 0;
+const listeners = new Set<() => void>();
+const countShown = (step: number) => {
+  shown += step;
+  listeners.forEach((fn) => fn());
+};
+
+export function useConflictShowing(): boolean {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    () => shown > 0
+  );
+}
+
+/** 충돌 배너가 이미 말하는 실패 알림인지. 지워진 글을 살려서 겹쳤으면 '살리면 이어서 저장'도 지난 말이다 */
+export const isConflictNotice = (msg: string) =>
+  msg.startsWith('다른 창에서 더 나중에 저장한 글이 있어요') || msg.includes('살리면 이어서 저장할 수 있어요');
 
 export interface ConflictBannerProps {
   /** 다른 창에 저장된 서버 최신 글 미리보기(없으면 접기 생략) */
@@ -41,7 +64,14 @@ export const ConflictBanner: React.FC<ConflictBannerProps> = ({
   const timeStr = formatShortTime(serverUpdatedAt);
 
   useEffect(() => {
-    bannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    countShown(1);
+    return () => countShown(-1);
+  }, []);
+
+  // 충돌을 알린 뒤에도 본문이 움직이면 누르려던 문항 자리에 다른 서류 탭이 올 수 있다.
+  // 처음 그리기 전에 필요한 만큼만 이동하고, 다시 렌더링할 때는 사용자의 위치를 지킨다.
+  useLayoutEffect(() => {
+    bannerRef.current?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
   }, []);
 
   const handleCopy = async () => {
@@ -115,6 +145,7 @@ export const ConflictBanner: React.FC<ConflictBannerProps> = ({
       )}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {busy && <Activity label="저장 내용을 맞추는 중" />}
         <button type="button" className="btn sm" disabled={busy} onClick={() => void handleCopy()}>
           {copied ? <Check size={12} /> : <Copy size={12} />}
           {copied ? '내 글 복사됨' : '내 글 복사'}

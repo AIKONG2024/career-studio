@@ -1,3 +1,4 @@
+import { Activity } from './motion/Activity';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, KeyRound, Trash2 } from 'lucide-react';
 import { api } from '../api';
@@ -28,6 +29,7 @@ export const DartKeySection: React.FC<Props> = ({
   onNotify,
 }) => {
   const [confirmClear, setConfirmClear] = useState(false);
+  const clearInFlight = useRef(false);
   const [clearing, setClearing] = useState(false);
   const [clearErr, setClearErr] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,6 +48,8 @@ export const DartKeySection: React.FC<Props> = ({
   }, [editing, hasSavedKey]);
 
   const handleConfirmClear = async () => {
+    if (clearInFlight.current) return;
+    clearInFlight.current = true;
     setClearing(true);
     setClearErr('');
     try {
@@ -60,6 +64,7 @@ export const DartKeySection: React.FC<Props> = ({
       setClearErr(msg);
       onNotify(msg, true);
     } finally {
+      clearInFlight.current = false;
       setClearing(false);
     }
   };
@@ -134,9 +139,10 @@ export const DartKeySection: React.FC<Props> = ({
               className="btn sm fix3b-focusable"
               style={{ fontSize: 12, minHeight: 28, background: 'var(--bad)', borderColor: 'var(--bad)', color: 'var(--bg)' }}
               disabled={clearing}
+              aria-busy={clearing}
               onClick={() => void handleConfirmClear()}
             >
-              {clearing ? '지우는 중…' : '지우기 확인'}
+              {clearing ? <Activity variant="button" label="인증키 지우는 중"/> : '지우기 확인'}
             </button>
           </div>
         </div>

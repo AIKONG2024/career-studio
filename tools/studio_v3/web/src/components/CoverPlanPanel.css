@@ -1,5 +1,6 @@
 .plan-panel {
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 10px 12px;
   display: flex;
@@ -38,7 +39,8 @@
 .plan-btn {
   min-height: 28px;
   padding: 3px 10px;
-  border: 1.5px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -115,7 +117,8 @@
 }
 
 .plan-proposal {
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 11px 12px;
   display: flex;
@@ -142,11 +145,13 @@
   background: var(--accent-soft);
   color: var(--accent);
   border: 1px solid var(--accent);
+  border-radius: var(--r-chip);
 }
 
 .plan-warn {
   padding: 8px 10px;
-  border: 1.5px solid var(--warn);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-chip);
   background: var(--warn-soft);
   color: var(--warn);
   font-size: max(12px, 0.82rem);
@@ -165,6 +170,7 @@
 .plan-row {
   padding: 8px 10px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -191,6 +197,7 @@
   font-weight: 700;
   padding: 1px 7px;
   border: 1px solid var(--ok);
+  border-radius: var(--r-chip);
   background: var(--ok-soft);
   color: var(--ok);
 }
@@ -213,6 +220,7 @@
   gap: 10px;
   padding: 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
 }
 
@@ -245,6 +253,7 @@
   width: 100%;
   padding: 7px 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.86rem);
@@ -266,6 +275,7 @@
   flex-wrap: wrap;
   padding: 7px 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   font-size: max(12px, 0.82rem);
   color: var(--ink);

@@ -1,3 +1,4 @@
+import { Activity } from './motion/Activity';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { safetyApi, type TrashItem } from '../api_safety';
@@ -123,6 +124,7 @@ export const BrokenSourceRefsBanner: React.FC<Props> = ({
               이 문항에서 고른 경험이 지워져 있어요. 휴지통에서 되살리거나 다른 경험으로 바꿀 수 있어요.
             </p>
             <div className="broken-ref-actions">
+              {isBusy && <Activity label="자료 연결을 변경하는 중" live={false} />}
               {tr && (
                 <button
                   type="button"

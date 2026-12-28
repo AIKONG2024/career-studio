@@ -35,6 +35,7 @@
   font-size: 12px;
   font-weight: 700;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--soft);
 }
@@ -89,6 +90,7 @@
 .cp-active-note {
   padding: 7px 10px;
   border: 1px solid var(--accent);
+  border-radius: var(--r-chip);
   background: var(--accent-soft);
   color: var(--ink);
   font-size: 12px;

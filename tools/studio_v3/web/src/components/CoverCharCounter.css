@@ -1,7 +1,8 @@
 .ccc-wrap {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
 }
 
 .ccc-row {
@@ -21,41 +22,69 @@
   gap: 8px;
 }
 
-.ccc-right {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+/* 분량 막대: 쓰는 중은 먹색, 한도의 85%부터 초록, 넘으면 빨강 */
+.ccc-progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--deep-bg);
+}
+
+.ccc-progress > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+  transform-origin: left center;
+}
+
+.ccc-progress[data-level='near'] > i {
+  background: var(--ok);
+}
+
+.ccc-progress[data-level='over'] > i {
+  background: var(--bad);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ccc-progress > i {
+    transition: transform var(--speed-panel) var(--ease-spring), background-color var(--speed-highlight-out) var(--ease-out-quint);
+  }
 }
 
 .ccc-rule-group {
   display: inline-flex;
-  border: 1px solid var(--rule-strong);
-  background: var(--soft-bg);
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-control);
+  background: var(--deep-bg);
 }
 
 .ccc-rule-btn {
-  min-height: 26px;
-  padding: 0 9px;
+  min-height: 32px;
+  padding: 0 10px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--soft);
   font-size: max(12px, 0.8rem);
-  font-weight: 700;
+  font-weight: 580;
   cursor: pointer;
 }
 
-.ccc-rule-btn + .ccc-rule-btn {
-  border-left: 1px solid var(--rule-strong);
+.ccc-rule-btn:disabled {
+  color: var(--faint);
+  cursor: not-allowed;
 }
 
 .ccc-rule-btn.is-active {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 680;
+  box-shadow: 0 0 0 1px var(--rule);
 }
 
 .ccc-rule-btn:hover:not(.is-active):not(:disabled) {
-  background: var(--deep-bg);
   color: var(--ink);
 }
 
@@ -79,9 +108,10 @@
 }
 
 .ccc-shrink-btn {
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1.5px solid var(--bad);
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--bad);
+  border-radius: var(--r-control);
   background: var(--bad-soft);
   color: var(--bad);
   font-size: max(12px, 0.8rem);

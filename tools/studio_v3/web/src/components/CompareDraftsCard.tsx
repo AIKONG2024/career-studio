@@ -1,14 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { Activity } from './motion/Activity';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Edit3, Sparkles, X } from 'lucide-react';
 import type { CompareRevealInfo, CompareSlotItem, CompareStats } from '../types_decisions';
-import type { NumberCheckReport, PendingProposalItem } from '../types_proposals';
-import { countChars, countCharsNoSpace, formatCharLimitSummary } from '../utils/charCount';
+import type { PendingProposalItem } from '../types_proposals';
+import { countByRule, countUnit, formatCharLimitSummary } from '../utils/charCount';
+import { useDraftComparison } from './useDraftComparison';
 import { registerSaveGuard } from '../utils/saveGuard';
 import type { CoverCountRule } from './CoverCharCounter';
 import { DraftChecksPanel } from './DraftChecksPanel';
 import { NumberCheckBadge } from './NumberCheckBadge';
 import { ProposalModelTag } from './ProposalModelTag';
 import './CompareDraftsCard.css';
+import { CardBoundary } from './CardBoundary';
+import { EvidenceReview } from './focus/EvidenceReview';
+import { editedOption } from './focus/proposalEvidence';
+import { MeaningNotes } from './MeaningNotes';
+import { proposalNumberRequest, useProposalNumberCheck } from './write/state/useNumberCheck';
 
 interface Props {
   proposal: PendingProposalItem | null;
@@ -16,13 +23,14 @@ interface Props {
   compareStats?: CompareStats | null;
   limit?: number;
   countRule?: CoverCountRule;
-  onOpenSource?: (sourceTitle: string, shownNumber?: string) => void;
-  onChoose: (slot: 'a' | 'b', editedText?: string) => Promise<void>;
+  onOpenSource?: (sourceTitle: string, shownNumber?: string, sourceId?: string) => void;
+  onChoose: (slot: 'a' | 'b', editedText?: string) => Promise<boolean>;
   onDiscard: () => Promise<void>;
   onDismissReveal: () => void;
+  onRequestVariants?: () => void;
 }
 
-export const CompareDraftsCard: React.FC<Props> = ({
+const CompareDraftsCardBody: React.FC<Props> = ({
   proposal,
   revealInfo,
   compareStats,
@@ -32,15 +40,21 @@ export const CompareDraftsCard: React.FC<Props> = ({
   onChoose,
   onDiscard,
   onDismissReveal,
+  onRequestVariants,
 }) => {
   const [editingSlot, setEditingSlot] = useState<'a' | 'b' | null>(null);
   const [editText, setEditText] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [activity, setActivity] = useState('');
+  const busy = Boolean(activity);
+  const busyRef = useRef(false); // Esc 가 보는 것: 받는 답을 기다리는 사이에는 거두지 않는다
+  busyRef.current = busy;
   const isModifiedRef = useRef(false);
   const origSlotText = editingSlot ? proposal?.data?.slots?.[editingSlot]?.text || '' : '';
-  isModifiedRef.current = Boolean(editingSlot && editText !== origSlotText);
+  const changed = Boolean(proposal && editingSlot && editText !== origSlotText);
+  isModifiedRef.current = changed;
 
   const cancelEditing = () => {
+    if (busyRef.current) return;
     if (isModifiedRef.current) {
       if (!window.confirm('고쳐서 받기로 수정 중인 내용이 있어요. 고친 내용을 버리고 취소할까요?')) {
         return;
@@ -58,14 +72,9 @@ export const CompareDraftsCard: React.FC<Props> = ({
   }, [proposal?.proposal_id]);
 
   useEffect(() => {
-    setEditingSlot(null);
-    setEditText('');
-  }, [proposal?.proposal_id]);
-
-  useEffect(() => {
     if (!editingSlot) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         cancelEditing();
       }
@@ -74,30 +83,43 @@ export const CompareDraftsCard: React.FC<Props> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [editingSlot]);
 
+  const slots: { a?: CompareSlotItem; b?: CompareSlotItem } = proposal?.data?.slots || {};
+  const variantNumbers = proposal?.number_check?.variants;
+  const numberRequest = useMemo(
+    () => changed ? proposalNumberRequest(proposal, { kind: 'cover', text: editText }) : null,
+    [proposal, editingSlot, editText, changed]
+  );
+  const editNumbers = useProposalNumberCheck(
+    numberRequest, changed, editingSlot ? variantNumbers?.[editingSlot] : null
+  );
+
+  const comparison = useDraftComparison(
+    proposal?.proposal_id, slots.a?.text, slots.b?.text, !!editingSlot, onRequestVariants, busy,
+  );
+
   if (!proposal && !revealInfo) return null;
 
-  const slots: { a?: CompareSlotItem; b?: CompareSlotItem } = proposal?.data?.slots || {};
-  const variantNumbers: { a?: NumberCheckReport; b?: NumberCheckReport } =
-    proposal?.number_check?.variants || {};
-
   const handleChoose = async (side: 'a' | 'b', edited?: string) => {
-    if (busy) return;
-    setBusy(true);
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setActivity('고른 초안 저장 중');
     try {
-      await onChoose(side, edited);
-      setEditingSlot(null);
+      if (await onChoose(side, edited)) setEditingSlot(null); // 받지 못했으면 고친 글을 칸에 둔다
     } finally {
-      setBusy(false);
+      busyRef.current = false;
+      setActivity('');
     }
   };
 
   const handleDiscard = async () => {
-    if (busy) return;
-    setBusy(true);
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setActivity('비교 초안 버리는 중');
     try {
       await onDiscard();
     } finally {
-      setBusy(false);
+      busyRef.current = false;
+      setActivity('');
     }
   };
 
@@ -128,30 +150,36 @@ export const CompareDraftsCard: React.FC<Props> = ({
                 <span className="cmp-badge">
                   <Sparkles size={12} aria-hidden="true" /> AI 초안
                 </span>
-                <span>계획 방식과 지금 방식 견주기 (방식 가림)</span>
+                <span>두 초안 견주기</span>
                 <ProposalModelTag agent={proposal.agent} model={proposal.model} />
               </div>
               <div className="cmp-sub">
                 {proposal.data?.note ||
-                  '저장한 계획대로 쓴 글과 계획 없이 쓴 글을 이름 가리고 나란히 두었어요. 어느 쪽이 나은지 먼저 골라 받으시면 그때 방식을 알려 드려요.'}
+                  '한 글은 저장한 계획을 따랐고 다른 글은 계획 없이 썼어요. 마음에 드는 글을 고르면 어느 쪽인지 알려 드려요.'}
               </div>
             </div>
-            <button type="button" className="cmp-btn" disabled={busy} onClick={handleDiscard}>
+            {activity && <Activity label={activity} />}
+            <button type="button" className="cmp-btn" disabled={busy} aria-busy={activity === '비교 초안 버리는 중'} onClick={handleDiscard}>
               <X size={13} aria-hidden="true" /> 버리기
             </button>
           </div>
 
+          <MeaningNotes notes={proposal.meaning_notes} />
+          <EvidenceReview proposal={proposal} edited={!!editingSlot} disabled={busy}
+            preview={editedOption(proposal.data, editingSlot, editText, true)}/>
           {compareStats?.summary && (
             <div className="cmp-stats-line">{compareStats.summary}</div>
           )}
 
+          {comparison.controls}
           <div className="cmp-grid">
             {(['a', 'b'] as const).map((side) => {
               const s = slots[side]!;
               const isEdit = editingSlot === side;
-              const numRep = variantNumbers[side] || null;
+              const numRep = isEdit ? editNumbers.report : variantNumbers?.[side];
               const slotText = isEdit ? editText : s.text;
-              const activeLen = countRule === '공백 제외' ? countCharsNoSpace(slotText) : countChars(slotText);
+              const activeLen = countByRule(slotText, countRule);
+              const unit = countUnit(countRule);
               const limInfo = formatCharLimitSummary(activeLen, limit);
               return (
                 <div className="cmp-slot" key={side}>
@@ -161,13 +189,14 @@ export const CompareDraftsCard: React.FC<Props> = ({
                       {limInfo.isOver && <AlertTriangle size={12} aria-hidden="true" />}
                       {limit > 0
                         ? limInfo.isOver
-                          ? `${activeLen}/${limit}자 · ${limInfo.overBy}자 넘음`
-                          : `${activeLen}/${limit}자 (${countRule})`
-                        : `${activeLen}자 (${countRule})`}
+                          ? `${activeLen}/${limit}${unit} · ${limInfo.overBy}${unit} 넘음`
+                          : `${activeLen}/${limit}${unit} (${countRule})`
+                        : `${activeLen}${unit} (${countRule})`}
                     </span>
                   </div>
 
-                  <NumberCheckBadge report={numRep} compact onOpenSource={onOpenSource} />
+                  {isEdit && editNumbers.message && <div role="status">{editNumbers.message}</div>}
+                  <NumberCheckBadge forDraft report={numRep} compact onOpenSource={onOpenSource} />
 
                   {isEdit ? (
                     <textarea
@@ -179,7 +208,7 @@ export const CompareDraftsCard: React.FC<Props> = ({
                       aria-label={`${s.label} 고쳐서 받기`}
                     />
                   ) : (
-                    <div className="cmp-slot-text">{s.text}</div>
+                    <div className="cmp-slot-text">{comparison.body(side)}</div>
                   )}
 
                   <div className="cmp-slot-actions">
@@ -189,6 +218,7 @@ export const CompareDraftsCard: React.FC<Props> = ({
                           type="button"
                           className="cmp-btn solid"
                           disabled={busy}
+                          aria-busy={activity === '고른 초안 저장 중' || undefined}
                           onClick={() => handleChoose(side, editText)}
                         >
                           <Check size={13} aria-hidden="true" /> 고친 대로 받기
@@ -208,6 +238,7 @@ export const CompareDraftsCard: React.FC<Props> = ({
                           type="button"
                           className="cmp-btn solid"
                           disabled={busy}
+                          aria-busy={activity === '고른 초안 저장 중' || undefined}
                           onClick={() => handleChoose(side)}
                         >
                           <Check size={13} aria-hidden="true" /> 이 글 받기
@@ -237,3 +268,13 @@ export const CompareDraftsCard: React.FC<Props> = ({
     </>
   );
 };
+
+export const CompareDraftsCard: React.FC<Props> = (props) => (
+  <CardBoundary
+    resetKey={props.proposal?.proposal_id || ''}
+    message="이 비교 초안은 모양이 달라 카드로 보여 드릴 수 없어요."
+    onDiscard={props.proposal ? props.onDiscard : undefined}
+  >
+    <CompareDraftsCardBody key={props.proposal?.proposal_id || ''} {...props} />
+  </CardBoundary>
+);

@@ -21,6 +21,7 @@
 /* L-146: 핵심만 앞에 두고 보조 도구를 '더 보기' 한 곳 뒤에 정리 */
 .more-tools-wrap {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   display: flex;
   flex-direction: column;
@@ -79,6 +80,7 @@
 
 .more-section {
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 10px 12px;
   display: flex;
@@ -118,6 +120,7 @@
 
 .more-compare-card {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 9px 11px;
   display: flex;
@@ -141,7 +144,8 @@
 .more-tools-btn {
   min-height: 28px;
   padding: 4px 11px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -188,6 +192,7 @@
   min-height: 28px;
   padding: 2px 4px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -205,26 +210,6 @@
 
 .more-appeal-tick:hover:not(:disabled):not(.is-active) {
   background: var(--deep-bg);
-}
-
-.more-rhythm-axes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  font-size: max(12px, 0.8rem);
-  color: var(--ink);
-  padding: 7px 9px;
-  border: 1px solid var(--rule);
-  background: var(--bg);
-}
-
-.more-rhythm-gaps {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: max(12px, 0.8rem);
-  line-height: 1.5;
-  color: var(--warn);
 }
 
 .more-tools-wrap .pill {

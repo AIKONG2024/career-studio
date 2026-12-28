@@ -15,6 +15,12 @@ interface Props {
   onSelectStyle?: (styleTypeId: string) => void;
 }
 
+/** 고른 글의 유형 이름. 고르지 않았으면 빈 글이에요 */
+export function decisionTypeLabel(data: DecisionTypesResponse | null, selectedId: string): string {
+  const picked = (data?.items || []).find((it) => it.key === selectedId);
+  return picked ? picked.name : selectedId ? '고른 유형 적용 중' : '';
+}
+
 export const DecisionTypePicker: React.FC<Props> = ({
   outputId,
   data,
@@ -31,12 +37,7 @@ export const DecisionTypePicker: React.FC<Props> = ({
   }, [outputId]);
 
   const items = data?.items || [];
-  const picked = items.find((it) => it.key === selectedDecisionId) || null;
-  const currentLabel = picked
-    ? picked.name
-    : selectedDecisionId
-    ? '고른 유형 적용 중'
-    : '아직 고르지 않았어요';
+  const currentLabel = decisionTypeLabel(data, selectedDecisionId) || '아직 고르지 않았어요';
 
   const handlePickDecision = (nextId: string) => {
     onSelectDecision(nextId);

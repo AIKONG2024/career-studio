@@ -1,7 +1,9 @@
 .cmp-card {
-  border: 1.5px solid var(--accent);
-  background: var(--bg);
-  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--accent); /* 교정선: AI가 쓴 글이라는 표시 */
+  border-radius: 4px var(--r-control) var(--r-control) 4px;
+  background: var(--surface-raised, var(--bg));
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -26,22 +28,18 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: max(12px, 0.86rem);
-  font-weight: 800;
+  font-size: max(14px, 0.94rem);
+  font-weight: 680;
   color: var(--ink);
 }
 
 .cmp-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 24px;
-  padding: 2px 8px;
-  font-size: max(12px, 0.8rem);
-  font-weight: 800;
-  background: var(--accent-soft);
+  gap: 5px;
+  font-size: max(13px, 0.88rem);
+  font-weight: 700;
   color: var(--accent);
-  border: 1px solid var(--accent);
 }
 
 .cmp-sub {
@@ -53,13 +51,13 @@
 .cmp-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-  gap: 10px;
+  gap: 0 28px;
 }
 
 .cmp-slot {
-  border: 1px solid var(--rule-strong);
-  background: var(--soft-bg);
-  padding: 10px 12px;
+  min-width: 0;
+  border-top: 1px solid var(--rule-strong);
+  padding: 14px 0 6px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -74,15 +72,18 @@
 }
 
 .cmp-slot-title {
-  font-size: 0.9rem;
-  font-weight: 800;
+  font-size: max(13px, 0.92rem);
+  font-weight: 680;
   color: var(--ink);
 }
 
 .cmp-slot-text {
-  font-family: var(--font-serif);
-  font-size: 0.94rem;
-  line-height: 1.78;
+  font-family: var(--font-ui);
+  font-size: max(15px, 1rem);
+  line-height: 1.82;
+  letter-spacing: -0.005em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   color: var(--ink);
   flex: 1;
@@ -95,13 +96,14 @@
 }
 
 .cmp-btn {
-  min-height: 30px;
-  padding: 4px 11px;
-  border: 1.5px solid var(--rule-strong);
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-control);
   background: var(--bg);
   color: var(--ink);
-  font-size: max(12px, 0.82rem);
-  font-weight: 700;
+  font-size: max(13px, 0.88rem);
+  font-weight: 620;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -147,7 +149,7 @@
 
 .cmp-reveal {
   padding: 10px 12px;
-  border: 1.5px solid var(--ok);
+  border-radius: var(--r-control);
   background: var(--ok-soft);
   color: var(--ink);
   display: flex;
@@ -161,9 +163,41 @@
 
 .cmp-stats-line {
   font-size: max(12px, 0.8rem);
-  font-weight: 700;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
   color: var(--soft);
-  padding: 5px 9px;
-  border: 1px dashed var(--rule-strong);
-  background: var(--bg);
+}
+
+.cmp-differences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.cmp-differences p {
+  margin: 0;
+  flex-basis: 100%;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+mark.cmp-changed {
+  background: var(--accent-soft);
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+  text-decoration-color: var(--accent);
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cmp-btn {
+    transition: background-color var(--speed-highlight-out) var(--ease-out-quint), color var(--speed-highlight-out) var(--ease-out-quint),
+      transform var(--speed-press) var(--ease-out-quint);
+  }
+  .cmp-btn:hover { transition-duration: 0ms, 0ms, var(--speed-press); }
+  .cmp-btn:active:not(:disabled) { transform: scale(0.975); }
 }
