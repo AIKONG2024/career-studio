@@ -41,7 +41,7 @@ export function writeStoredThemePref(pref: ThemePref): void {
 
 export function applyResolvedThemeToDom(resolved: ThemeMode): void {
   document.documentElement.dataset.theme = resolved;
-  document.documentElement.style.backgroundColor = resolved === 'tomoshibi' ? '#121110' : '#FFFFFF';
+  document.documentElement.style.backgroundColor = resolved === 'tomoshibi' ? '#0B0C0F' : '#F6F7F9';
 }
 
 export function subscribeSystemThemeChange(cb: () => void): () => void {
