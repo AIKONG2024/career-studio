@@ -831,7 +831,9 @@ class _CliPipes:
                         self.proc.wait(timeout=min(5, remaining))
                         self.finished = True
                     except subprocess.TimeoutExpired:
-                        if time.monotonic() >= self.deadline:
+                        # Windows wait는 밀리초 미만을 버려 마감 직전에 깨어날 수 있다.
+                        # 전체 남은 시간을 기다린 경우와 별도 종료 유예를 구분한다.
+                        if remaining <= 5 or time.monotonic() >= self.deadline:
                             self._expire()
                         else:
                             self.failed = True
