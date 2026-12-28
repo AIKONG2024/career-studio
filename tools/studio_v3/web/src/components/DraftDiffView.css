@@ -1,0 +1,44 @@
+.draft-diff-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: max(12px, 0.8rem);
+  color: var(--ink);
+}
+.draft-diff {
+  font-family: var(--font-ui);
+  font-size: max(16px, 1.0625rem);
+  line-height: 1.8;
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* 교정지처럼: 새 글은 주홍 밑줄, 뺀 글은 흐린 줄 긋기 */
+.draft-diff ins {
+  background: var(--accent-soft);
+  border-radius: 3px;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.draft-diff del {
+  color: var(--mute);
+  text-decoration: line-through;
+  text-decoration-color: var(--mute);
+}
+.draft-diff-tag {
+  display: inline-block;
+  font-family: var(--font-ui);
+  font-size: max(12px, 0.78rem);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--soft);
+  background: var(--bg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 5px;
+  padding: 0 5px;
+  margin-right: 4px;
+}

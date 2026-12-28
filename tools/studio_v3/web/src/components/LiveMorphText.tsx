@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import './SourceFix4a.css';
+import { AUTOSAVE_PAUSE_MS, PauseTimer, sameText } from '../utils/autosave';
 
 interface LiveMorphProps {
   text: string;
@@ -138,6 +139,15 @@ export const LiveMorphText: React.FC<LiveMorphProps> = ({
   );
 };
 
+// 누르고 있는 동안에는 열린 칸을 접지 않는다. 누르는 순간 위 칸이 접히면 아래 대상이 위로 밀려,
+// 뗄 때는 다른 것 위에 있게 되어 '누름'이 사라진다(다음 칸이 안 열리고 이어 친 글이 없어진다).
+let pointerIsDown = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => { pointerIsDown = true; }, true);
+  window.addEventListener('pointerup', () => { pointerIsDown = false; }, true);
+  window.addEventListener('pointercancel', () => { pointerIsDown = false; }, true);
+}
+
 interface LiveBlockEditorProps {
   label: string;
   hint: string;
@@ -178,6 +188,11 @@ export const LiveBlockEditor: React.FC<LiveBlockEditorProps> = ({
   const onChangeRef = useRef(onChange);
   const onDraftChangeRef = useRef(onDraftChange);
   const blockBtnRef = useRef<HTMLDivElement>(null);
+  const [saveTimer] = useState(() => new PauseTimer());
+  const baseRef = useRef(value); // Esc 로 돌아갈 글: 칸을 열었을 때, 또는 그 뒤 다른 길로 바뀐 글
+  const mineRef = useRef<string[]>([]); // 이 칸을 연 뒤 내가 저장한 글
+  const shownRef = useRef(value); // 바로 앞에 받은 값
+  const rowsRef = useRef(3);
   editingRef.current = editing;
   draftRef.current = draft;
   valueRef.current = value;
@@ -193,6 +208,7 @@ export const LiveBlockEditor: React.FC<LiveBlockEditorProps> = ({
 
   useEffect(() => {
     return () => {
+      saveTimer.stop();
       if (editingRef.current && draftRef.current !== valueRef.current) {
         onChangeRef.current(draftRef.current);
       }
@@ -211,19 +227,101 @@ export const LiveBlockEditor: React.FC<LiveBlockEditorProps> = ({
     onDraftChangeRef.current?.(next !== valueRef.current, next);
   };
 
-  const commit = (restoreFocus = false) => {
+  const save = () => {
+    saveTimer.stop();
+    onDraftChangeRef.current?.(false, draftRef.current);
+    if (draftRef.current !== valueRef.current) {
+      mineRef.current.push(draftRef.current);
+      onChangeRef.current(draftRef.current);
+      valueRef.current = draftRef.current;
+    }
+  };
+
+  const close = () => {
+    saveTimer.stop();
     setEditing(false);
     editingRef.current = false;
-    onDraftChangeRef.current?.(false, draftRef.current);
-    if (draftRef.current !== valueRef.current) onChange(draftRef.current);
+  };
+
+  const commit = (restoreFocus = false) => {
+    save();
+    close();
     if (restoreFocus) {
       window.setTimeout(() => blockBtnRef.current?.focus(), 0);
     }
   };
 
   const enterEdit = () => {
-    if (!editing) setEditing(true);
+    if (editing) return;
+    baseRef.current = value;
+    mineRef.current = [];
+    rowsRef.current = isLong ? 8 : 3; // 치는 동안 저장돼도 칸 높이가 바뀌지 않게
+    setEditing(true);
   };
+
+  // 치다가 멈추면 칸을 연 채로 저장한다(커서를 둔 채 끄거나 창을 닫아도 남게).
+  useEffect(() => {
+    if (!editing || draft === valueRef.current) saveTimer.stop();
+    else saveTimer.start(save, AUTOSAVE_PAUSE_MS);
+  }, [draft, editing]);
+
+  // 여는 동안 다른 길(AI 초안 받기, 다른 창의 글 불러오기)로 바뀐 값은 Esc 가 돌아갈 글이 된다.
+  // 치지 않고 열어만 둔 칸은 새 글을 보인다(옛 글이 남으면 칸을 벗어날 때 새 글을 덮는다). 치던 글은 그대로 두고 저장을 잇는다.
+  useEffect(() => {
+    const before = shownRef.current;
+    shownRef.current = value;
+    if (!editing || sameText(value, baseRef.current) || mineRef.current.some((t) => sameText(t, value))) return;
+    baseRef.current = value;
+    if (sameText(draftRef.current, before)) {
+      saveTimer.stop();
+      updateDraft(value);
+    } else if (!sameText(draftRef.current, value)) {
+      saveTimer.start(save, AUTOSAVE_PAUSE_MS);
+    }
+  }, [value, editing]);
+
+  const cancelEdit = () => {
+    const back = baseRef.current;
+    setDraft(back);
+    draftRef.current = back;
+    close();
+    onDraftChangeRef.current?.(false, back);
+    // 그 사이 스스로 저장한 것이 있으면 돌아갈 글을 다시 저장한다.
+    if (!sameText(back, valueRef.current)) {
+      onChangeRef.current(back);
+      valueRef.current = back;
+    }
+    window.setTimeout(() => blockBtnRef.current?.focus(), 0);
+  };
+
+  // 저장은 바로 하고, 누르는 중이었다면 접기만 뗀 뒤(누름이 전해진 뒤)로 미룬다.
+  const handleBlur = (e: React.FocusEvent<HTMLElement>) => {
+    if (!pointerIsDown) {
+      commit(false);
+      return;
+    }
+    save();
+    const field = e.currentTarget;
+    const release = () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.setTimeout(() => {
+        // 저장은 위에서 끝났다. 여기서 또 저장하면, 방금 누른 것(다른 창의 글 불러오기 등)이 바꾼 값을 덮는다.
+        if (document.activeElement !== field) close();
+      }, 0);
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+  };
+
+  // 이어 쓰기 좋게 커서를 글 끝에 둔다.
+  useLayoutEffect(() => {
+    if (!editing) return;
+    const el = document.getElementById(inputId) as HTMLTextAreaElement | HTMLInputElement | null;
+    if (!el) return;
+    el.setSelectionRange(el.value.length, el.value.length);
+    el.scrollTop = el.scrollHeight;
+  }, [editing, inputId]);
 
   return (
     <div
@@ -275,22 +373,17 @@ export const LiveBlockEditor: React.FC<LiveBlockEditorProps> = ({
             id={inputId}
             aria-label={label}
             className="story-inline-input"
-            rows={isLong ? 8 : 3}
+            rows={rowsRef.current}
             autoFocus
             value={draft}
             placeholder={hint}
             onChange={(e) => updateDraft(e.target.value)}
-            onBlur={() => commit(false)}
+            onBlur={handleBlur}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
               if (e.key === 'Escape') {
                 e.preventDefault();
-                setDraft(value);
-                draftRef.current = value;
-                setEditing(false);
-                editingRef.current = false;
-                onDraftChangeRef.current?.(false, value);
-                window.setTimeout(() => blockBtnRef.current?.focus(), 0);
+                cancelEdit();
               }
               if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                 e.preventDefault();
@@ -307,17 +400,12 @@ export const LiveBlockEditor: React.FC<LiveBlockEditorProps> = ({
             value={draft}
             placeholder={hint}
             onChange={(e) => updateDraft(e.target.value)}
-            onBlur={() => commit(false)}
+            onBlur={handleBlur}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
               if (e.key === 'Escape') {
                 e.preventDefault();
-                setDraft(value);
-                draftRef.current = value;
-                setEditing(false);
-                editingRef.current = false;
-                onDraftChangeRef.current?.(false, value);
-                window.setTimeout(() => blockBtnRef.current?.focus(), 0);
+                cancelEdit();
               }
               if (e.key === 'Enter') {
                 e.preventDefault();

@@ -1,3 +1,4 @@
+import { Activity } from './motion/Activity';
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
 
@@ -56,7 +57,7 @@ export const DocResetUndoBanner: React.FC<Props> = ({
         disabled={busy}
         onClick={onUndo}
       >
-        <RotateCcw size={12} aria-hidden="true" /> {reason === 'redo' ? '되돌리기 취소' : isImport ? '방금 가져오기 되돌리기' : '방금 되돌리기'}
+        {busy ? <Activity variant="button" label="불러오는 중" /> : <><RotateCcw size={12} aria-hidden="true" /> {reason === 'redo' ? '되돌리기 취소' : isImport ? '방금 가져오기 되돌리기' : '방금 되돌리기'}</>}
       </button>
     </div>
   );

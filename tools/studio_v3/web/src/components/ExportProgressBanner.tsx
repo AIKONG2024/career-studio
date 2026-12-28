@@ -1,5 +1,6 @@
+import { Activity } from './motion/Activity';
 import React from 'react';
-import { AlertTriangle, CheckCircle2, FolderDown, Loader2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FolderDown, X } from 'lucide-react';
 import './ExportProgressBanner.css';
 
 export interface ExportBannerState {
@@ -24,11 +25,11 @@ export const ExportProgressBanner: React.FC<Props> = ({ state, onDismiss }) => {
     return (
       <div className="exp-banner is-working" role="status" aria-live="polite">
         <span className="exp-banner-icon" aria-hidden="true">
-          <Loader2 size={15} className="exp-spin" />
+          <Activity variant="icon" label="" />
         </span>
         <div className="exp-banner-body">
           <div className="exp-banner-title">
-            {state.label} 만들고 있어요… ({sec}초)
+            {state.label} 만들고 있어요… <span aria-hidden="true">({sec}초)</span>
           </div>
           <div className="exp-banner-sub">
             {state.hint || '보통 5~10초쯤 걸려요. 다 되면 브라우저 다운로드 폴더에 자동으로 저장돼요.'}

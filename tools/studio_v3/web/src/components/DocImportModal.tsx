@@ -1,7 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Copy, Loader2, RefreshCw, X } from 'lucide-react';
-import { docsResetApi, type ImportDocCandidate, type ResetDocScope } from '../api_docs';
+import { AlertTriangle, Check, Copy, RefreshCw, X } from 'lucide-react';
+import { docsResetApi, type ResetDocScope } from '../api_docs';
 import type { SourceItem } from '../types';
+import {
+  applicationLevelLabel,
+  classifyImportError,
+  detectDestinationDrift,
+  normalizeApplicationLevel,
+  reconcileSelectedCandidateId,
+  type ClassifiedImportError,
+  type ResumeImportCandidate,
+  type ResumeImportCandidatesResponse,
+} from '../utils/importPreview';
+import { Activity } from './motion/Activity';
+import { DocImportDiff } from './DocImportDiff';
 import { PortfolioProposalDiff } from './PortfolioProposalDiff';
 import './DocImportModal.css';
 
@@ -31,7 +43,7 @@ function renderResumePreviewDiff(
   const curHead = String(currentContent?.headline || '').trim();
   const nextHead = String(incomingContent?.headline || '').trim();
   if (curHead !== nextHead) {
-    rows.push({ label: '지원 직무 맞춤 헤드라인', before: curHead || '(비어 있음)', after: nextHead || '(비어 있음)' });
+    rows.push({ label: '이력서 제목', before: curHead || '(비어 있음)', after: nextHead || '(비어 있음)' });
   }
   const curSum = String(currentContent?.summary || '').trim();
   const nextSum = String(incomingContent?.summary || '').trim();
@@ -52,10 +64,17 @@ function renderResumePreviewDiff(
     const bullets = (c?.bullets_by_source || {}) as Record<string, string[]>;
     const order = Array.isArray(c?.source_order) && c.source_order.length > 0 ? c.source_order : Object.keys(bullets);
     const excl = new Set<string>(Array.isArray(c?.excluded_source_ids) ? c.excluded_source_ids : []);
-    const ids = Array.from(new Set([...order, ...Object.keys(bullets)])).filter((id) => !excl.has(id));
+    const ids = Array.from(new Set([...order, ...Object.keys(bullets)])).filter(
+      (id) => !excl.has(id) && Array.isArray(bullets[id])
+    );
+    const lead = typeof c?.lead_source_id === 'string' ? c.lead_source_id.trim() : '';
+    if (lead && ids.includes(lead)) {
+      ids.splice(ids.indexOf(lead), 1);
+      ids.unshift(lead);
+    }
     return ids.map((id) => ({
       id,
-      lines: Array.isArray(bullets[id]) ? bullets[id].filter(Boolean) : [],
+      lines: bullets[id].map((line) => String(line || '').trim()).filter(Boolean),
     }));
   };
 
@@ -64,7 +83,7 @@ function renderResumePreviewDiff(
   const describe = (exp: typeof curExp) =>
     exp.map(({ id, lines }, i) => [
       `${i + 1}. ${sourceTitleMap[id] || '연결된 경험'}`,
-      ...lines.map(line => `• ${line}`),
+      ...(lines.length > 0 ? lines.map((line) => `• ${line}`) : ['(직접 비워 둔 칸)']),
     ].join('\n')).join('\n\n') || '(비어 있음)';
   if (JSON.stringify(curExp) !== JSON.stringify(nextExp)) {
     rows.push({ label: '핵심 경험 · 프로젝트', before: describe(curExp), after: describe(nextExp) });
@@ -73,7 +92,7 @@ function renderResumePreviewDiff(
   if (rows.length === 0) {
     return (
       <div className="dim-diff-empty">
-          두 이력서의 제목, 요약, 역량과 포함된 경험이 같아요.
+        두 이력서의 제목, 요약, 역량과 포함된 경험이 같아요.
       </div>
     );
   }
@@ -111,12 +130,22 @@ export const DocImportModal: React.FC<Props> = ({
   onImported,
 }) => {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [candidates, setCandidates] = useState<ImportDocCandidate[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshOrigin, setRefreshOrigin] = useState<'drift' | 'error' | 'bar' | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState<ClassifiedImportError | null>(null);
+  const [candidates, setCandidates] = useState<ResumeImportCandidate[]>([]);
+  const [currentSnapshot, setCurrentSnapshot] = useState<ResumeImportCandidate | null>(null);
   const [selectedId, setSelectedId] = useState<string>('');
   const [busy, setBusy] = useState(false);
+
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const fetchSeqRef = useRef(0);
+  const openRef = useRef(open);
+  const busyRef = useRef(false);
+
+  openRef.current = open;
 
   const docLabel = scope === 'resume' ? '맞춤 이력서' : '16:9 포트폴리오';
 
@@ -136,24 +165,70 @@ export const DocImportModal: React.FC<Props> = ({
     return m;
   }, [sources]);
 
-  const fetchCandidates = async () => {
-    setLoading(true);
-    setError('');
+  const fetchCandidates = async (isRefresh = false, origin: 'drift' | 'error' | 'bar' | null = null) => {
+    const seq = ++fetchSeqRef.current;
+    if (isRefresh && candidates.length > 0) {
+      setRefreshing(true);
+      setRefreshOrigin(origin || 'bar');
+    } else {
+      setLoading(true);
+      setRefreshOrigin(null);
+    }
+    setLoadError('');
+    setActionError(null);
     try {
-      const res = await docsResetApi.listImportCandidates(targetId, scope);
-      const list = res.items || [];
+      const res = (await docsResetApi.listImportCandidates(
+        targetId,
+        scope
+      )) as ResumeImportCandidatesResponse;
+      if (!openRef.current || seq !== fetchSeqRef.current) return;
+      const list = Array.isArray(res?.items) ? res.items : [];
       setCandidates(list);
-      setSelectedId((prev) => (list.some((x) => x.target_id === prev) ? prev : list[0]?.target_id || ''));
+      setCurrentSnapshot(scope === 'resume' && res?.current ? res.current : null);
+      setSelectedId((prev) => reconcileSelectedCandidateId(prev, list));
     } catch (e: any) {
-      setError(e?.message || '다른 지원할 곳의 서류 목록을 불러오지 못했어요.');
+      if (!openRef.current || seq !== fetchSeqRef.current) return;
+      const msg = e?.message || '다른 지원할 곳의 서류 목록을 불러오지 못했어요.';
+      if (isRefresh && candidates.length > 0) {
+        setActionError({
+          isConflict: false,
+          conflictKind: 'none',
+          title: '목록을 새로고침하지 못했어요',
+          message: msg,
+          canRefreshPreview: true,
+          needsParentReload: false,
+        });
+      } else {
+        setLoadError(msg);
+      }
     } finally {
-      setLoading(false);
+      if (openRef.current && seq === fetchSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+        setRefreshOrigin(null);
+      }
     }
   };
 
   useEffect(() => {
-    if (!open) return;
-    void fetchCandidates();
+    if (!open) {
+      fetchSeqRef.current += 1;
+      setLoading(false);
+      setRefreshing(false);
+      setRefreshOrigin(null);
+      setLoadError('');
+      setActionError(null);
+      setCandidates([]);
+      setCurrentSnapshot(null);
+      setSelectedId('');
+      setBusy(false);
+      busyRef.current = false;
+      return;
+    }
+    void fetchCandidates(false);
+    return () => {
+      fetchSeqRef.current += 1;
+    };
   }, [open, targetId, scope]);
 
   useEffect(() => {
@@ -174,13 +249,16 @@ export const DocImportModal: React.FC<Props> = ({
       }
       const dialog = dialogRef.current;
       if (e.key !== 'Tab' || !dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-        'button:enabled, a[href], [tabindex="0"]'
-      )).filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>('button:enabled, a[href], [tabindex="0"]')
+      ).filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
       const first = focusable[0] || dialog;
       const last = focusable[focusable.length - 1] || dialog;
-      if (!dialog.contains(document.activeElement) || document.activeElement === dialog ||
-          document.activeElement === (e.shiftKey ? first : last)) {
+      if (
+        !dialog.contains(document.activeElement) ||
+        document.activeElement === dialog ||
+        document.activeElement === (e.shiftKey ? first : last)
+      ) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
       }
@@ -192,28 +270,54 @@ export const DocImportModal: React.FC<Props> = ({
   if (!open) return null;
 
   const selected = candidates.find((c) => c.target_id === selectedId) || null;
+  const destinationDrifted =
+    scope === 'resume' && detectDestinationDrift(expectedUpdatedAt, currentSnapshot?.updated_at);
+  const canConfirm = Boolean(selected && !busy && !loading && !refreshing && !destinationDrifted);
+
+  const selectCandidate = (nextId: string) => {
+    setSelectedId(nextId);
+    setActionError(null);
+  };
 
   const handleConfirmImport = async () => {
-    if (!selected || busy) return;
-    const ok = window.confirm(
-      `'${selected.company}'의 ${docLabel}로 지금 '${currentCompany}'의 ${docLabel}를 덮어쓸까요?\n원래 내용은 '방금 가져오기 되돌리기'로 한 번 되돌릴 수 있게 백업해요.`
-    );
+    if (!selected || busyRef.current || loading || refreshing || destinationDrifted) return;
+    const destCompany = (currentSnapshot?.company || currentCompany || '지금 지원할 곳').trim();
+    const destRole = (currentSnapshot?.role || '').trim();
+    const srcRole = (selected.role || '').trim();
+    const confirmText =
+      scope === 'resume'
+        ? `'${selected.company}'${srcRole ? ` (${srcRole})` : ''}의 ${docLabel} 내용으로 지금 '${destCompany}'${destRole ? ` (${destRole})` : ''}의 ${docLabel}를 덮어쓸까요?\n원래 내용은 '방금 가져오기 되돌리기'로 한 번 되돌릴 수 있게 백업되고, 연결된 원자료는 바뀌지 않아요.`
+        : `'${selected.company}'의 ${docLabel}로 지금 '${currentCompany}'의 ${docLabel}를 덮어쓸까요?\n원래 내용은 '방금 가져오기 되돌리기'로 한 번 되돌릴 수 있게 백업해요.`;
+    const ok = window.confirm(confirmText);
     if (!ok) return;
+
+    busyRef.current = true;
     setBusy(true);
-    setError('');
+    setActionError(null);
     try {
-      const res = await docsResetApi.importFromTarget(targetId, selected.target_id, scope, expectedUpdatedAt, selected.updated_at);
+      const res = await docsResetApi.importFromTarget(
+        targetId,
+        selected.target_id,
+        scope,
+        expectedUpdatedAt,
+        selected.updated_at
+      );
       await onImported({
         scope,
         backupId: res.backup?.backup_id || '',
         fromCompany: res.from_company || selected.company,
-        importedVersion: res.target.outputs?.find(o => o.kind === scope)?.updated_at || '',
+        importedVersion: res.target.outputs?.find((o) => o.kind === scope)?.updated_at || '',
       });
       onClose();
     } catch (e: any) {
-      setError(e?.message || `${docLabel}를 가져오지 못했어요.`);
+      if (openRef.current) {
+        setActionError(classifyImportError(e, docLabel));
+      }
     } finally {
-      setBusy(false);
+      busyRef.current = false;
+      if (openRef.current) {
+        setBusy(false);
+      }
     }
   };
 
@@ -232,14 +336,17 @@ export const DocImportModal: React.FC<Props> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="dim-modal-title"
+        aria-describedby="dim-modal-sub"
       >
         <div className="dim-head">
           <div>
             <h2 id="dim-modal-title" className="dim-title">
               <Copy size={16} aria-hidden="true" /> 다른 지원할 곳에서 {docLabel} 가져오기
             </h2>
-            <p className="dim-sub">
-              다른 곳에서 다듬어 둔 {docLabel}를 복사해 와요. 가져온 뒤에는 원래 지원할 곳과 따로 고쳐져요.
+            <p id="dim-modal-sub" className="dim-sub">
+              {scope === 'resume'
+                ? '다른 지원할 곳의 이력서 본문과 경험 순서만 독립 복사해 와요. 원래 서류와 이 지원할 곳에 연결한 원자료는 그대로 남아요.'
+                : '다른 곳에서 다듬어 둔 16:9 포트폴리오를 복사해 와요. 가져온 뒤에는 원래 지원할 곳과 따로 고쳐져요.'}
             </p>
           </div>
           <button
@@ -254,20 +361,19 @@ export const DocImportModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <div className="dim-body">
+        <div className="dim-body" aria-busy={loading || refreshing || busy}>
           {loading ? (
-            <div className="dim-state" role="status">
-              <Loader2 size={16} className="exp-spin" aria-hidden="true" />
-              <span>다른 지원할 곳의 {docLabel} 목록을 불러오고 있어요…</span>
+            <div className="dim-state">
+              <Activity variant="panel" label={`다른 지원할 곳의 ${docLabel} 목록을 불러오는 중`} />
             </div>
-          ) : error ? (
+          ) : loadError ? (
             <div className="dim-error" role="alert">
               <AlertTriangle size={16} aria-hidden="true" />
               <div style={{ flex: 1 }}>
                 <strong>불러오지 못했어요</strong>
-                <div>{error}</div>
+                <div>{loadError}</div>
               </div>
-              <button type="button" className="btn sm" onClick={() => void fetchCandidates()}>
+              <button type="button" className="btn sm" onClick={() => void fetchCandidates(false)}>
                 <RefreshCw size={12} aria-hidden="true" /> 다시 시도
               </button>
             </div>
@@ -280,10 +386,105 @@ export const DocImportModal: React.FC<Props> = ({
             </div>
           ) : (
             <>
-              <div className="dim-section-label">1. 어느 지원할 곳에서 가져올까요? ({candidates.length}곳)</div>
+              {destinationDrifted && (
+                <div className="dim-inline-alert is-warn" role="alert">
+                  <div className="dim-inline-alert-main">
+                    <AlertTriangle size={16} aria-hidden="true" style={{ flex: 'none', marginTop: 2 }} />
+                    <div>
+                      <strong>지금 이력서가 다른 창에서 바뀌었어요</strong>
+                      <div>
+                        가져오기 창을 연 뒤 지금 이력서가 수정되어 덮어쓰기를 막아 두었어요. 창을 닫고 화면을 새로 고쳐 최신 글을 확인한 뒤 다시 가져와 주세요.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="dim-inline-alert-actions">
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={busy || refreshing}
+                      aria-busy={refreshing && refreshOrigin === 'drift'}
+                      onClick={() => void fetchCandidates(true, 'drift')}
+                    >
+                      {refreshing && refreshOrigin === 'drift' ? (
+                        <Activity variant="button" label="다시 확인 중" />
+                      ) : (
+                        <>
+                          <RefreshCw size={12} aria-hidden="true" /> 상태 다시 확인
+                        </>
+                      )}
+                    </button>
+                    <button type="button" className="btn sm solid" disabled={busy} onClick={onClose}>
+                      창 닫기
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {actionError && (
+                <div className={`dim-inline-alert ${actionError.isConflict ? 'is-warn' : ''}`} role="alert">
+                  <div className="dim-inline-alert-main">
+                    <AlertTriangle size={16} aria-hidden="true" style={{ flex: 'none', marginTop: 2 }} />
+                    <div>
+                      <strong>{actionError.title}</strong>
+                      <div>{actionError.message}</div>
+                    </div>
+                  </div>
+                  <div className="dim-inline-alert-actions">
+                    {actionError.canRefreshPreview && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        disabled={busy || refreshing}
+                        aria-busy={refreshing && refreshOrigin === 'error'}
+                        onClick={() => void fetchCandidates(true, 'error')}
+                      >
+                        {refreshing && refreshOrigin === 'error' ? (
+                          <Activity variant="button" label="불러오는 중" />
+                        ) : (
+                          <>
+                            <RefreshCw size={12} aria-hidden="true" /> 최신 미리보기 불러오기
+                          </>
+                        )}
+                      </button>
+                    )}
+                    {actionError.needsParentReload && (
+                      <button type="button" className="btn sm solid" disabled={busy} onClick={onClose}>
+                        창 닫기
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="dim-section-row">
+                <div className="dim-section-label">
+                  1. 어느 지원할 곳에서 가져올까요? ({candidates.length}곳)
+                </div>
+                <button
+                  type="button"
+                  className="btn sm dim-refresh-btn"
+                  disabled={busy || loading || refreshing}
+                  aria-busy={refreshing && refreshOrigin === 'bar'}
+                  aria-label="가져올 목록과 미리보기 새로고침"
+                  onClick={() => void fetchCandidates(true, 'bar')}
+                >
+                  {refreshing && refreshOrigin === 'bar' ? (
+                    <Activity variant="button" label="새로고침 중" />
+                  ) : (
+                    <>
+                      <RefreshCw size={12} aria-hidden="true" /> 최신 상태로 새로고침
+                    </>
+                  )}
+                </button>
+              </div>
+
               <div className="dim-cand-list" role="radiogroup" aria-label="가져올 지원할 곳 선택">
                 {candidates.map((cand, index) => {
                   const active = cand.target_id === selectedId;
+                  const levelText =
+                    scope === 'resume'
+                      ? applicationLevelLabel(normalizeApplicationLevel(cand.application_level))
+                      : '';
                   return (
                     <button
                       key={cand.target_id}
@@ -291,20 +492,34 @@ export const DocImportModal: React.FC<Props> = ({
                       role="radio"
                       aria-checked={active}
                       tabIndex={active ? 0 : -1}
-                      disabled={busy}
-                      onKeyDown={event => {
-                        if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return;
+                      disabled={busy || refreshing}
+                      onKeyDown={(event) => {
+                        if (
+                          !['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(
+                            event.key
+                          )
+                        ) {
+                          return;
+                        }
                         event.preventDefault();
-                        const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
-                        const next = (index + step + candidates.length) % candidates.length;
-                        setSelectedId(candidates[next].target_id);
-                        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+                        let next = index;
+                        if (event.key === 'Home') next = 0;
+                        else if (event.key === 'End') next = candidates.length - 1;
+                        else {
+                          const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
+                          next = (index + step + candidates.length) % candidates.length;
+                        }
+                        selectCandidate(candidates[next].target_id);
+                        event.currentTarget.parentElement
+                          ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+                          [next]?.focus();
                       }}
                       className={`dim-cand-item ${active ? 'is-selected' : ''}`}
-                      onClick={() => setSelectedId(cand.target_id)}
+                      onClick={() => selectCandidate(cand.target_id)}
                     >
                       <div className="dim-cand-top">
                         <strong className="dim-cand-company">{cand.company}</strong>
+                        {levelText && <span className="dim-cand-level">{levelText}</span>}
                         {cand.role && <span className="dim-cand-role">{cand.role}</span>}
                         {cand.deadline && <span className="dim-cand-meta">마감 {cand.deadline}</span>}
                       </div>
@@ -327,8 +542,16 @@ export const DocImportModal: React.FC<Props> = ({
                         sourceTitleMap={sourceTitleMap}
                         attachmentNameMap={attachmentNameMap}
                       />
+                    ) : selected.content && typeof selected.content === 'object' ? (
+                      <DocImportDiff
+                        currentSnapshot={currentSnapshot}
+                        candidate={selected}
+                        currentContent={currentContent}
+                        currentCompany={currentCompany}
+                        sources={sources}
+                      />
                     ) : (
-                      renderResumePreviewDiff(currentContent, selected.content, sourceTitleMap)
+                      renderResumePreviewDiff(currentContent, selected.content || {}, sourceTitleMap)
                     )}
                   </div>
                 </>
@@ -339,7 +562,9 @@ export const DocImportModal: React.FC<Props> = ({
 
         <div className="dim-foot">
           <div className="dim-foot-note">
-            지금 내용은 한 번 되돌릴 수 있게 백업되고, 가져온 뒤 고쳐도 원래 지원할 곳의 서류는 바뀌지 않아요.
+            {scope === 'resume'
+              ? '지금 이력서는 한 번 되돌릴 수 있게 백업되고, 가져온 뒤 고쳐도 원래 지원할 곳과 연결된 원자료는 바뀌지 않아요.'
+              : '지금 내용은 한 번 되돌릴 수 있게 백업되고, 가져온 뒤 고쳐도 원래 지원할 곳의 서류는 바뀌지 않아요.'}
           </div>
           <div className="dim-foot-actions">
             <button type="button" className="btn sm" disabled={busy} onClick={onClose}>
@@ -348,11 +573,17 @@ export const DocImportModal: React.FC<Props> = ({
             <button
               type="button"
               className="btn sm solid"
-              disabled={busy || loading || !selected}
+              disabled={!canConfirm}
+              aria-busy={busy}
               onClick={() => void handleConfirmImport()}
             >
-              {busy ? <Loader2 size={12} className="exp-spin" aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
-              {busy ? '가져오는 중…' : '지금 내용 덮고 가져오기'}
+              {busy ? (
+                <Activity variant="button" label="가져오는 중" />
+              ) : (
+                <>
+                  <Check size={12} aria-hidden="true" /> 지금 내용 덮고 가져오기
+                </>
+              )}
             </button>
           </div>
         </div>

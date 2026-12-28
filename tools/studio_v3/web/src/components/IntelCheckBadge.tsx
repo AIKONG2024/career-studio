@@ -4,11 +4,15 @@ import type { IntelCheckReport, IntelEditSection, IntelUnrecordedDetail } from '
 import type { NumberCheckReport } from '../types_proposals';
 import './NumberCheckBadge.css';
 import './NumberCheckExtra.css';
+import { Activity } from './motion/Activity';
+import { IntelQuoteCheck } from './IntelQuoteCheck';
 
 interface Props {
   report: NumberCheckReport;
   mode?: 'proposal' | 'dashboard';
   busy?: boolean;
+  /** 확인 표시를 저장하는 중 */
+  marking?: boolean;
   onEditSection?: (section: IntelEditSection, itemIndex?: number | null) => void;
   onConfirmNumber?: (shown: string) => void;
   onConfirmDisclosure?: (title: string, date?: string) => void;
@@ -17,10 +21,18 @@ interface Props {
 
 // 기업 분석 AI 초안의 숫자와 공시 줄을 모아 둔 기업 자료 · 공고와 맞춰 본 결과(서버의 intel_check.py).
 // 막지 않고 알리기만 한다. 같은 숫자가 같은 내용에 붙어 있는지는 보지 못한다.
-export const IntelCheckBadge: React.FC<Props> = ({
+export const IntelCheckBadge: React.FC<Props> = (props) => (
+  <>
+    <IntelQuoteCheck report={props.report as IntelCheckReport} />
+    <IntelFactCheck {...props} />
+  </>
+);
+
+const IntelFactCheck: React.FC<Props> = ({
   report,
   mode = 'proposal',
   busy = false,
+  marking = false,
   onEditSection,
   onConfirmNumber,
   onConfirmDisclosure,
@@ -116,6 +128,7 @@ export const IntelCheckBadge: React.FC<Props> = ({
         <span className="num-check-summary">
           {allOk ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
           <span>{summary}</span>
+          {marking && <Activity live={false} label="확인 표시 저장 중" />}
         </span>
         <button type="button" className="num-check-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}

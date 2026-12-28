@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(0, 0, 0, 0.58);
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,10 +13,7 @@
   width: 100%;
   max-width: 780px;
   max-height: min(86vh, 760px);
-  background: var(--bg);
   color: var(--ink);
-  border: 1.5px solid var(--line);
-  box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -53,6 +50,7 @@
   min-width: 32px;
   min-height: 32px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -85,6 +83,7 @@
 .dim-empty {
   padding: 20px 16px;
   border: 1.5px dashed var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   display: flex;
   flex-direction: column;
@@ -97,6 +96,7 @@
 .dim-state {
   flex-direction: row;
   align-items: center;
+  justify-content: center;
 }
 
 .dim-empty span {
@@ -106,7 +106,8 @@
 
 .dim-error {
   padding: 12px 14px;
-  border: 1.5px solid var(--bad);
+  border: 1px solid var(--bad);
+  border-radius: var(--r-chip);
   background: var(--bad-soft);
   color: var(--ink);
   display: flex;
@@ -136,7 +137,8 @@
   width: 100%;
   text-align: left;
   padding: 10px 12px;
-  border: 1.5px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -189,6 +191,7 @@
 .dim-preview-box {
   flex: none;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 12px;
   display: flex;
@@ -210,6 +213,7 @@
 
 .dim-diff-row {
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 10px 12px;
   display: flex;
@@ -238,6 +242,7 @@
 .dim-diff-col {
   padding: 8px 10px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   display: flex;
   flex-direction: column;

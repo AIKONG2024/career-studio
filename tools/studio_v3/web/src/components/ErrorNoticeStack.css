@@ -7,6 +7,10 @@
   flex-direction: column;
   gap: 8px;
   max-width: min(460px, calc(100vw - 36px));
+  max-height: 38dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
 }
 
 .notice-card {
@@ -15,15 +19,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  background: var(--bg);
-  border: 1.5px solid var(--line);
-  box-shadow: var(--shadow-lg);
   color: var(--ink);
-}
-
-.notice-card.is-err {
-  border-color: var(--bad);
-  background: var(--bg);
 }
 
 .notice-body {
@@ -76,6 +72,7 @@
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+  border-radius: 7px;
   cursor: pointer;
 }
 
@@ -102,3 +99,127 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+@media (max-width: 760px) {
+  .notice-stack {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    right: 8px;
+    left: 8px;
+    max-width: none;
+  }
+
+  .notice-btn { min-height: 36px; min-width: 36px; }
+  .notice-card.is-err { flex-wrap: wrap; }
+  .notice-card.is-err .notice-actions { margin-left: auto; }
+}
+
+/* 잠시 나타나는 안내는 상단 바의 높이를 바꾸지 않는다. 사용자가 펼친 경우에만
+   전체 문장을 보여 준다. 직접 닫아야 하는 오류는 계속 본문 아래에 자리를 둔다. */
+.studio-shell .v3-topbar:has(.notice-stack[data-brief]) {
+  flex-wrap: nowrap;
+}
+.v3-topbar .notice-stack[data-brief] {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 420px;
+  height: 40px;
+  max-height: none;
+  overflow: visible;
+  justify-content: center;
+  padding: 0;
+}
+.notice-stack[data-brief] .notice-card {
+  height: 100%;
+  min-width: 0;
+  padding: 0 4px 0 8px;
+  gap: 4px;
+  border: 1px solid var(--rule);
+  background: var(--soft-bg);
+  box-shadow: none;
+  border-radius: var(--r-chip);
+}
+.notice-stack[data-brief] .notice-card.is-err { border-color: var(--bad); }
+.notice-preview {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  gap: 6px;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.notice-preview > svg { flex: none; transition: transform var(--spring-move-fast); }
+.notice-preview[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+.notice-preview .notice-msg {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.32;
+  overflow: hidden;
+}
+.notice-count { color: var(--accent); font-weight: 700; font-size: 12px; }
+.notice-preview:focus-visible, .notice-brief-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+.notice-brief-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  max-height: min(54dvh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 12px;
+  z-index: 10;
+}
+.notice-brief-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+}
+.notice-brief-row + .notice-brief-row { border-top: 1px solid var(--rule); }
+.notice-brief-row .notice-msg { min-width: 0; white-space: pre-line; }
+.notice-stack[data-brief] .notice-btn { flex: none; }
+.studio-shell .v3-topbar:has(.notice-stack[data-brief]) .v3-top-right { flex-shrink: 0; }
+@media (max-width: 1200px) {
+  .studio-shell .v3-topbar:has(.notice-stack[data-brief]) .workspace-path { display: none; }
+}
+@media (max-width: 1040px) {
+  .studio-shell .v3-topbar:has(.notice-stack[data-brief]) .v3-top-left > strong { display: none; }
+  .v3-topbar .notice-stack[data-brief] { max-width: none; }
+  .notice-brief-list { position: fixed; top: 60px; }
+}
+@media (max-width: 760px) {
+  .v3-topbar .notice-stack[data-brief] { height: 34px; }
+  .notice-brief-list { top: 51px; }
+  .notice-preview .notice-msg { font-size: 12px; line-height: 1.25; }
+  .notice-stack[data-brief] .notice-card > .notice-btn { display: none; }
+}
+@media (max-width: 640px) {
+  .studio-shell .v3-topbar.has-return-write:has(.notice-stack[data-brief]) { flex-wrap: wrap; }
+  .v3-topbar.has-return-write .notice-stack[data-brief] { height: 34px; }
+}
+@media (max-width: 540px) {
+  .v3-topbar:not(.has-return-write) .notice-stack[data-brief] { height: 38px; }
+  .notice-preview .notice-ico { display: none; }
+  .notice-preview { gap: 2px; }
+  .notice-stack[data-brief] .notice-card { padding-left: 4px; }
+}
+
+/* 뜨는 움직임(8px, 300ms)은 studio.css 의 toast-in 이 준다. 마우스를 올리거나 초점을 두면 사라지는 시계가 멈춘다(App.tsx 의 notify). */
+:is(.notice-btn, .notice-preview) { transition: background-color var(--spring-fade), border-color var(--spring-fade), transform var(--spring-move-fast); }

@@ -1,154 +1,171 @@
+/* 초안을 먼저 읽도록 평소에는 얇은 선과 한 줄만 둔다. 색은 모두 테마 값을 따른다. */
 .dchk-wrap {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--rule-strong);
-  background: var(--soft-bg);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  margin-top: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .dchk-wrap.is-compact {
   margin-top: 6px;
-  padding: 8px 10px;
 }
 
-.dchk-head {
+.dchk-bar,
+.dchk-actions {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
-}
-
-.dchk-head-actions {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.dchk-title {
-  font-size: max(12px, 0.86rem);
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.dchk-notice {
-  font-size: max(12px, 0.8rem);
-  font-weight: 700;
-  color: var(--warn);
-  padding: 5px 9px;
-  border: 1px solid var(--warn);
-  background: var(--warn-soft);
-  line-height: 1.5;
-}
-
-.dchk-notice.is-guide {
-  color: var(--ink);
-  border-color: var(--rule-strong);
-  background: var(--bg);
-  font-weight: 600;
-}
-
-.dchk-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.dchk-row {
-  padding: 8px 10px;
-  border: 1px solid var(--rule);
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.dchk-row-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.dchk-ask {
-  font-size: max(12px, 0.82rem);
-  font-weight: 800;
-  color: var(--ink);
-  line-height: 1.45;
-}
-
-.dchk-ans {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 1px 8px;
-  font-size: max(12px, 0.8rem);
-  font-weight: 800;
-  border: 1px solid var(--rule-strong);
-  background: var(--soft-bg);
-  color: var(--ink);
-  flex-shrink: 0;
-}
-
-.dchk-ans.is-yes {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.dchk-where {
-  font-size: max(12px, 0.82rem);
-  line-height: 1.5;
-  color: var(--ink);
-}
-
-.dchk-server {
-  font-size: max(12px, 0.8rem);
-  line-height: 1.45;
-  color: var(--soft);
-}
-
-.dchk-meta {
-  font-size: max(12px, 0.8rem);
-  line-height: 1.45;
-  color: var(--mute);
-  padding-top: 3px;
-  border-top: 1px dashed var(--rule);
+  gap: 2px 14px;
 }
 
 .dchk-toggle-btn {
-  align-self: flex-start;
-  min-height: 26px;
-  padding: 2px 9px;
-  border: 1px solid var(--rule-strong);
-  background: var(--bg);
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 6px 4px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--soft);
-  font-size: max(12px, 0.8rem);
-  font-weight: 700;
+  font: inherit;
+  font-size: max(12px, 0.82rem);
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
+.dchk-toggle-btn svg {
+  flex-shrink: 0;
+}
+
+.dchk-toggle-btn.is-main {
+  color: var(--ink);
+}
+
 .dchk-toggle-btn:hover {
   color: var(--ink);
-  background: var(--deep-bg);
+  background: var(--soft-bg);
 }
 
 .dchk-toggle-btn:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
-.dchk-surface-ref {
-  padding-top: 6px;
-  border-top: 1px dashed var(--rule-strong);
+.dchk-body {
+  padding: 4px 0 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+}
+
+.dchk-body + .dchk-body {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.dchk-notice {
+  margin: 0;
+  font-size: max(12px, 0.82rem);
+  line-height: 1.6;
+  color: var(--soft);
+}
+
+.dchk-notice.is-ai {
+  padding-left: 10px;
+  border-left: 2px solid var(--warn);
+  color: var(--ink);
+}
+
+.dchk-list {
+  margin: 0;
+  padding: 0 0 0 1.6em;
+  font-size: max(13px, 0.88rem);
+}
+
+.dchk-row {
+  padding: 8px 0;
+}
+
+.dchk-row + .dchk-row {
+  border-top: 1px solid var(--rule);
+}
+
+.dchk-row::marker {
+  color: var(--mute);
+}
+
+.dchk-ask {
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.dchk-hint {
+  margin-top: 3px;
+  font-size: max(12px, 0.82rem);
+  line-height: 1.55;
+  color: var(--mute);
+}
+
+.dchk-details {
+  margin: 6px 0 0;
+  font-size: max(12px, 0.82rem);
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dchk-details.is-ai {
+  padding-left: 10px;
+  border-left: 2px solid var(--rule-strong);
+}
+
+/* 자리가 좁으면 설명이 이름 아래로 내려간다. */
+.dchk-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+
+.dchk-detail dt {
+  flex: 0 0 6em;
+  color: var(--mute);
+  font-weight: 600;
+}
+
+.dchk-detail dd {
+  flex: 1 1 13em;
+  min-width: 0;
+  margin: 0;
+  color: var(--soft);
+}
+
+.dchk-counted {
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  font-size: max(12px, 0.8rem);
+  line-height: 1.6;
+  color: var(--mute);
+}
+
+.dchk-counted p {
+  margin: 0;
+}
+
+.dchk-counted ul {
+  margin: 3px 0 0;
+  padding-left: 1.4em;
+}
+
+@media (pointer: coarse) {
+  .dchk-toggle-btn {
+    min-height: 44px;
+  }
 }
