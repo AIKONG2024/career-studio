@@ -1,0 +1,30 @@
+/* 문단별 근거를 직접 적는 칸. 작업 패널(.ci)의 입력칸 · 단추 · 색을 그대로 쓴다. */
+.ee { display: grid; gap: 10px; min-width: 0; padding: 12px; border-radius: var(--r-chip, 12px); background: var(--g-fill-1); font-size: var(--t-s); line-height: 1.55; overflow-anchor: none; }
+.ee h5 { margin: 0; color: var(--ink); font-size: var(--t); font-weight: 680; }
+.ee h5 small { color: var(--soft); font-size: var(--t-s); font-weight: 480; }
+.ee .ci-field { min-width: 0; }
+.ee .ci-field > .ee-question { color: var(--ink); font-size: var(--t); font-weight: 640; }
+.ee textarea.ci-input { min-height: 7.4em; }
+.ee .ee-count { margin-top: -6px; color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
+.ee .ee-count[data-over='true'], .ee .ci-field > .ee-over { color: var(--bad); font-weight: 600; }
+.ee-where { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+.ee-where .ee-wide { grid-column: 1 / -1; }
+.ee-where select { min-height: 38px; text-overflow: ellipsis; }
+.ee input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ee-note { color: var(--soft); }
+.ee-now > summary { display: flex; align-items: center; gap: 6px; min-height: 28px; color: var(--soft); font-weight: 600; cursor: pointer; list-style: none; }
+.ee-now > summary::-webkit-details-marker { display: none; }
+.ee-now > summary:hover { color: var(--ink); }
+.ee-now[open] > summary svg { transform: rotate(180deg); }
+.ee-now > p { max-height: 180px; overflow-y: auto; color: var(--ink); white-space: pre-wrap; }
+.ee .ee-alert { display: grid; justify-items: start; gap: 6px; padding: 8px 10px; border-radius: var(--r-chip, 12px); background: var(--warn-soft); color: var(--ink); }
+.ee-alert .ci-btn { white-space: normal; }
+.ee-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.ci .ee .ci-btn:disabled { color: var(--mute); }
+
+@media (pointer: coarse) {
+  .ee :is(select, input, summary) { min-height: 44px; }
+  /* 16px 보다 작으면 iOS 가 누를 때 화면을 키운다 */
+  .ci .ee .ci-input { font-size: max(1rem, var(--t-body, 1rem)); }
+}
+@media (forced-colors: active) { .ee, .ee-alert { border: 1px solid CanvasText; } }

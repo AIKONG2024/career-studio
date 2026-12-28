@@ -1,0 +1,76 @@
+/* 고른 문장 위에 뜨는 유리 도구. 원고 안에서 자리를 차지하지 않는다. */
+.sel-bar {
+  position: absolute;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--glass-panel);
+  -webkit-backdrop-filter: var(--glass-filter-thick);
+  backdrop-filter: var(--glass-filter-thick);
+  color: var(--ink);
+  box-shadow: var(--specular), var(--shadow-raised);
+  white-space: nowrap;
+}
+
+.sel-bar > i {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--rule-strong);
+}
+
+.sel-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: max(12px, 0.84rem);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  cursor: pointer;
+}
+
+.sel-bar button:hover { background: var(--fill-2); }
+/* AI 가 고쳐 쓰는 단추: 아이콘과 밑줄에만 프리즘을 둔다. 글자색은 그대로라 대비가 줄지 않는다 */
+.sel-bar .is-ai { position: relative; }
+.sel-bar .is-ai svg { color: var(--prism-2); }
+.sel-bar .is-ai::after {
+  content: ""; position: absolute; inset: auto 13px 4px; height: 1.5px; border-radius: var(--r-pill);
+  background: var(--prism-line); opacity: .55; transition: opacity var(--spring-fade);
+}
+.sel-bar .is-ai:is(:hover, :focus-visible)::after { opacity: 1; }
+.studio-shell .sel-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+/* 손가락으로 고르거나 원고가 좁으면 기기의 선택 메뉴를 피해 원고 왼쪽 아래에 붙인다. */
+@media (pointer: coarse) {
+  .sel-bar { position: sticky; inset: auto auto 12px 0 !important; align-self: flex-start; height: auto; max-width: 100%; border-radius: var(--r-panel); flex-wrap: wrap; }
+  .sel-bar button { min-height: 44px; }
+}
+@container editor (max-width: 480px) {
+  .sel-bar { position: sticky; inset: auto auto 12px 0 !important; align-self: flex-start; height: auto; max-width: 100%; border-radius: var(--r-panel); flex-wrap: wrap; }
+  .sel-bar button { min-height: 36px; padding-inline: 7px; }
+  .sel-bar > i { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sel-bar { transform-origin: 50% 100%; animation: sel-bar-in var(--spring-move-fast); }
+  .sel-bar button { transition: background-color var(--speed-highlight-out) var(--ease-out-quint), transform var(--spring-move-fast); }
+  .sel-bar button:hover { transition-duration: 0ms, 350ms; }
+  .sel-bar button svg { transition: transform var(--spring-move-fast); }
+  .sel-bar button:active svg { transform: scale(0.95); transition: transform 100ms ease-out; }
+  @keyframes sel-bar-in { from { opacity: 0; transform: translateY(6px) scale(0.92); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sel-bar { animation: none; }
+}

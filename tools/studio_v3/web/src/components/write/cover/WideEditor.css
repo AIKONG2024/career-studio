@@ -1,0 +1,81 @@
+dialog.wide-writing {
+  position: fixed;
+  inset: var(--visible-top, 0) 0 auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  inline-size: 100%;
+  block-size: var(--visible-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  background: var(--bg);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+dialog.wide-writing::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--prism-1) 20%, var(--prism-2) 50%, var(--prism-3) 80%, transparent); opacity: .7;
+}
+.wide-writing::backdrop { background: var(--bg); }
+.wide-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 780px);
+  height: 100%;
+  margin: 0 auto;
+  padding: max(10px, env(safe-area-inset-top)) clamp(16px, 4vw, 36px) max(14px, env(safe-area-inset-bottom));
+  gap: clamp(10px, 2.4vh, 30px);
+  box-sizing: border-box;
+}
+.wide-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  padding: 3px 0 10px;
+}
+.wide-toolbar > span:first-child {
+  flex: 1;
+  color: var(--soft);
+  font-size: .875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wide-toolbar .btn { min-height: 36px; }
+.wide-context {
+  overflow: auto;
+  flex: 0 0 auto;
+  max-height: min(23%, 12em);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.wide-context h2 { font-size: clamp(1.0625rem, 2vw, 1.4375rem); line-height: 1.55; margin: 0; letter-spacing: -.025em; }
+.wide-context p { font-size: .875rem; color: var(--accent); margin: 6px 0 0; }
+.wide-sheet [role="alert"] { color: var(--danger); margin: 0; }
+.wide-sheet .wide-prose {
+  flex: 1;
+  min-height: 76px;
+  resize: none;
+  padding: 4px 2px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  caret-color: var(--accent);
+  font: inherit;
+  font-size: clamp(1rem, 1.2rem, 1.3125rem);
+  line-height: 1.95;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+  scroll-padding-block: 1.8em;
+}
+.wide-sheet .wide-prose:focus { outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent); outline-offset: 5px; }
+.wide-sheet .ccc-wrap { padding-top: 10px; border-top: 1px solid var(--rule); max-height: 24%; overflow: auto; flex-shrink: 0; }
+@media (max-width: 620px), (max-height: 520px) {
+  .wide-sheet { gap: 12px; }
+  .wide-toolbar { gap: 5px; padding-top: 0; padding-bottom: 7px; }
+  .wide-sheet .wide-prose { font-size: 1.0625rem; line-height: 1.75; }
+  .wide-sheet .ccc-wrap { padding-top: 5px; }
+}

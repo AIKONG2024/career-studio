@@ -1,0 +1,53 @@
+.gauge-note {
+  font-size: max(12px, 0.82rem);
+  color: var(--ink);
+}
+
+.gauge-note > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.gauge-note > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gauge-note[open] .gauge-note-arrow {
+  transform: rotate(90deg);
+}
+
+.gauge-note-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 0 4px 19px;
+  line-height: 1.6;
+}
+
+.gauge-note-body p {
+  margin: 0;
+  color: var(--soft);
+}
+
+.gauge-note-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gauge-note-axes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.gauge-note-axes .is-low,
+.gauge-note-gaps {
+  color: var(--warn);
+}
