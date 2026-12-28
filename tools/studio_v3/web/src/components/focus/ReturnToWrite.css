@@ -1,0 +1,126 @@
+/* 작성 중인 서류로 임시 복귀 버튼 (기존 상단 줄에 통합, 모바일 320~460px 가림 없음) */
+.rtw-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: min(360px, 42vw);
+  margin-left: 4px;
+  margin-right: auto;
+  border: 1px solid var(--rule-strong);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--rule-strong));
+  border-radius: var(--r-chip);
+  background: var(--accent-soft);
+}
+
+.rtw-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: max(12.5px, calc(var(--font-base, 15px) - 2px));
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.rtw-btn:hover:not(:disabled) {
+  background: var(--soft-bg);
+}
+
+.rtw-btn:disabled,
+.rtw-close:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.rtw-ico {
+  flex: none;
+  color: var(--accent);
+}
+
+.rtw-ctx {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rtw-act {
+  flex: none;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rtw-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0 8px 8px 0;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.rtw-close:hover:not(:disabled) {
+  background: var(--soft-bg);
+  color: var(--ink);
+}
+
+.rtw-btn:focus-visible,
+.rtw-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 1120px) {
+  .rtw-wrap {
+    max-width: min(300px, 38vw);
+  }
+}
+
+@media (max-width: 640px) {
+  .studio-shell .v3-topbar.has-return-write {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding-bottom: 7px;
+  }
+
+  .studio-shell .v3-topbar.has-return-write .rtw-wrap {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: none;
+    width: 100%;
+    margin: 0;
+  }
+
+  .studio-shell .v3-topbar.has-return-write .rtw-btn {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .studio-shell .v3-topbar.has-return-write .rtw-close {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
