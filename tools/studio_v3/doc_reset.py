@@ -29,7 +29,7 @@ def archive_before_reset(db, target_id: str, doc_kind: str, output_obj: dict) ->
         {
             "target_id": str(target_id),
             "doc_kind": str(doc_kind),
-            "output": copy.deepcopy(output_obj),
+            "output": db.as_stored(output_obj),   # 맞춰 읽은 것이 아니라 저장된 것
         },
     )
     return {
@@ -92,7 +92,7 @@ def restore_reset_backup(db, target_id: str, backup_id: str, scope: str, *,
         import conflict
         conflict.check_document_version(cur_out, expected_updated_at)
         backup = archive_before_reset(db, target_id, sc, cur_out)
-        db.update_output(cur_out["id"], {"content": copy.deepcopy(saved_out["content"])})
+        db.update_output(cur_out["id"], {"content": copy.deepcopy(saved_out["content"]), "snapshot": True})
         db._mark_bundle_restored(bid, cur_out["id"])
 
         result = {
