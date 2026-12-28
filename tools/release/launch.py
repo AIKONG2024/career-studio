@@ -9,6 +9,8 @@
 """
 import argparse
 import datetime
+import hashlib
+import json
 import os
 import pathlib
 import signal
@@ -22,10 +24,78 @@ import webbrowser
 
 ENGINE = pathlib.Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
-for _p in (ENGINE / "tools", ENGINE / "tools" / "studio_v3", ENGINE / "tools" / "studio", ENGINE / "tools" / "exp"):
+# 뒤에 적은 것이 먼저 찾힌다. server.py 는 studio 에도 있어 studio_v3 를 맨 뒤에 둔다
+for _p in (ENGINE / "tools", ENGINE / "tools" / "studio", ENGINE / "tools" / "exp", ENGINE / "tools" / "studio_v3"):
     _s = str(_p)
     if _s not in sys.path:
         sys.path.insert(0, _s)
+
+def _step_back(engine: pathlib.Path) -> bool:
+    """받아 둔 새 판(engine)이 아직 골라져 있으면 이전 판(없으면 묶음)으로 돌리고 다시 고르지 않는다.
+
+    새 판의 어느 모듈이 깨졌을지 모르므로 아무것도 불러오지 않고 표준 라이브러리만 쓴다.
+    """
+    folder = engine.parent.parent
+    try:
+        meta = json.loads((folder / "next.json").read_text(encoding="utf-8"))
+        if meta["sha256"] != engine.parent.name:
+            return False
+        try:
+            (folder / "next.json").write_text((folder / "previous.json").read_text(encoding="utf-8"), encoding="utf-8")
+            (folder / "previous.json").unlink()
+        except OSError:
+            (folder / "next.json").unlink()
+        (folder / "failed.json").write_text(json.dumps({"version": meta["version"]}), encoding="utf-8")
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
+def _reopen_previous():
+    """이전 판으로 돌린 뒤 설치 실행기를 다시 돌린다. 다시 시작 중이면 띄운 쪽이 하므로 None."""
+    base = os.environ.get("JASO_STUDIO_BASE")
+    if not base or os.environ.get("JASO_STUDIO_RESTART_CHILD"):
+        return None
+    return subprocess.call([sys.executable, "-X", "utf8", "-B", "-s",
+                            str(pathlib.Path(base) / "tools/release/launch.py"), *sys.argv[1:]])
+
+
+def _give_up(engine: pathlib.Path) -> None:
+    """새 판이 깨졌을 때. 이전 판을 열 수 있으면 열고 그 끝난 코드로 끝낸다."""
+    traceback.print_exc()
+    if _step_back(engine):
+        code = _reopen_previous()
+        if code is not None:
+            raise SystemExit(code)
+
+
+def _forget_base_engine() -> None:
+    """설치 폴더의 옛 실행기가 띄웠을 때, 옛 폴더의 경로와 거기서 들인 모듈을 버린다.
+
+    남겨 두면 새 판에서 옮기거나 지운 모듈을 옛 파일이 대신 채워 조용히 옛 코드가 돈다.
+    """
+    base = os.environ.get("JASO_STUDIO_BASE")
+    if not base:
+        return
+    base = pathlib.Path(base).resolve()
+    if base == ENGINE:
+        return
+
+    def is_old(path) -> bool:
+        try:
+            p = pathlib.Path(path).resolve()
+        except (OSError, TypeError, ValueError):
+            return False
+        return (p == base or base in p.parents) and not (p == ENGINE or ENGINE in p.parents)
+
+    sys.path[:] = [p for p in sys.path if not (p and is_old(p))]
+    for name, mod in list(sys.modules.items()):
+        if name not in ("__main__", "__mp_main__") and getattr(mod, "__file__", None) and is_old(mod.__file__):
+            del sys.modules[name]
+
+
+if globals().get("_STUDIO_UPDATED"):
+    _forget_base_engine()
 
 if __name__ == "__main__" and not globals().get("_STUDIO_UPDATED"):
     # 실행 중인 서버의 코드를 바꾸지 않는다. 다음 실행에서 검사한 새 폴더를 선택한다.
@@ -36,16 +106,35 @@ if __name__ == "__main__" and not globals().get("_STUDIO_UPDATED"):
     if _new != ENGINE:
         for _key in ("release.upgrade", "release", "vault"):
             sys.modules.pop(_key, None)
-        runpy.run_path(str(_new / "tools/release/launch.py"),
-                       init_globals={"_STUDIO_UPDATED": True}, run_name="__main__")
+        try:
+            runpy.run_path(str(_new / "tools/release/launch.py"),
+                           init_globals={"_STUDIO_UPDATED": True}, run_name="__main__")
+        except Exception:
+            _give_up(_new)
+            raise
         raise SystemExit(0)
 
-import localweb  # noqa: E402
-import vault  # noqa: E402
+# 새 판의 모듈은 여기서 한꺼번에 불러 본다. 하나라도 깨졌으면 같은 누름에서 이전 판을 연다
+try:
+    import localweb  # noqa: E402
+    import osutil  # noqa: E402
+    import vault  # noqa: E402
+    if globals().get("_STUDIO_UPDATED"):
+        import server  # noqa: E402,F401
+except Exception:
+    if globals().get("_STUDIO_UPDATED"):
+        _give_up(ENGINE)
+    raise
 
 PORT_TRIES = 10
 OPEN_WAIT = 15.0
 STOP_WAIT = 6.0
+# 먼저 누른 쪽이 뜨기를 기다리는 시간. Windows 는 처음 열 때 백신 검사로 오래 걸린다
+OTHER_WAIT = 90.0
+# 끄기: 먼저 스스로 닫으라고 알리고, 이 시간이 지나면 강제로 끈다. 닫는 쪽은 하던 일을 DRAIN_WAIT 까지 기다린다
+GRACE_WAIT = 30.0
+DRAIN_WAIT = 20.0
+DEBRIS_AGE = 600
 
 
 def _studio_server():
@@ -69,6 +158,12 @@ def _write_log(level: str, message: str, env=None) -> pathlib.Path:
     return lp
 
 
+def _box_flags(is_error: bool) -> int:
+    """알림 창의 표시값. bat 이 띄운 pythonw 는 앞 창이 될 권한이 없어, 앞에 세우지 않으면 탐색기 뒤에 뜬다."""
+    icon = 0x10 if is_error else 0x40       # MB_ICONERROR · MB_ICONINFORMATION
+    return icon | 0x10000 | 0x40000         # MB_SETFOREGROUND · MB_TOPMOST
+
+
 def _say(message: str, is_error: bool = False, gui: bool = False, title: str = "커리어 스튜디오") -> None:
     stream = sys.stderr if is_error else sys.stdout
     if stream is not None:
@@ -80,8 +175,7 @@ def _say(message: str, is_error: bool = False, gui: bool = False, title: str = "
     if gui and os.name == "nt" and not os.environ.get("JASO_NO_GUI"):
         try:
             import ctypes
-            flags = 0x10 if is_error else 0x40
-            ctypes.windll.user32.MessageBoxW(0, str(message), str(title), flags)
+            ctypes.windll.user32.MessageBoxW(0, str(message), str(title), _box_flags(is_error))
         except Exception:
             pass
 
@@ -125,21 +219,118 @@ def choose_port(start: int, host: str = "127.0.0.1", tries: int = PORT_TRIES, ex
     return None
 
 
-def find_running(root: pathlib.Path, S) -> tuple:
-    """이 자료 폴더로 떠 있는 커리어 스튜디오 서버를 찾는다(Mac · Windows 공통, ps 없이 HTTP 로 확인)."""
-    pf = S.pid_path(root)
+def _run_base(root: pathlib.Path) -> pathlib.Path:
+    """이 자료 폴더의 실행 잠금 자리. 동기화되는 자료 폴더가 아니라 이 컴퓨터의 설정 폴더에 둔다."""
+    key = hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf-8", "surrogatepass")).hexdigest()[:20]
+    return vault.config_dir() / "run" / key
+
+
+def _lock(root: pathlib.Path):
+    return osutil.try_lock(_run_base(root).with_suffix(".lock"))
+
+
+def _record(root: pathlib.Path, S):
     try:
-        words = pf.read_text(encoding="utf-8").split()
-        pid, port = int(words[0]), int(words[1])
+        words = S.pid_path(root).read_text(encoding="utf-8").split()
+        return int(words[0]), int(words[1])
     except (OSError, ValueError, IndexError):
         return None
-    if localweb.is_ours(port, S.SERVER_NAME, "/api/studio/health", pid=pid):
-        return (pid, port)
-    # 번호 파일이 예전 기록(죽은 서버)이면 조용히 치운다
+
+
+def _unresponsive(root: pathlib.Path, S):
+    """번호 파일의 프로세스가 살아 있고 실행기가 맞는데 답이 없는 서버. 잠금이 없던 옛 판도 잡는다."""
+    got = _record(root, S)
+    if got and osutil.is_pid_alive(got[0]) and "launch.py" in (osutil.pid_cmdline(got[0]) or ""):
+        return got
+    return None
+
+
+def _stop_file(root: pathlib.Path) -> pathlib.Path:
+    """끄라고 알리는 파일. 웹 페이지는 이 컴퓨터에 파일을 만들 수 없어 주소(API)를 새로 열지 않는다."""
+    return _run_base(root).with_suffix(".stop")
+
+
+def _ask_to_close(root: pathlib.Path, pid: int, port: int, S) -> bool:
+    """잠금을 쥔 서버(이 파일을 지켜보는 판)라면 스스로 닫으라고 알리고 끝나기를 기다린다."""
+    lock = _lock(root)
+    if lock is not None:
+        lock.release()      # 잠금을 안 쓰는 옛 판이다
+        return False
+    request = _stop_file(root)
     try:
-        pf.unlink()
+        request.write_text("stop", encoding="utf-8")
     except OSError:
-        pass
+        return False
+    answering = localweb.is_ours(port, S.SERVER_NAME, "/api/studio/health", pid=pid)
+    closed = osutil.wait_pid_exit(pid, GRACE_WAIT if answering else STOP_WAIT)
+    request.unlink(missing_ok=True)
+    return closed
+
+
+def _drain(srv, timeout: float = DRAIN_WAIT, ai_waiting=None) -> None:
+    """닫기 전에 처리 중인 요청 · 백업 · 저장이 끝나기를 기다린다. AI 의 답만 기다리는 요청은 끊어도 잃는 것이
+    없어 기다리지 않는다(ai_waiting: 지금 그렇게 멈춰 있는 스레드들)."""
+    deadline = time.monotonic() + timeout
+
+    def busy():
+        waiting = len(srv.request_threads & ai_waiting()) if ai_waiting else 0
+        return srv.update_requests > waiting
+
+    while busy() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    for lock in (srv.backup.lock, srv.db._lock):
+        if lock.acquire(timeout=max(0.1, deadline - time.monotonic())):
+            lock.release()
+
+
+def sweep_debris(trash: pathlib.Path, places, store) -> None:
+    """도중에 꺼져 남은 찌꺼기를 치운다. 이 프로그램이 만드는 이름만, 그리고 오래된 것만."""
+    found = list(pathlib.Path(trash).glob("*.part"))
+    for place in places:
+        found += (pathlib.Path(place) / "자소서 백업").glob("자소서-백업-*.zip.part")
+    if store is not None:
+        found += pathlib.Path(store).glob("tmp*")
+    for path in found:
+        try:
+            if time.time() - path.stat().st_mtime < DEBRIS_AGE:
+                continue
+            if path.is_dir():
+                osutil.rmtree(path)
+            else:
+                path.unlink()
+        except OSError:
+            pass
+
+
+def _sweep(srv, S, root: pathlib.Path) -> None:
+    import backup
+    from release import upgrade
+    places, store = [], None
+    if not S.is_practice(root):     # 백업 자리와 받은 판은 실제 자료로 열었을 때만
+        try:
+            places = backup.load_conf()["places"]
+        except backup.BackupError:
+            pass
+        base = upgrade.installation_base(ENGINE)
+        if upgrade.installed(base):
+            store = upgrade.store(base)
+    sweep_debris(srv.db.trash_dir, places, store)
+
+
+def find_running(root: pathlib.Path, S) -> tuple:
+    """이 자료 폴더로 떠 있는 커리어 스튜디오 서버를 찾는다(Mac · Windows 공통, ps 없이 HTTP 로 확인)."""
+    got = _record(root, S)
+    if got is None:
+        return None
+    pid, port = got
+    if localweb.is_ours(port, S.SERVER_NAME, "/api/studio/health", pid=pid):
+        return got
+    # 죽은 서버의 기록만 치운다. 살아 있는데 잠깐 답이 늦은 것을 지우면 다시는 찾지도 끄지도 못한다
+    if not osutil.is_pid_alive(pid):
+        try:
+            S.pid_path(root).unlink()
+        except OSError:
+            pass
     return None
 
 
@@ -164,23 +355,35 @@ def _terminate_pid(pid: int) -> None:
 
 
 def stop_running(root: pathlib.Path, S, gui: bool = False) -> int:
-    got = find_running(root, S)
+    got = find_running(root, S) or _unresponsive(root, S)
+    if got is None:
+        # 뜨는 중이면 번호가 적힐 때까지 기다렸다가 끈다
+        deadline = time.monotonic() + OPEN_WAIT
+        while got is None and time.monotonic() < deadline:
+            lock = _lock(root)
+            if lock is not None:
+                lock.release()
+                break
+            time.sleep(0.15)
+            got = find_running(root, S)
     pf = S.pid_path(root)
     if got is None:
         _say("지금 켜져 있는 커리어 스튜디오가 없어요.", is_error=False, gui=gui)
         return 0
-    pid, port = got
-    _terminate_pid(pid)
-    deadline = time.time() + STOP_WAIT
-    while time.time() < deadline:
-        if not localweb.is_ours(port, S.SERVER_NAME, "/api/studio/health", pid=pid):
-            break
-        time.sleep(0.15)
-    if os.name != "nt" and localweb.is_ours(port, S.SERVER_NAME, "/api/studio/health", pid=pid):
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except OSError:
-            pass
+    pid = got[0]
+    if not _ask_to_close(root, pid, got[1], S):
+        _terminate_pid(pid)
+    if not osutil.wait_pid_exit(pid, STOP_WAIT):
+        if os.name == "nt":
+            _terminate_pid(pid)
+        else:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        if not osutil.wait_pid_exit(pid, STOP_WAIT):
+            _say("커리어 스튜디오를 끄지 못했어요. 잠시 뒤 다시 눌러 주세요.", is_error=True, gui=gui)
+            return 1
     try:
         pf.unlink()
     except OSError:
@@ -204,7 +407,17 @@ def run_studio(args) -> int:
     log_file = _log_path()
 
     try:
-        root = resolve_root(args.root, S, create=True)
+        # 처음 열 때 자료 폴더를 둘이 함께 만들지 않게, 만드는 동안은 한 실행만 들어간다
+        deadline = time.monotonic() + OTHER_WAIT
+        start = osutil.try_lock(vault.config_dir() / "run" / "start.lock")
+        while start is None and time.monotonic() < deadline:
+            time.sleep(0.1)
+            start = osutil.try_lock(vault.config_dir() / "run" / "start.lock")
+        try:
+            root = resolve_root(args.root, S, create=True)
+        finally:
+            if start is not None:
+                start.release()
     except (vault.VaultError, OSError) as e:
         reason = getattr(e, "message", None) or str(e)
         msg = (
@@ -216,14 +429,45 @@ def run_studio(args) -> int:
         _say(msg, is_error=True, gui=gui)
         return 1
 
+    # 같은 자료 폴더에는 서버가 하나만 뜬다. 뜨는 중에 또 누르면 먼저 것을 기다렸다가 그 화면을 연다
+    lock = _lock(root)
     got = find_running(root, S)
+    deadline = time.monotonic() + OTHER_WAIT
+    while got is None and time.monotonic() < deadline and (lock is None or _unresponsive(root, S)):
+        time.sleep(0.2)
+        lock = lock or _lock(root)
+        got = find_running(root, S)
+    if got is None and (lock is None or _unresponsive(root, S)):
+        if lock is not None:
+            lock.release()
+        _say("커리어 스튜디오가 켜져 있는데 답이 없어요. '커리어 스튜디오 끄기'를 누른 뒤 다시 열어 주세요.\n자세한 기록: %s"
+             % log_file, is_error=True, gui=gui)
+        return 1
     if got is not None:
+        if lock is not None:
+            lock.release()
         url = "http://%s:%d/" % (S.HOST, got[1])
         _say("커리어 스튜디오가 이미 켜져 있어요. 브라우저로 바로 열게요: %s" % url, is_error=False, gui=False)
         if not args.no_open:
             if not open_browser(url):
                 _say("브라우저를 자동으로 열지 못했어요. 아래 주소를 브라우저에 붙여 넣어 주세요.\n%s" % url, is_error=False, gui=gui)
         return 0
+
+    try:
+        return _serve(args, S, root, lock)
+    finally:
+        lock.release()
+
+
+def _serve(args, S, root, lock) -> int:
+    """잠금을 쥔 채 서버를 띄운다."""
+    gui = bool(args.gui)
+    log_file = _log_path()
+
+    def fail(message, code=1):
+        lock.release()      # 안내 창이 떠 있는 동안 다른 누름이 기다리지 않게 먼저 푼다
+        _say(message, is_error=True, gui=gui)
+        return code
 
     raw_port = args.port or os.environ.get("JASO_PORT", "").strip()
     if raw_port:
@@ -232,8 +476,7 @@ def run_studio(args) -> int:
             if not (1 <= req_port <= 65535):
                 raise ValueError("out of range")
         except ValueError:
-            _say("포트 번호가 올바르지 않아요(%s). 1~65535 사이의 숫자를 적어 주세요." % raw_port, is_error=True, gui=gui)
-            return 2
+            return fail("포트 번호가 올바르지 않아요(%s). 1~65535 사이의 숫자를 적어 주세요." % raw_port, 2)
         port = choose_port(req_port, S.HOST, tries=1, explicit=True)
         if port is None:
             msg = (
@@ -241,8 +484,7 @@ def run_studio(args) -> int:
                 "그 프로그램을 끄거나 잠시 뒤 다시 열어 주세요.\n"
                 "자세한 기록: %s"
             ) % (req_port, log_file)
-            _say(msg, is_error=True, gui=gui)
-            return 1
+            return fail(msg)
     else:
         port = choose_port(S.PORT, S.HOST, tries=PORT_TRIES, explicit=False)
         if port is None:
@@ -251,28 +493,28 @@ def run_studio(args) -> int:
                 "안 쓰는 프로그램을 닫거나 컴퓨터를 다시 켠 뒤 시도해 주세요.\n"
                 "자세한 기록: %s"
             ) % (S.PORT, S.PORT + PORT_TRIES - 1, log_file)
-            _say(msg, is_error=True, gui=gui)
-            return 1
+            return fail(msg)
 
     try:
         srv = S.StudioV3Server(port=port, root=str(root), verbose=bool(args.verbose), practice=S.is_practice(root))
     except S.StorageError as e:
-        msg = (
-            "내 자료 폴더에 쓸 수 없어요.\n"
-            "자리: %s\n"
-            "폴더 권한이나 디스크 남은 공간을 확인해 주세요.\n"
-            "자세한 기록: %s"
-        ) % (e, log_file)
-        _say(msg, is_error=True, gui=gui)
-        return 1
+        if e.permission:
+            msg = (
+                "내 자료 폴더에 쓸 수 없어요.\n"
+                "자리: %s\n"
+                "폴더 권한이나 디스크 남은 공간을 확인해 주세요.\n"
+                "자세한 기록: %s"
+            ) % (e, log_file)
+        else:
+            msg = "%s\n자세한 기록: %s" % (e, log_file)
+        return fail(msg)
     except OSError as e:
         msg = (
             "포트 %d 을 쓸 수 없어 커리어 스튜디오를 열지 못했어요(%s).\n"
             "다른 프로그램을 끄거나 잠시 뒤 다시 열어 주세요.\n"
             "자세한 기록: %s"
         ) % (port, e.strerror or e, log_file)
-        _say(msg, is_error=True, gui=gui)
-        return 1
+        return fail(msg)
 
     pf = S.pid_path(root)
     try:
@@ -283,8 +525,7 @@ def run_studio(args) -> int:
             "내 자료 폴더에 실행 표시 파일을 쓰지 못했어요: %s (%s)\n"
             "자세한 기록: %s"
         ) % (pf, e.strerror or e, log_file)
-        _say(msg, is_error=True, gui=gui)
-        return 1
+        return fail(msg)
 
     url = "http://%s:%d/" % (S.HOST, port)
     srv.restart_allowed = srv.updates.enabled and not S.is_practice(root)
@@ -309,6 +550,18 @@ def run_studio(args) -> int:
             except (ValueError, OSError):
                 pass
 
+    request = _stop_file(root)
+    request.unlink(missing_ok=True)     # 지난번에 남은 것
+
+    def _watch_stop_request():
+        while not shutting_down.is_set():
+            if request.exists():
+                _trigger_shutdown()
+                return
+            time.sleep(0.25)
+    threading.Thread(target=_watch_stop_request, name="끄기 지켜보기", daemon=True).start()
+    threading.Thread(target=_sweep, args=(srv, S, root), name="찌꺼기 치우기", daemon=True).start()
+
     if not args.no_open:
         def _wait_and_open():
             deadline = time.time() + OPEN_WAIT
@@ -319,6 +572,19 @@ def run_studio(args) -> int:
                     return
                 time.sleep(0.15)
         threading.Thread(target=_wait_and_open, name="브라우저 열기", daemon=True).start()
+
+    if not S.is_practice(root):
+        def _prune_when_up():
+            deadline = time.time() + OPEN_WAIT
+            while not shutting_down.is_set() and time.time() < deadline:
+                if localweb.is_ours(port, S.SERVER_NAME, "/api/studio/health", pid=os.getpid()):
+                    from release import upgrade
+                    base = upgrade.installation_base(ENGINE)
+                    if upgrade.installed(base):
+                        upgrade.prune(base, ENGINE)
+                    return
+                time.sleep(0.2)
+        threading.Thread(target=_prune_when_up, name="옛 판 치우기", daemon=True).start()
 
     _say("커리어 스튜디오가 열렸어요: %s" % url, is_error=False, gui=False)
     _say("내 자료 폴더: %s" % root, is_error=False, gui=False)
@@ -331,7 +597,9 @@ def run_studio(args) -> int:
         pass
     finally:
         shutting_down.set()
+        S.v3_ai.RUNS.close()
         srv.server_close()
+        _drain(srv, ai_waiting=S.v3_ai.RUNS.waiting_threads)
         for sig, prev in prev_handlers.items():
             try:
                 signal.signal(sig, prev)
@@ -344,6 +612,7 @@ def run_studio(args) -> int:
         except (OSError, ValueError):
             pass
     if srv.restart_target:
+        lock.release()      # 다시 띄운 서버가 잠글 수 있게
         return _restart_installed(srv.updates.base, root, port, srv.restart_target, args, S)
     return 0
 
@@ -409,6 +678,9 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     try:
+        if not args.stop and not args.status and sys.stdout is not None:
+            # 막 푼 폴더의 첫 실행은 수십 초 걸리기도 한다. 말이 없으면 다시 누르게 된다
+            print("커리어 스튜디오를 여는 중이에요. 처음 열 때는 조금 걸릴 수 있어요.", flush=True)
         S = _studio_server()
         if args.stop:
             try:
@@ -436,23 +708,13 @@ def main(argv=None) -> int:
     except Exception as e:
         tb = traceback.format_exc()
         lp = _write_log("ERROR", tb)
-        if globals().get("_STUDIO_UPDATED") and not os.environ.get("JASO_STUDIO_RESTART_CHILD"):
-            _rollback_current()
+        if globals().get("_STUDIO_UPDATED") and not os.environ.get("JASO_STUDIO_RESTART_CHILD") \
+                and _step_back(ENGINE):
+            code = _reopen_previous()
+            if code is not None:
+                return code
         _say("커리어 스튜디오를 여는 중 예상치 못한 문제가 생겼어요: %s\n자세한 기록: %s" % (e, lp), is_error=True, gui=bool(args.gui))
         return 1
-
-
-def _rollback_current():
-    from release import upgrade
-    base = upgrade.installation_base(ENGINE)
-    if not upgrade.installed(base):
-        return
-    try:
-        meta = upgrade._pointer(base)
-        if meta and (upgrade.store(base) / meta["sha256"] / "engine").resolve() == ENGINE:
-            upgrade.rollback(base, meta["sha256"])
-    except (OSError, ValueError, RuntimeError):
-        pass
 
 
 if __name__ == "__main__":

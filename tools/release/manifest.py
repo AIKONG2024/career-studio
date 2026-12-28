@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """커리어 스튜디오 배포 묶음에 넣는 목록 · 빼는 목록 · 열기 파일 · 시작 안내의 하나뿐인 자리."""
 import html
+import pathlib
 
 # ---------------------------------------------------------------- 넣는 파일 목록 (한 곳에만 둔다)
 
@@ -16,6 +17,8 @@ ENGINE_INCLUDE_FILES = (
     "tools/release/launch.py",
     "tools/release/upgrade.py",
     "tools/release/channel/version.json",
+    "tools/release/ed25519.py",
+    "tools/release/signing.py",
     # 스튜디오 v3 가 부르는 공통 헬퍼 (v2 서버 · 화면 · Mac 앱 만들기 도구는 제외)
     "tools/studio/__init__.py",
     "tools/studio/ai_engine.py",
@@ -80,6 +83,10 @@ FORBIDDEN_PREFIXES = (
     "tools/release/build.py",
     "tools/release/pythons.py",
     "tools/release/manifest.py",
+    "tools/release/sign.py",
+    "tools/release/notes.py",
+    "tools/release/licenses.py",
+    "tools/release/licenses",
     "tools/release/tests",
     "tools/studio/server.py",
     "tools/studio/store.py",
@@ -117,6 +124,23 @@ FORBIDDEN_PREFIXES = (
 SKIP_NAMES = {".DS_Store", "__pycache__", ".git", "node_modules", "tests"}
 SKIP_SUFFIXES = (".pyc", ".pyo", ".meta.json")
 
+
+def skipped(relative) -> bool:
+    """넣는 폴더 안에서 빼는 이름인가. relative 는 그 폴더 기준의 경로다."""
+    relative = pathlib.PurePath(relative)
+    return any(part in SKIP_NAMES for part in relative.parts) or relative.name.endswith(SKIP_SUFFIXES)
+
+
+def dir_files(folder, exts=None) -> list:
+    """넣는 폴더의 파일(하위 폴더 포함). 설치 · 업데이트 묶음(build.py)과 공개 목록(publish.py)이 함께 쓴다.
+
+    한쪽만 따로 훑으면 새 하위 폴더가 한쪽에서 빠진다.
+    """
+    folder = pathlib.Path(folder)
+    return sorted(fp for fp in folder.rglob("*")
+                  if fp.is_file() and not skipped(fp.relative_to(folder))
+                  and (exts is None or fp.suffix.lower() in exts))
+
 BUNDLE_NAMES = {
     "mac": "커리어 스튜디오 (Mac)",
     "windows": "커리어 스튜디오 (Windows)",
@@ -126,7 +150,8 @@ MAC_OPEN_FILENAME = "커리어 스튜디오 열기.command"
 MAC_STOP_FILENAME = "커리어 스튜디오 끄기.command"
 WIN_OPEN_FILENAME = "커리어 스튜디오 열기.bat"
 WIN_STOP_FILENAME = "커리어 스튜디오 끄기.bat"
-GUIDE_FILENAME = "처음 읽어 주세요.html"
+# 앞의 숫자는 푼 폴더에서 '열기'보다 위에 보이게 하려는 것이다
+GUIDE_FILENAME = "1. 처음 읽어 주세요.html"
 MANIFEST_FILENAME = "묶음 정보.json"
 CORPUS_NOTICE_FILENAME = "개인 학습용 안내.txt"
 
@@ -136,7 +161,7 @@ CORPUS_NOTICE_TEXT = (
     "이 묶음에는 개인 학습을 돕기 위한 합격 자소서 정리 자료와 분석 결과, 참고서, 안내 문서가 함께 들어 있어요.\n\n"
     "- 이 자료는 받으신 분의 개인 학습과 자소서 작성 참고에만 사용해 주세요.\n"
     "- 다른 사람에게 다시 나누거나, 온라인(GitHub, 블로그, 커뮤니티, 클라우드 공개 링크 등)에 올리지 말아 주세요.\n"
-    "- 스튜디오 안의 문체 선별과 겹침 검사는 이 컴퓨터 안에서만 돌아가며, 합격 글 원문 문장을 외부 AI 로 보내지 않아요.\n"
+    "- 겹침 검사는 이 컴퓨터에서 해요. AI로 글을 쓸 때는 직접 고른 한 편의 개인정보를 가린 뒤 승인한 범위에서만 전달해요.\n"
 )
 
 
@@ -277,7 +302,14 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
     os_label = "Mac" if is_mac else "Windows"
     open_file = MAC_OPEN_FILENAME if is_mac else WIN_OPEN_FILENAME
     stop_file = MAC_STOP_FILENAME if is_mac else WIN_STOP_FILENAME
-    vault_path = "문서(Documents) &rsaquo; 자소서 금고" if is_mac else "문서(Documents) &rsaquo; 자소서 금고"
+    # Windows 는 사용자 폴더의 Documents 로 정해져 있다(tools/vault.py default_place). OneDrive 로 '문서'를 옮긴 PC 와 다르다
+    if is_mac:
+        vault_path = "문서(Documents) &rsaquo; 자소서 금고"
+        vault_note = "정확한 자리는 화면의 설정 &rsaquo; ‘내 자료 폴더’에서 보고 ‘폴더 열기’로 열 수 있어요."
+    else:
+        vault_path = "사용자 폴더(C:&#92;Users&#92;내 이름) &rsaquo; Documents &rsaquo; 자소서 금고"
+        vault_note = ("OneDrive 로 ‘문서’를 옮긴 PC 에서는 탐색기의 ‘문서’와 다른 곳이에요. "
+                      "화면의 설정 &rsaquo; ‘내 자료 폴더’에서 ‘폴더 열기’를 누르면 바로 열려요.")
     log_path = "~/.config/jaso/studio_launcher.log" if is_mac else "%APPDATA%\\jaso\\studio_launcher.log"
 
     if is_mac:
@@ -286,11 +318,33 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
             "<li>폴더 안의 <strong><code>%s</code></strong> 파일을 두 번 눌러요.</li>"
             "<li>잠시 뒤 브라우저에 커리어 스튜디오 화면이 자동으로 열려요. 이미 켜져 있으면 새 서버를 띄우지 않고 열려 있는 화면으로 바로 이동해요.</li>"
         ) % html.escape(open_file)
+        # 창의 글은 macOS 26.7.3 에서 공개 0.2.5 를 눌러 읽은 그대로다(.github/workflows/mac-first-open.yml).
+        # 그때 '열기' 파일 하나만 허락하면 안의 파이썬과 라이브러리는 다시 묻지 않았다.
+        # 시스템 설정의 말은 Apple 안내 support.apple.com/ko-kr/guide/mac-help/mh40616/mac,
+        # support.apple.com/ko-kr/102445 에서 가져왔다. 14 이하는 같은 안내의 14.0 판이다.
+        security_title = "처음 한 번은 Mac이 막아요"
         security_steps = (
-            "<p>macOS에서 개발자를 확인할 수 없다고 알리면 실행을 멈추고 파일을 보낸 사람과 출처를 먼저 확인해 주세요.</p>"
-            "<p><code>%s</code> 파일을 오른쪽 단추로 눌러 ‘정보 가져오기’에서 이름과 내려받은 위치를 확인할 수 있어요. "
-            "실행 파일은 다운로드 보안 표시를 지우지 않아요. 계속 차단되면 보낸 사람에게 문의해 주세요.</p>"
-        ) % html.escape(open_file)
+            "<p>이 프로그램은 Apple에 등록(공증)하지 않아서, 처음 두 번 누르면 Mac이 막아요. 아래처럼 <strong>한 번만</strong> 허락하면 "
+            "다음부터는 두 번 눌러 바로 열려요. <strong>보낸 사람과 내려받은 출처가 믿을 만할 때만</strong> 허락해 주세요. "
+            "공식 배포 페이지는 <a href=\"https://github.com/AIKONG2024/career-studio/releases\">github.com/AIKONG2024/career-studio/releases</a> 예요.</p>"
+            "<figure class=\"dialog\" aria-label=\"Mac의 경고 창. 완료를 누르고, 휴지통으로 이동은 누르지 않아요\">"
+            "<p><strong>'%(name)s'을(를) 열지 않음</strong></p>"
+            "<p>Apple은 '%(name)s'에 사용자의 Mac에 손상을 입히거나 사용자의 개인정보에 침입할 수 있는 악성 코드가 없음을 확인할 수 없습니다.</p>"
+            "<div class=\"buttons\"><span class=\"trash\">휴지통으로 이동<small>누르지 마세요</small></span>"
+            "<span class=\"done\">완료<small>이것을 눌러요</small></span></div>"
+            "</figure>"
+            "<ol>"
+            "<li>경고 창에서 <strong>‘완료’</strong>를 눌러요. 파란 <strong>‘휴지통으로 이동’</strong>을 누르면 파일이 지워져요. "
+            "이미 눌렀다면 <code>zip</code> 압축을 다시 풀어요.</li>"
+            "<li>왼쪽 위 Apple 메뉴 &rsaquo; <strong>시스템 설정 &rsaquo; 개인정보 보호 및 보안</strong>에서 아래 ‘보안’까지 내려가 "
+            "<strong>‘그래도 열기’</strong>를 눌러요. 이 단추는 열려고 한 때부터 약 1시간 동안만 보여요.</li>"
+            "<li>Mac 로그인 암호를 넣거나 Touch ID를 대요. 경고 창이 한 번 더 나오면 ‘열기’(또는 ‘그래도 열기’)를 눌러요.</li>"
+            "</ol>"
+            "<p>macOS 14와 그 이전이라면 <code>%(name)s</code> 파일을 Control 키를 누른 채 누르거나 오른쪽 단추로 눌러 "
+            "‘열기’를 고르고, 다시 ‘열기’를 눌러요.</p>"
+            "<p>‘끄기’ 파일도 처음 한 번은 똑같이 막혀요. 터미널 창을 닫아도 꺼지니 그렇게 하셔도 돼요. "
+            "이렇게 해도 열리지 않으면 보낸 사람에게 문의해 주세요.</p>"
+        ).replace("%(name)s", html.escape(open_file))
         stop_steps = (
             "<ul>"
             "<li>스튜디오를 켤 때 열린 터미널 창을 닫거나, 그 창에서 <code>Ctrl + C</code> 를 누르면 깔끔하게 꺼져요.</li>"
@@ -303,9 +357,30 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
             "<li>풀린 폴더 안의 <strong><code>%s</code></strong> 파일을 두 번 눌러요.</li>"
             "<li>검은 명령 창 없이 조용히 켜지고, 잠시 뒤 브라우저에 커리어 스튜디오 화면이 자동으로 열려요. 이미 켜져 있으면 열려 있는 화면을 바로 띄워요.</li>"
         ) % html.escape(open_file)
+        # Windows Server 2025 와 Windows 11(26200)에서 잰 것(.github/workflows/win-first-open.yml):
+        # ZIP 을 먼저 차단 해제하고 풀면 창 없이 열리고, 아니면 'Open File - Security Warning'(기본 단추 Cancel)이 뜬다.
+        # 한국어 Windows 의 창은 직접 보지 못해 '비슷한 글'이라고 적는다. 표시를 지우는 것은 사용자가 고른다.
+        security_title = "압축을 풀기 전에 한 번만"
         security_steps = (
-            "<p>Windows의 PC 보호 경고가 뜨면 ‘추가 정보’에서 프로그램 이름과 게시자를 확인해 주세요. "
-            "출처가 불분명하거나 계속 차단되면 실행하지 말고 파일을 보낸 사람에게 문의해 주세요.</p>"
+            "<p>인터넷에서 받은 파일이라 그냥 풀면 ‘열기’를 누를 때 Windows가 경고해요. "
+            "<strong>보낸 사람과 내려받은 출처가 믿을 만할 때만</strong> 아래처럼 허락해 주세요. 공식 배포 페이지는 "
+            "<a href=\"https://github.com/AIKONG2024/career-studio/releases\">github.com/AIKONG2024/career-studio/releases</a> 예요.</p>"
+            "<ol>"
+            "<li>내려받은 <code>zip</code> 파일을 <strong>오른쪽 단추</strong>로 눌러 <strong>‘속성’</strong>을 골라요.</li>"
+            "<li>맨 아래 <strong>‘차단 해제’</strong>에 체크하고 <strong>‘확인’</strong>을 눌러요. 그다음 압축을 풀면 경고 없이 열려요. 벌써 풀었다면 이렇게 한 뒤 새 폴더에 다시 풀어요.</li>"
+            "</ol>"
+            "<p>‘차단 해제’를 하지 않았거나 그 칸이 없으면 ‘열기’를 눌렀을 때 아래와 비슷한 글의 창이 떠요. <strong>‘실행’</strong>을 눌러요. "
+            "처음 골라져 있는 단추가 ‘취소’라서 Enter 키만 누르면 열리지 않아요. "
+            "창 아래의 체크(‘이 파일을 열기 전에 항상 확인’과 비슷한 글)를 풀고 ‘실행’을 누르면 다음부터 묻지 않아요. "
+            "‘끄기’ 파일도 처음 한 번은 물어요.</p>"
+            "<figure class=\"dialog\" aria-label=\"Windows의 경고 창. 실행을 누르고, 취소는 누르지 않아요\">"
+            "<p><strong>파일 열기 - 보안 경고</strong></p>"
+            "<p>게시자를 확인할 수 없습니다. 이 소프트웨어를 실행하시겠습니까?</p>"
+            "<div class=\"buttons\"><span class=\"done\">실행<small>이것을 눌러요</small></span>"
+            "<span class=\"other\">취소<small>처음 골라져 있어요</small></span></div>"
+            "</figure>"
+            "<p>파란 ‘Windows의 PC 보호’ 창이 뜨는 PC라면 ‘추가 정보’를 누른 뒤 ‘실행’을 눌러요. "
+            "이렇게 해도 열리지 않으면 보낸 사람에게 문의해 주세요.</p>"
         )
         stop_steps = (
             "<ul>"
@@ -326,11 +401,23 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
     else:
         corpus_banner = (
             '<section class="card muted-card">'
-            "<h2>합격 글 · 분석 자료에 대해</h2>"
-            "<p>이 기본 묶음에는 합격 글과 분석 자료가 들어 있지 않아요. "
-            "문체 예시를 따로 받으신 분은 도구 → 문체 고르기 → 문체 예시 받기에서 자료 비밀번호를 입력하고 다운로드를 누르세요. 자동으로 설치되어 바로 목록에 나타나요. 비밀번호와 자료는 개인 학습용으로만 사용하고 재배포하지 마세요.</p>"
+            "<h2>합격 자소서 받기 (선택)</h2>"
+            "<p>설치 파일에는 합격 글과 분석 자료가 없어요. 비밀번호가 없어도 내 경험과 서류를 작성할 수 있어요.</p>"
+            "<ol><li>스튜디오에서 <strong>참고 서재 → 비밀번호로 참고 글 받기</strong>를 누르세요.</li>"
+            "<li>자료를 공유한 분에게 따로 받은 <strong>자료실 비밀번호</strong>를 입력하고 <strong>다운로드</strong>를 누르세요. "
+            "Google이나 GitHub 계정 비밀번호를 입력하지 마세요.</li>"
+            "<li>자동 설치가 끝나면 참고 서재에서 바로 읽을 수 있어요. 파일을 옮기거나 다시 실행할 필요가 없어요.</li></ol>"
+            "<p>개인 학습용 자료예요. 자료와 비밀번호를 다른 사람에게 전달하지 마세요.</p>"
             "</section>"
         )
+
+    open_card = ("여는 법", "<ol>\n      %s\n    </ol>" % open_steps)
+    security_card = (security_title, security_steps)
+    # 둘 다 허락하는 일이 먼저다. Windows 의 '차단 해제'는 압축을 풀고 나면 늦다
+    first_cards = "\n\n  ".join(
+        '<section class="card">\n    <h2>%d. %s</h2>\n    %s\n  </section>' % (number, title, body)
+        for number, (title, body) in enumerate(
+            (security_card, open_card), 1))
 
     return """<!doctype html>
 <html lang="ko">
@@ -368,8 +455,15 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
     padding: 1px 6px; font-size: 0.92em;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  a { color: var(--accent); text-decoration: none; word-break: break-all; }
+  a { color: var(--accent); text-decoration: none; display: inline-block; max-width: 100%%; overflow-wrap: anywhere; }
   a:hover { text-decoration: underline; }
+  figure.dialog { max-width: 340px; margin: 12px 0; padding: 14px 18px; background: #f4f4f5; border: 1px solid #a1a1aa; border-radius: 14px; font-size: 14px; }
+  .buttons { display: flex; gap: 10px; }
+  .buttons span { flex: 1; text-align: center; border-radius: 8px; padding: 6px; font-weight: 700; }
+  .buttons small { display: block; font-size: 12px; font-weight: 400; }
+  .trash { background: #0a58ca; color: #fff; }
+  .done { background: #fff; border: 3px solid #b45309; }
+  .other { background: #fff; border: 1px solid #a1a1aa; }
 </style>
 </head>
 <body>
@@ -381,21 +475,22 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
 
   %(corpus_banner)s
 
+  %(first_cards)s
+
   <section class="card">
-    <h2>1. 여는 법</h2>
+    <h2>홈에서 지원 서류 만들기</h2>
     <ol>
-      %(open_steps)s
+      <li><strong>경험 기록</strong>에 기억나는 장면을 적어 보세요. 예를 들어 ‘고객에게 조금 더 기다려 달라고 답했는데, 확인해 보니 물건은 아직 창고에 있었다’처럼 짧아도 돼요.</li>
+      <li><strong>AI와 정리하기</strong>를 누르면 이어서 질문받을 수 있어요. 내가 쓴 메모는 그대로 남고 AI가 제안한 글은 검토하고 받은 뒤 저장돼요.</li>
+      <li><strong>공고 분석</strong>에서 주소나 공고 내용을 넣고 기업 분석을 시작하세요. 공고의 요건과 경험을 대조하고, 궁금한 점은 기업 분석 화면에서 물어보세요.</li>
+      <li><strong>서류 작성</strong>에서 필요한 서류와 경험을 고르세요. 자소서는 문항을 먼저 읽고 ‘먼저 짜기’로 쓸 방향을 정할 수 있어요.</li>
+      <li><strong>제출 준비</strong>에서 글자 수와 숫자를 살피고 파일을 받으세요. 이름을 빼는 경우에는 직접 쓴 문장과 이미지도 확인한 뒤 채용 사이트에서 직접 제출하세요.</li>
     </ol>
   </section>
 
   <section class="card">
-    <h2>2. 보안 경고가 뜰 때</h2>
-    %(security_steps)s
-  </section>
-
-  <section class="card">
     <h2>3. AI 를 함께 쓰려면</h2>
-    <p>AI 대화 · 기업 분석 · 자소서/이력서 초안 기능을 쓰려면 <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Antigravity</strong> 가운데 하나를 설치하고 로그인해 두어야 해요. 설치와 로그인 방법은 아래 공식 문서를 참고해 주세요.</p>
+    <p>AI 대화와 기업 분석, 서류 초안 기능을 쓰려면 <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Antigravity</strong> 가운데 하나를 설치하고 로그인해 두어야 해요. 설치와 로그인 방법은 아래 공식 문서를 참고해 주세요.</p>
     <ul>
       <li>Claude Code 공식 문서: <a href="https://code.claude.com" target="_blank" rel="noopener">https://code.claude.com</a></li>
       <li>Codex 공식 문서: <a href="https://developers.openai.com" target="_blank" rel="noopener">https://developers.openai.com</a> · <a href="https://github.com/openai/codex" target="_blank" rel="noopener">https://github.com/openai/codex</a></li>
@@ -415,7 +510,7 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
   <section class="card">
     <h2>4. 내 자료가 쌓이는 자리</h2>
     <ul>
-      <li>경험, 올린 파일, 기업 분석, 자소서 · 이력서 · 포트폴리오는 모두 <strong>%(vault_path)s</strong> 폴더에 저장돼요.</li>
+      <li>경험, 올린 파일, 기업 분석과 지원 서류(이력서, 자기소개서, 경력기술서, 프로젝트 정리, 포트폴리오)는 모두 <strong>%(vault_path)s</strong> 폴더에 저장돼요. %(vault_note)s</li>
       <li>내려받은 묶음 폴더(이 폴더)에는 아무 자료도 쓰지 않아요. 나중에 새 판을 받아 폴더를 바꿔도 내 자료는 그대로 남아요.</li>
     </ul>
   </section>
@@ -441,9 +536,9 @@ def render_getting_started_html(target: str, version: str, with_corpus: bool) ->
         "os": html.escape(os_label),
         "ver": html.escape(str(version)),
         "corpus_banner": corpus_banner,
-        "open_steps": open_steps,
-        "security_steps": security_steps,
+        "first_cards": first_cards,
         "vault_path": vault_path,
+        "vault_note": vault_note,
         "stop_steps": stop_steps,
         "log_path": html.escape(log_path),
     }

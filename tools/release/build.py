@@ -34,6 +34,7 @@ ROOT = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import licenses  # noqa: E402
 import manifest  # noqa: E402
 import pythons  # noqa: E402
 
@@ -42,6 +43,7 @@ WEB_DIST_DIR = WEB_DIR / "dist"
 WEB_SOURCE_ITEMS = (
     "src",
     "index.html",
+    "public",
     "package.json",
     "package-lock.json",
     "vite.config.ts",
@@ -187,13 +189,6 @@ def _is_forbidden(rel_posix: str) -> bool:
     return False
 
 
-def _should_skip_file(path: pathlib.Path) -> bool:
-    if any(part in manifest.SKIP_NAMES for part in path.parts):
-        return True
-    name = path.name
-    return any(name.endswith(suf) for suf in manifest.SKIP_SUFFIXES)
-
-
 def _copy_one(src: pathlib.Path, dst: pathlib.Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(str(src), str(dst))
@@ -219,18 +214,10 @@ def stage_engine(root: pathlib.Path, engine_dst: pathlib.Path, with_corpus: bool
         src_dir = root / rel_dir
         if not src_dir.is_dir():
             raise BuildError("묶음에 꼭 들어가야 하는 폴더가 없어요: %s" % rel_dir)
-        copied = 0
-        for fp in sorted(src_dir.rglob("*")):
-            if not fp.is_file():
-                continue
-            rel_sub = fp.relative_to(src_dir)
-            if _should_skip_file(rel_sub):
-                continue
-            if exts is not None and fp.suffix.lower() not in exts:
-                continue
-            _copy_one(fp, engine_dst / rel_dir / rel_sub)
-            copied += 1
-        if copied == 0:
+        files = manifest.dir_files(src_dir, exts)
+        for fp in files:
+            _copy_one(fp, engine_dst / rel_dir / fp.relative_to(src_dir))
+        if not files:
             raise BuildError("묶음 폴더가 비어 있어요: %s" % rel_dir)
 
     # 3) 설치본 표시 파일(installed.toml) — tools/vault.py 가 금고 모드로 인식하게 한다
@@ -247,15 +234,8 @@ def stage_engine(root: pathlib.Path, engine_dst: pathlib.Path, with_corpus: bool
             src_dir = corpus_root / rel_dir
             cnt = 0
             if src_dir.is_dir():
-                for fp in sorted(src_dir.rglob("*")):
-                    if not fp.is_file():
-                        continue
-                    rel_sub = fp.relative_to(src_dir)
-                    if _should_skip_file(rel_sub):
-                        continue
-                    if exts is not None and fp.suffix.lower() not in exts:
-                        continue
-                    _copy_one(fp, engine_dst / rel_dir / rel_sub)
+                for fp in manifest.dir_files(src_dir, exts):
+                    _copy_one(fp, engine_dst / rel_dir / fp.relative_to(src_dir))
                     cnt += 1
             corpus_counts[rel_dir] = cnt
             total_corpus_files += cnt
@@ -383,6 +363,12 @@ def make_zip(bundle_dir: pathlib.Path, zip_path: pathlib.Path) -> pathlib.Path:
         raise
 
 
+def write_lines(path, text, eol="\n", encoding="utf-8"):
+    """줄 끝을 정해서 쓴다. Path.write_text 의 newline 은 Python 3.10 부터라 쓰지 않는다"""
+    with open(path, "w", encoding=encoding, newline=eol) as f:
+        f.write(text)
+
+
 def build_target(
     target: str,
     out_dir: pathlib.Path,
@@ -412,6 +398,14 @@ def build_target(
 
     # 1) engine/ 채우기
     corpus_counts = stage_engine(root, bundle_dir / "engine", with_corpus=with_corpus, corpus_root=corpus_root)
+    # --version으로 만든 로컬 시험판도 실행 중 표시와 묶음 정보의 판이 같아야 한다.
+    # 설치할 사본만 바꾸고 배포 채널 원본과 이미 공개한 판은 그대로 둔다.
+    embedded = bundle_dir / "engine" / "tools" / "release" / "channel" / "version.json"
+    if embedded.is_file():
+        channel = json.loads(embedded.read_text(encoding="utf-8"))
+        if channel["version"] != version:
+            channel["version"] = version
+            embedded.write_text(json.dumps(channel, ensure_ascii=False) + "\n", encoding="utf-8")
 
     # 2) 내장 파이썬 풀기
     runtime_metas = []
@@ -425,8 +419,8 @@ def build_target(
     if target == "mac":
         open_p = bundle_dir / manifest.MAC_OPEN_FILENAME
         stop_p = bundle_dir / manifest.MAC_STOP_FILENAME
-        open_p.write_text(manifest.mac_open_script(), encoding="utf-8", newline="\n")
-        stop_p.write_text(manifest.mac_stop_script(), encoding="utf-8", newline="\n")
+        open_p.write_bytes(manifest.mac_open_script().encode("utf-8"))
+        stop_p.write_bytes(manifest.mac_stop_script().encode("utf-8"))
         os.chmod(open_p, 0o755)
         os.chmod(stop_p, 0o755)
     else:
@@ -435,18 +429,12 @@ def build_target(
         open_p.write_bytes(manifest.win_open_script().encode("utf-8"))
         stop_p.write_bytes(manifest.win_stop_script().encode("utf-8"))
 
-    (bundle_dir / manifest.GUIDE_FILENAME).write_text(
-        manifest.render_getting_started_html(target=target, version=version, with_corpus=with_corpus),
-        encoding="utf-8",
-        newline="\n",
-    )
-
+    eol = "\r\n" if target == "windows" else "\n"
+    write_lines(bundle_dir / manifest.GUIDE_FILENAME,
+                manifest.render_getting_started_html(target=target, version=version, with_corpus=with_corpus))
     if with_corpus:
-        (bundle_dir / manifest.CORPUS_NOTICE_FILENAME).write_text(
-            manifest.CORPUS_NOTICE_TEXT,
-            encoding="utf-8",
-            newline="\r\n" if target == "windows" else "\n",
-        )
+        write_lines(bundle_dir / manifest.CORPUS_NOTICE_FILENAME, manifest.CORPUS_NOTICE_TEXT, eol)
+    write_lines(bundle_dir / licenses.FILENAME, licenses.render(bundle_dir, root), eol, "utf-8-sig")
 
     # 4) 묶음 정보.json 기록
     entries, total_bytes = collect_bundle_inventory(bundle_dir)
@@ -505,6 +493,9 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     targets = ("mac", "windows") if args.target == "all" else (args.target,)
+    if os.name == "nt" and "mac" in targets:
+        print("멈춤: Mac 묶음은 Mac이나 Linux에서 만들어요. Windows에서 만들면 실행 권한이 빠져 열리지 않아요.", file=sys.stderr)
+        return 1
     out_dir = pathlib.Path(args.out).resolve()
     cache_dir = pathlib.Path(args.cache_dir).resolve()
     corpus_root = pathlib.Path(args.corpus_root).resolve() if args.corpus_root else ROOT

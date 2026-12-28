@@ -9,6 +9,7 @@ import re
 import shutil
 import stat
 import ssl
+import subprocess
 import sys
 import tempfile
 import threading
@@ -19,6 +20,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
+import osutil
 import vault
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -128,12 +130,26 @@ def _bytes(asset, limit):
         time.sleep(1)
 
 
+def _python_version(v):
+    if not isinstance(v, str) or not re.fullmatch(r"\d{1,2}(?:\.\d{1,3}){1,2}", v):
+        raise UpdateError("업데이트 정보가 올바르지 않아요.")
+    return tuple(map(int, v.split(".")))
+
+
+def _notes(value):
+    """'바뀐 것' 한두 줄. 바깥에서 온 글이라 한 줄로 접고, 글이 아니거나 길거나 보이지 않는 글자가 있으면 뺀다."""
+    text = " ".join(value.split()) if isinstance(value, str) else ""
+    return text if len(text) <= 200 and text.isprintable() else ""
+
+
 def _metadata(v):
     if not isinstance(v, dict) or v.get("repo") != REPO or v.get("format") != 1:
         raise UpdateError("업데이트 정보가 올바르지 않아요.")
     version(v.get("version"))
     if not re.fullmatch("[a-f0-9]{64}", str(v.get("sha256", ""))) or type(v.get("size")) is not int or not 0 < v["size"] <= LIMIT:
         raise UpdateError("파일 크기나 지문을 확인할 수 없어요.")
+    if "min_python" in v:
+        _python_version(v["min_python"])
     return v
 
 
@@ -163,6 +179,44 @@ def _unpack(blob, out, meta):
         raise UpdateError("프로그램 파일이 빠졌거나 판 번호가 맞지 않아요.")
 
 
+def _probe(engine):
+    """받은 새 판을 게시하기 전에 다른 프로세스에서 한 번 불러 본다. 지어낸 홈이라 내 자료에는 닿지 않는다."""
+    with tempfile.TemporaryDirectory(prefix="studio-probe-") as td:
+        env = dict(os.environ, HOME=td, USERPROFILE=td, APPDATA=td, LOCALAPPDATA=td, XDG_CONFIG_HOME=td,
+                   JASO_VAULT=str(Path(td) / "vault"), PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8",
+                   JASO_NO_GUI="1", JASO_NO_BROWSER="1")
+        env.pop("JASO_STUDIO_BASE", None)
+        try:
+            done = subprocess.run(
+                [sys.executable, "-X", "utf8", "-B", "-s", str(engine / "tools/release/launch.py"),
+                 "--status", "--root", str(Path(td) / "data")],
+                env=env, cwd=td, stdin=subprocess.DEVNULL, capture_output=True, timeout=120,
+                **osutil.no_window_kwargs())
+        except (OSError, subprocess.TimeoutExpired):
+            raise UpdateError("새 판을 시험해 보지 못했어요. 지금 판을 그대로 써요. 잠시 뒤 다시 받아 주세요.") from None
+    if done.returncode != 0:
+        print("[업데이트] 새 판 시험 실패: %s" % done.stderr.decode("utf-8", "replace")[-500:], file=sys.stderr)
+        raise UpdateError("새 판이 이 컴퓨터에서 실행되지 않아 받지 않았어요. 지금 판을 그대로 써요.")
+
+
+def prune(base, running):
+    """새 판이 잘 뜬 뒤, 지금 · 다음 · 이전 판이 아닌 받아 둔 판을 치운다. 자료는 건드리지 않는다."""
+    with LOCK:
+        folder = store(base)
+        keep = {running.parent.name}
+        keep.update(str(_read_json(folder, name).get("sha256")) for name in ("next.json", "previous.json"))
+        try:
+            entries = list(folder.iterdir())
+        except OSError:
+            return
+        for entry in entries:
+            if re.fullmatch("[a-f0-9]{64}", entry.name) and entry.name not in keep and entry.is_dir():
+                try:
+                    osutil.rmtree(entry)
+                except OSError:
+                    pass
+
+
 def _pointer(base):
     try:
         return _metadata(json.loads((store(base) / "next.json").read_text(encoding="utf-8")))
@@ -175,7 +229,7 @@ def _write_json(folder, name, data):
     with tempfile.NamedTemporaryFile("w", dir=folder, delete=False, encoding="utf-8") as f:
         json.dump(data, f)
     try:
-        os.replace(f.name, folder / name)
+        osutil.replace(f.name, folder / name)
     finally:
         Path(f.name).unlink(missing_ok=True)
 
@@ -271,10 +325,51 @@ def _checked_dir(base, meta):
     return engine
 
 
+def _adopt(base):
+    """프로그램 폴더를 옮기거나 이름을 바꿨을 때. 다른 경로에서 받아 둔 새 판을 이 경로의 것으로 가져온다.
+
+    DB 판을 올린 새 판을 쓰던 사람이 묶음의 옛 판으로 열면 자료를 열지 못한다.
+    """
+    own = store(base)
+    skip = _read_json(own, "failed.json").get("version")
+    try:
+        floor = version(channel(base))
+        if skip:
+            floor = max(floor, version(skip))
+        found = []
+        for other in own.parent.iterdir():
+            if other == own:
+                continue
+            try:
+                meta = _metadata(_read_json(other, "next.json"))
+                if version(meta["version"]) > floor and meta["version"] != _read_json(other, "failed.json").get("version"):
+                    found.append((version(meta["version"]), other, meta))
+            except (OSError, ValueError, TypeError):
+                pass
+        if not found:
+            return
+        _, other, meta = max(found, key=lambda f: f[0])
+        blob = (other / meta["sha256"] / "program.zip").read_bytes()
+        target = own / meta["sha256"]
+        own.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not target.exists():
+            with tempfile.TemporaryDirectory(dir=own) as td:
+                stage = Path(td) / "ready"
+                _unpack(blob, stage / "engine", meta)     # 지문과 내용을 받을 때처럼 다시 본다
+                (stage / "program.zip").write_bytes(blob)
+                osutil.rename(stage, target)
+        _checked_dir(base, meta)
+        _write_json(own, "next.json", meta)
+    except (OSError, ValueError, TypeError, RuntimeError, zipfile.BadZipFile):
+        pass
+
+
 def active_engine(base):
     """다음 실행에서만 새 코드를 읽고, 손상됐으면 원래 실행기로 돌아간다."""
     if not installed(base):
         return base
+    if not (store(base) / "next.json").exists():
+        _adopt(base)
     meta = _pointer(base)
     try:
         if not meta or version(meta["version"]) <= version(channel(base)):
@@ -325,7 +420,12 @@ def request(action, expected=None, root=ROOT, base=None, practice=False):
         result["latest"] = ver
         if version(ver) <= version(result.get("pending", current)):
             return result
+        if "min_python" in meta and sys.version_info[:3] < _python_version(meta["min_python"]):
+            raise UpdateError("새 판(%s)은 앱 안에서 받을 수 없어요. 배포 페이지에서 새 설치 파일을 받아 주세요. "
+                              "내 자료는 그대로예요." % ver)
         if action == "check":
+            if _notes(meta.get("notes")):
+                result["notes"] = _notes(meta["notes"])
             return dict(result, available=True, digest=meta["sha256"])
         if expected != meta["sha256"]:
             raise UpdateError("확인한 뒤 새 판이 올라왔어요. 다시 확인해 주세요.")
@@ -343,6 +443,7 @@ def request(action, expected=None, root=ROOT, base=None, practice=False):
                 except (SyntaxError, ValueError):
                     raise UpdateError("새 판의 프로그램을 읽을 수 없어요.") from None
             (stage / "program.zip").write_bytes(blob)
+            _probe(stage / "engine")
             if target.exists():
                 try:
                     _checked_dir(base, meta)
@@ -350,9 +451,9 @@ def request(action, expected=None, root=ROOT, base=None, practice=False):
                     # 같은 지문의 손상된 대기 폴더만 교체한다. 실행 중인 엔진은 건드리지 않는다.
                     if root.resolve() == (target / "engine").resolve():
                         raise UpdateError("실행 중인 판을 다시 준비할 수 없어요.")
-                    shutil.rmtree(target)
+                    osutil.rmtree(target)
             if not target.exists():
-                stage.rename(target)
+                osutil.rename(stage, target)
         _checked_dir(base, meta)
         _publish(base, meta, root)
         return dict(result, pending=ver, pending_digest=meta["sha256"])
@@ -386,6 +487,8 @@ class UpdateState:
             if version(cached["latest"]) > version(self.info.get("pending", self.info["version"])):
                 if re.fullmatch("[a-f0-9]{64}", str(cached.get("digest", ""))):
                     self.info.update(latest=cached["latest"], available=True, digest=cached["digest"])
+                    if _notes(cached.get("notes")):
+                        self.info["notes"] = _notes(cached["notes"])
             else:
                 self.info["latest"] = cached["latest"]
         except ValueError:

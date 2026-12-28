@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools/release"))
 import build  # noqa: E402
+import notes  # noqa: E402
 import upgrade  # noqa: E402
 
 
@@ -30,8 +31,15 @@ def make_update(out, root=ROOT):
         blob = package.read_bytes()
         metadata = dict(format=1, repo=upgrade.REPO, version=ver, size=len(blob),
                         sha256=hashlib.sha256(blob).hexdigest())
+        # 엔진만 바뀌고 파이썬은 설치 파일의 것을 계속 쓴다. 더 새 파이썬이 필요한 판은 판 정보 파일에 적는다
+        need = json.loads((engine / upgrade.CHANNEL).read_text(encoding="utf-8")).get("min_python")
+        if need:
+            metadata["min_python"] = need
+        short = notes.short(ver, root)     # 그 판의 절이 없으면 여기서 멈춘다
+        if short:
+            metadata["notes"] = short
         upgrade._unpack(blob, Path(td) / "verified", upgrade._metadata(metadata))
-        (out / "studio.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+        (out / "studio.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return metadata
 
 

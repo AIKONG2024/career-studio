@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """묶음에 함께 넣는 고정 판 내장 파이썬 내려받기 · SHA-256 검증 · 풀기.
 
-- Mac (Apple 실리콘 · 인텔): Astral python-build-standalone (CPython 3.12.16+20261215, install_only)
+- Mac (Apple 실리콘 · 인텔): Astral python-build-standalone (CPython 3.14.11+20261215, install_only)
   공식 지문 출처: https://github.com/astral-sh/python-build-standalone/releases/download/20261215/SHA256SUMS
-- Windows (64비트 · ARM64): python.org Windows embeddable package (CPython 3.12.10)
-  공식 지문 출처: https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-{amd64,arm64}.zip.{spdx.json,sigstore}
+- Windows (64비트 · ARM64): python.org Windows embeddable package (CPython 3.14.11)
+  공식 지문 출처: https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-{amd64,arm64}.zip.{spdx.json,sigstore}
 
 받은 파일은 저장소 안의 .release-cache/ 에 두고(git 에 넣지 않음), 이미 받은 파일도 매번 SHA-256 지문을 맞춰 본다.
 """
@@ -24,44 +24,44 @@ RUNTIMES = {
         "os": "mac",
         "arch": "arm64",
         "dir_name": "python-arm64",
-        "version": "3.12.16",
+        "version": "3.14.11",
         "release": "20261215",
-        "filename": "cpython-3.12.16+20261215-aarch64-apple-darwin-install_only.tar.gz",
-        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only.tar.gz",
-        "sha256": "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4",
+        "filename": "cpython-3.14.11+20261215-aarch64-apple-darwin-install_only.tar.gz",
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-aarch64-apple-darwin-install_only.tar.gz",
+        "sha256": "1484d8e95022ead98930a7adb668a33f318c23e99ac148b416d8b9c31f37fcd9",
         "format": "tar.gz",
     },
     "mac-x86_64": {
         "os": "mac",
         "arch": "x86_64",
         "dir_name": "python-x86_64",
-        "version": "3.12.16",
+        "version": "3.14.11",
         "release": "20261215",
-        "filename": "cpython-3.12.16+20261215-x86_64-apple-darwin-install_only.tar.gz",
-        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-apple-darwin-install_only.tar.gz",
-        "sha256": "b97d29d167d50b9e266b853edfcf8a2ff7923fb063cdf72c7e8f62e4ea9fc2f6",
+        "filename": "cpython-3.14.11+20261215-x86_64-apple-darwin-install_only.tar.gz",
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-x86_64-apple-darwin-install_only.tar.gz",
+        "sha256": "addf05290dabf0e21a07d7e623529e5beda6df65d1e7b8d3118a04e5862be4c4",
         "format": "tar.gz",
     },
     "win-amd64": {
         "os": "windows",
         "arch": "amd64",
         "dir_name": "python-amd64",
-        "version": "3.12.10",
+        "version": "3.14.11",
         "release": "python.org",
-        "filename": "python-3.12.10-embed-amd64.zip",
-        "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip",
-        "sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+        "filename": "python-3.14.11-embed-amd64.zip",
+        "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+        "sha256": "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
         "format": "zip",
     },
     "win-arm64": {
         "os": "windows",
         "arch": "arm64",
         "dir_name": "python-arm64",
-        "version": "3.12.10",
+        "version": "3.14.11",
         "release": "python.org",
-        "filename": "python-3.12.10-embed-arm64.zip",
-        "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-arm64.zip",
-        "sha256": "3065efc3d382d1cda66757ac71ade11904fa6e350f5a97eb74811acd71ba5532",
+        "filename": "python-3.14.11-embed-arm64.zip",
+        "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-arm64.zip",
+        "sha256": "e3468b4af2bec7dd6390a271f347213b1a18658b0bf33a9d2b73554a2fba536e",
         "format": "zip",
     },
 }
