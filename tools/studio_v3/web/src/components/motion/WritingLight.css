@@ -1,0 +1,430 @@
+/* 집필 중 카드: 두꺼운 유리 한 장과, 그 안쪽에서 번지는 다섯 겹 프리즘 빛 */
+.ink-stage, .ink-island {
+  --stage-bg: var(--surface);
+  --stage-canvas: var(--canvas);
+  --stage-recess: var(--deep-bg);
+  --stage-text: var(--ink);
+  --stage-soft: var(--mute);
+  --stage-faint: var(--faint);
+  --stage-rule: var(--hairline);
+  --stage-rim: var(--rule-strong);
+  --stage-accent: var(--accent);
+  --stage-accent-soft: var(--accent-soft);
+  --stage-ok: var(--ok);
+  --stage-ok-soft: var(--ok-soft);
+  --stage-ease: var(--ease-out-quint, var(--ease, cubic-bezier(0.23, 1, 0.32, 1)));
+  --stage-spring: var(--ease-spring, cubic-bezier(0.23, 1, 0.32, 1));
+  font-family: var(--font-ui, "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif);
+  color: var(--stage-text);
+  letter-spacing: -0.012em;
+}
+
+.ink-stage {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  height: fit-content;
+  max-height: calc(100dvh - 40px);
+  padding: 0;
+  isolation: isolate;
+  border-radius: var(--r-frame);
+  overflow: hidden;
+  /* 재질은 studio.css 의 떠 있는 판이 준다. 아래 그림자는 그 파일이 없을 때의 값이다 */
+  box-shadow: var(--shadow-float);
+}
+
+.ink-stage::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: var(--scrim-filter);
+  backdrop-filter: var(--scrim-filter);
+}
+
+/* 다섯 겹 프리즘 빛. 카드가 넘치는 것을 잘라 안쪽으로만 번진다. 작은 알약은 studio.css 의 .prism-halo 를 쓴다 */
+.ink-snake {
+  position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+  filter: blur(6px);
+}
+.ink-snake rect { fill: none; stroke-linecap: round; rx: var(--r-frame); stroke-dashoffset: calc(var(--base) + var(--snake)); }
+.ink-stage::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.ink-stage[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 상단 프리즘 시머 바 */
+.ink-shimmer-track {
+  position: relative;
+  width: 100%;
+  height: 2.5px;
+  background: var(--stage-rule);
+  overflow: hidden;
+  flex: none;
+}
+.ink-shimmer-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg, transparent, var(--prism-1) 24%, var(--prism-2) 54%, var(--prism-3) 80%, transparent);
+}
+
+/* 뒤에 깔리는 리본 그림 */
+.ink-stage-scene {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.42;
+}
+:root:is([data-theme="dark"], [data-theme="tomoshibi"]) .ink-stage-scene {
+  opacity: 0.34;
+}
+.ink-stage-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 헤더 */
+.ink-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 12px 24px;
+  border-bottom: 1px solid var(--stage-rule);
+}
+.ink-stage-subject {
+  font-size: 0.8125rem;
+  font-weight: 620;
+  color: var(--stage-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ink-stage-ghost, .ink-stage-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid var(--stage-rim);
+  border-radius: var(--r-control);
+  background: var(--stage-bg);
+  color: var(--stage-text);
+  font: 620 0.8125rem/1.4 var(--font-ui);
+  cursor: pointer;
+  transition: background var(--speed-highlight-out, 150ms) var(--stage-ease),
+    border-color var(--speed-highlight-out, 150ms) var(--stage-ease),
+    color var(--speed-highlight-out, 150ms) var(--stage-ease),
+    transform var(--spring-move-fast);
+}
+.ink-stage-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--stage-soft);
+}
+.ink-stage-ghost:hover:not(:disabled) {
+  background: var(--stage-recess);
+  color: var(--stage-text);
+  transition-duration: var(--speed-highlight-in, 0ms);
+}
+.ink-stage-stop:hover:not(:disabled) {
+  background: var(--stage-accent-soft);
+  border-color: color-mix(in srgb, var(--stage-accent) 42%, transparent);
+  color: var(--stage-accent);
+  transition-duration: var(--speed-highlight-in, 0ms);
+}
+.ink-stage-ghost:active:not(:disabled),
+.ink-stage-stop:active:not(:disabled) {
+  transform: scale(0.975);
+  transition-duration: 100ms;
+}
+.ink-stage-ghost:disabled,
+.ink-stage-stop:disabled {
+  background: var(--stage-recess);
+  border-color: var(--stage-rule);
+  color: var(--stage-faint);
+  cursor: default;
+}
+.ink-stage button:focus-visible, .ink-island button:focus-visible {
+  outline: 2px solid var(--stage-accent);
+  outline-offset: 2px;
+}
+
+/* 본문 + 3단계 안무 스트립 */
+.ink-stage-body {
+  padding: 26px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ink-stage-title {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.025em;
+  color: var(--stage-text);
+  word-break: keep-all;
+}
+.ink-stage-status {
+  margin: 0;
+  font-size: 0.90625rem;
+  line-height: 1.64;
+  color: var(--stage-soft);
+  word-break: keep-all;
+}
+
+.ink-steps {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  list-style: none;
+  border: 1px solid var(--stage-rule);
+  border-radius: var(--r-tile);
+  background: var(--fill-1);
+}
+.ink-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  color: var(--stage-faint);
+  transition: color 240ms var(--stage-spring);
+}
+.ink-step.is-active {
+  color: var(--stage-text);
+  font-weight: 660;
+}
+.ink-step.is-done {
+  color: var(--stage-soft);
+  font-weight: 560;
+}
+.ink-step-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid var(--stage-rim);
+  background: var(--stage-bg);
+  flex: none;
+  transition: border-color 240ms var(--stage-spring), background 240ms var(--stage-spring), color 240ms var(--stage-spring);
+}
+.ink-step-mark i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--stage-faint);
+}
+.ink-step.is-active .ink-step-mark {
+  border-color: transparent;
+  background: transparent;
+}
+.ink-step.is-done .ink-step-mark {
+  border-color: transparent;
+  background: var(--stage-ok-soft);
+  color: var(--stage-ok);
+}
+
+/* 수집 중 발견한 실시간 출처 피드 */
+.ink-found {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--stage-rule);
+  border-radius: var(--r-tile);
+  background: var(--fill-1);
+}
+.ink-found-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78125rem;
+  font-weight: 640;
+  color: var(--stage-soft);
+}
+.ink-found-head em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--stage-accent);
+}
+.ink-found-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ink-found-list li {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--stage-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ink-stage-hint {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--stage-soft);
+  word-break: keep-all;
+}
+
+/* 푸터 */
+.ink-stage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 14px 24px;
+  border-top: 1px solid var(--stage-rule);
+  background: var(--fill-1);
+}
+.ink-stage-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ink-stage-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--stage-accent);
+  flex: none;
+}
+.ink-stage time, .ink-island time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+  font-weight: 640;
+  color: var(--stage-soft);
+}
+
+/* 최소화 플로팅 알약 */
+.ink-island {
+  position: fixed;
+  z-index: 69;
+  bottom: calc(var(--dock-h, 0px) + 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 5px 4px 7px;
+  border-radius: var(--r-pill, 999px);
+  white-space: nowrap;
+  max-width: calc(100vw - 16px);
+}
+.ink-island-main, .ink-island-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 34px;
+  border: 0;
+  border-radius: var(--r-pill, 999px);
+  background: transparent;
+  color: var(--stage-text);
+  font: 620 0.8125rem/1.4 var(--font-ui);
+  cursor: pointer;
+  transition: background var(--speed-highlight-out, 150ms) var(--stage-ease),
+    color var(--speed-highlight-out, 150ms) var(--stage-ease),
+    transform var(--spring-move-fast);
+}
+.ink-island-main { padding: 5px 11px; }
+.ink-island-main:hover { background: var(--stage-recess); transition-duration: var(--speed-highlight-in, 0ms); }
+.ink-island-stop {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: var(--stage-recess);
+  color: var(--stage-text);
+}
+.ink-island-stop:hover:not(:disabled) {
+  background: var(--stage-accent-soft);
+  color: var(--stage-accent);
+  transition-duration: var(--speed-highlight-in, 0ms);
+}
+.ink-island-stop:disabled {
+  background: var(--stage-recess);
+  color: var(--stage-faint);
+  cursor: default;
+}
+.ink-island-main:active, .ink-island-stop:active:not(:disabled) { transform: scale(0.975); }
+.ink-island-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+
+@media (max-width: 520px) {
+  .ink-stage {
+    width: calc(100vw - 24px);
+  }
+  .ink-stage-head { padding: 13px 14px 10px 16px; }
+  .ink-stage-body { padding: 18px 16px 18px; }
+  .ink-stage-foot { padding: 10px 14px 12px 16px; }
+  .ink-island { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 375px) {
+  .ink-island-label { max-width: 120px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ink-snake rect { animation: snake 2s var(--ease-slide) infinite; }
+  .ink-stage[open] { animation: ink-card-open 280ms var(--ease-standard); }
+  .ink-shimmer-bar { animation: ink-shimmer 2.4s var(--stage-ease) infinite; }
+  .ink-stage-pulse { animation: ink-dot-breathe 1.8s ease-in-out infinite; }
+  @keyframes ink-card-open {
+    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes ink-shimmer {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(350%); }
+  }
+  @keyframes ink-dot-breathe {
+    0%, 100% { opacity: 0.45; transform: scale(0.88); }
+    50% { opacity: 1; transform: scale(1.12); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-stage, .ink-stage *, .ink-island, .ink-island * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ink-shimmer-bar {
+    width: 100%;
+    opacity: 0.35;
+  }
+}

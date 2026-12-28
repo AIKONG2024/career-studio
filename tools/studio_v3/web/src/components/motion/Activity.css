@@ -1,0 +1,92 @@
+/* 읽기·불러오기·생성·저장에 공통으로 쓰는 렌즈. 회전은 테두리에만 한정한다. */
+.studio-activity {
+  --activity-size: 1.22em;
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  max-width: 100%;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  pointer-events: none;
+}
+.studio-activity--icon,
+.studio-activity--button {
+  --activity-size: 1.07em;
+  flex-shrink: 0;
+}
+.studio-activity--panel {
+  --activity-size: 22px;
+  margin: 4px auto;
+  padding: 9px 15px 9px 12px;
+  gap: 9px;
+  width: fit-content;
+  display: flex;
+  box-sizing: border-box;
+  border-radius: 22px;
+  color: var(--ink);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--prism-1) 8%, transparent), transparent 45%,
+    color-mix(in srgb, var(--prism-3) 6%, transparent)), color-mix(in srgb, var(--surface) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--prism-2) 23%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 3px 14px rgb(21 34 87 / .07);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.45;
+  text-align: start;
+}
+.studio-activity__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.studio-activity__amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.studio-activity > .studio-activity__lens {
+  display: inline-block;
+  position: relative;
+  flex: none;
+  width: var(--activity-size);
+  height: var(--activity-size);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 36% 14%, rgb(255 255 255 / .7), transparent 28%),
+    color-mix(in srgb, var(--prism-2) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+.studio-activity__lens::before,
+.studio-activity__lens::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+}
+.studio-activity__lens::before {
+  inset: 0;
+  background: conic-gradient(from 20deg, transparent, var(--prism-1) 25%, var(--prism-2) 54%, var(--prism-3) 80%, transparent 94%);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), black calc(100% - 1.5px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), black calc(100% - 1.5px));
+  animation: studio-lens-turn 1.2s linear infinite;
+}
+.studio-activity__lens::after {
+  inset: 23%;
+  background: color-mix(in srgb, var(--prism-2) 70%, currentColor);
+  clip-path: polygon(50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0 50%, 34% 34%);
+}
+.studio-activity--button .studio-activity__lens::after,
+.studio-activity--icon .studio-activity__lens::after { background: currentColor; }
+@keyframes studio-lens-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .studio-activity__lens::before { animation: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .studio-activity--panel { background: var(--surface); border-color: currentColor; }
+}
+@media (forced-colors: active) {
+  .studio-activity--panel { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .studio-activity__lens::before { border: 2px solid currentColor; border-top-color: transparent; mask: none; }
+  .studio-activity__lens::after { background: currentColor; }
+}
