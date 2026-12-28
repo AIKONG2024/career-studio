@@ -10,6 +10,7 @@
 2. 회사명·직무 뒤바뀜 자동 감지/교정 + 포털명·브레드크럼 노이즈('공고(상세페이지)', 'SK Careers', '채용공고' 등) 원천 차단.
 3. 신뢰도(high | medium | low)를 함께 반환해, 애매한 링크만 서버에서 초경량 AI 보조 판독 또는 사용자 확인 창으로 넘긴다.
 """
+import datetime
 import re
 import urllib.parse
 
@@ -147,8 +148,115 @@ NAV_OR_META_LINE_RE = re.compile(
 )
 
 
+# 마감일: 틀린 값보다 빈 값. 마감이라고 적힌 자리의 날짜만 읽는다
+_DATE = r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})(?!\d)\s*일?"
+_TIME = r"(?:\s*\([월화수목금토일]\))?,?(\s*\d{1,2}\s*[:시]\s*(?:\d{2}분?)?)?"
+_MARK = r"(?:마감\s*(?:일시|일자|일|기한)|(?:접수|지원|모집)\s*마감(?:\s*(?:일시|일자|일|기한))?|End\s*Date|Application\s*Deadline|Closing\s*Date)"
+_DEADLINE_AFTER_LABEL = re.compile(_MARK + r"\s*[:：]?\s*~?\s*" + _DATE, re.I)
+_DEADLINE_RANGE = re.compile(_DATE + _TIME + r"\s*(?:부터\s*)?~\s*" + _DATE + _TIME)
+_DEADLINE_DATE_THEN_MARK = re.compile(_DATE + _TIME + r"\s*(?:까지)?[ \t]*(?:접수[ \t]*)?마감")
+_DEADLINE_UNTIL = re.compile(r"(?:접수|모집|지원)[^\n~]{0,12}~\s*" + _DATE)
+_APPLY_WORDS = re.compile(r"접수|모집\s*기간|지원\s*기간|공고\s*기간|서류")
+_NOT_APPLY_WORDS = re.compile(r"면접|근무|교육|입사|발표|계약")
+_ALWAYS_OPEN = re.compile(
+    r"(?:%s\s*[:：]?\s*(?:상시(?:\s*채용)?|수시\s*채용|채용\s*시))|"
+    r"(?:^[ \t]*[*※·•\-]?[ \t]*(?:상시\s*채용|채용\s*시\s*마감)[ \t]*$)" % _MARK, re.I | re.M)
+
+
+def _iso_date(y, mo, d) -> str:
+    try:
+        return datetime.date(int(y), int(mo), int(d)).isoformat()
+    except ValueError:
+        return ""
+
+
+# 마감일 칸 하나가 통째로 날짜인 모양. 본문에서 찾는 것과 달리 앞뒤에 다른 글이 있으면 읽지 않는다
+_DEADLINE_FIELD = re.compile(
+    r"~?\s*(?:(20\d{2})\s*[.\-/년]\s*)?(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*[.일]?\s*(?:\([월화수목금토일]\))?,?\s*"
+    r"(?:(\d{1,2})\s*(?::\s*(\d{2})|시(?:\s*(\d{1,2})분)?))?\s*(?:까지|마감)?")
+
+
+def normalize_deadline(value: str, today: datetime.date) -> str:
+    """흔한 날짜 표기를 'YYYY-MM-DD'(시각이 있으면 뒤에 'HH:MM')로. 해가 없으면 today 부터 가장 가까운 앞날.
+    읽지 못하는 글('상시채용', '채용 시 마감' 등)은 그대로 돌려준다."""
+    m = _DEADLINE_FIELD.fullmatch(str(value or "").strip())
+    if not m:
+        return value
+    year, mo, d, hour, mi, mi2 = m.groups()
+    day = ""
+    if year:
+        day = _iso_date(year, mo, d)
+    else:
+        for y in range(today.year, today.year + 9):      # 2월 29일은 몇 해 뒤일 수 있다
+            day = _iso_date(y, mo, d)
+            if day and day >= today.isoformat():
+                break
+    if not day:
+        return value
+    if hour is None:
+        return day
+    h, mi = int(hour), int(mi or mi2 or 0)
+    if (h, mi) == (24, 0):
+        h, mi = 23, 59
+    return "%s %02d:%02d" % (day, h, mi) if h < 24 and mi < 60 else value
+
+
+def _with_time(day: str, text: str) -> str:
+    """본문에서 그 날짜 옆에 적힌 시각이 있으면 붙인다(지금까지 'YYYY-MM-DD HH:MM' 으로 담아 왔다). 여럿이면 뒤의 것이 끝 시각이다."""
+    out = day
+    for m in re.finditer(_DATE + r"(?:\s*\([월화수목금토일]\))?,?\s*(\d{1,2})\s*(?::|시)\s*(\d{2})(?!\d)", text):
+        if _iso_date(*m.group(1, 2, 3)) == day and int(m.group(4)) < 24 and int(m.group(5)) < 60:
+            out = "%s %02d:%02d" % (day, int(m.group(4)), int(m.group(5)))
+    return out
+
+
+def find_posting_deadline(text: str, title: str = "", description: str = "") -> str:
+    """메타 설명의 '마감일 : 날짜' → 본문에서 마감이라고 적힌 자리(가장 앞의 것) → 상시채용. 못 찾으면 빈 값."""
+    m = re.search(r"마감일?\s*[:：]\s*" + _DATE, description or "")
+    if m and _iso_date(*m.groups()):
+        return _iso_date(*m.groups())
+    found = []   # (본문에서의 자리, 날짜)
+    for rx in (_DEADLINE_AFTER_LABEL, _DEADLINE_UNTIL):
+        for m in rx.finditer(text):
+            found.append((m.start(), _iso_date(*m.groups()[-3:])))
+    for m in _DEADLINE_RANGE.finditer(text):
+        g = m.groups()
+        start, end = _iso_date(*g[0:3]), _iso_date(*g[4:7])
+        before = text[max(0, m.start() - 40):m.start()]
+        line = before.rsplit("\n", 1)[-1]
+        # 끝이 앞서면 오타이고, 접수 말고 면접 · 근무 기간의 '~' 는 마감이 아니다
+        if start and end >= start and not _NOT_APPLY_WORDS.search(line) and (_APPLY_WORDS.search(before) or (g[3] and g[7])):
+            found.append((m.start(), end))
+    for m in _DEADLINE_DATE_THEN_MARK.finditer(text):
+        line = text[text.rfind("\n", 0, m.start()) + 1:m.end()]
+        if (re.search(r"서류|접수|지원|모집", line) or "까지" in m.group(0)) and not re.search(r"면접|발표", line):
+            found.append((m.start(), _iso_date(*m.group(1, 2, 3))))
+    dated = sorted(x for x in found if x[1])
+    if dated:
+        return dated[0][1]
+    if _ALWAYS_OPEN.search(text) or re.search(r"상시\s*채용|채용\s*시\s*마감", title or ""):
+        return "상시채용"
+    return ""
+
+
 def _norm_plain(s: str) -> str:
     return re.sub(r"[\s\(\)\[\]·\-_/,.㈜]+", "", (s or "").lower())
+
+
+def _trim_company_edges(s: str) -> str:
+    """앞뒤의 꾸밈 글자를 떼되, 짝이 있는 괄호('다온커머스(다온ON)')는 남긴다."""
+    edge = " -|·<>\"'©®"
+    while True:
+        before, s = s, s.strip(edge)
+        for o, c in ("()", "[]"):
+            if s.startswith(o) and s.endswith(c) and s.find(c) == len(s) - 1:
+                s = s[1:-1]               # 통째로 감싼 괄호
+            elif s.startswith((o, c)) and s.count(o) != s.count(c):
+                s = s[1:]                 # 짝 없이 남은 괄호
+            elif s.endswith((o, c)) and s.count(o) != s.count(c):
+                s = s[:-1]
+        if s == before:
+            return s
 
 
 def clean_company_name(raw: str) -> str:
@@ -163,7 +271,7 @@ def clean_company_name(raw: str) -> str:
     s2 = re.sub(r"\s*(?:채용\s*홈페이지|채용\s*사이트|채용\s*공고|인재\s*영입|인재\s*채용|채용|커리어|Careers?|Recruit(?:ment)?|Jobs?)$", "", s, flags=re.I).strip()
     if len(s2) >= 2:
         s = s2
-    s = s.strip(" -|·[]()<>\"'©®")
+    s = _trim_company_edges(s)
     return s
 
 
@@ -400,6 +508,57 @@ def _extract_company_from_body(text: str, footer_org: str, og_site_name: str, ho
         return DIRECT_COMPANY_HOSTS[base_domain]
 
     return ""
+
+
+_PASTE_PORTALS = ("링커리어", "사람인", "잡코리아", "원티드", "점핏", "캐치", "자소설닷컴", "인크루트", "그리팅", "잡플래닛")
+_PASTE_NOT_A_NAME = re.compile(r"[×/,]|신입|경력|인턴|보충역|채용|모집|전형|정규직|계약직|부문|직무")
+
+
+def _extract_from_pasted(text: str, host_stem: str) -> tuple:
+    """붙여 넣은 글에서 (회사, 직무). 라벨 · 제목 줄 · 하나뿐인 법인 표기처럼 근거가 뚜렷한 것만. 나머지는 빈칸."""
+    def name(raw):
+        cand = clean_company_name(raw)
+        if (not cand or cand in _PASTE_PORTALS or _PASTE_NOT_A_NAME.search(cand)
+                or is_invalid_company(cand, host_stem)):
+            return ""
+        return cand
+
+    company = role = ""
+    m = re.search(r"(?:기업명|회사명|법인명|모집\s*회사|근무\s*회사)[ \t]*[:：][ \t]*([^\n|]{2,36})", text)
+    if m:
+        company = name(m.group(1))
+    m = re.search(r"(?:모집\s*부문|모집\s*분야|모집\s*직무|채용\s*분야|채용\s*직무|지원\s*분야|포지션)[ \t]*[:：][ \t]*([^\n|]{2,60})", text)
+    if m:
+        role = clean_role_title(m.group(1))
+    for line in [ln.strip() for ln in text.splitlines() if ln.strip()][:25]:
+        m = re.match(r"^\[([^\]]{2,24})\]\s*(.{3,80})$", line)
+        if m and name(m.group(1)) and POSTING_MARKER_RE.search(m.group(2)):
+            company = company or name(m.group(1))
+            role = role or clean_role_title(m.group(2))
+            break
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()][:25]
+    if not company:
+        # 포스터에는 회사명 라벨 없이 같은 회사가 제목과 모집 머리에 반복된다.
+        titles = [name(m[1]) for line in lines[:10] if (m := re.fullmatch(
+            r"([가-힣A-Za-z0-9&.\-]{2,24})\s+(?:(?:신입|경력|상반기|하반기|공개)\s*){0,3}채용(?:\s*공고)?", line))]
+        if len(titles) >= 2 and len(set(titles)) == 1:
+            company = titles[0]
+    for i, line in enumerate(lines):
+        # 원티드 모양의 머리: 직무 줄 다음에 '<회사> · 지역'
+        m = re.match(r"^([^·|]{2,26})\s*[·|]\s*(?:서울|경기|인천|부산|대구|대전|광주|울산|세종|판교|강남|분당|수원|화성|평택|제주)", line)
+        if m and name(m.group(1)):
+            company = company or name(m.group(1))
+            above = clean_role_title(lines[i - 1]) if i else ""
+            if above and score_role(above) >= 2 and not is_invalid_role(above, company):
+                role = role or above
+            break
+    if not company:
+        found = [name(re.sub(r"(?:에서(?:는|의)?|은|는)$", "", a or b)) for a, b in re.findall(
+            r"(?:\(주\)|㈜|주식회사)[ \t]*([가-힣A-Za-z0-9&.\-]{2,24})|([가-힣A-Za-z0-9&.\-]{2,24})[ \t]*(?:\(주\)|㈜|주식회사)", text)]
+        names = {n for n in found if n}
+        if len(names) == 1:
+            company = names.pop()
+    return company, role
 
 
 def _extract_company_from_ats_path(url: str) -> str:
@@ -692,12 +851,25 @@ def extract_posting_metadata(url: str, fetched: dict) -> dict:
 
     company = (fetched.get("company") or "").strip()
     posting = (fetched.get("posting") or "").strip()
-    deadline = (fetched.get("deadline") or "").strip()
+    deadline = ""   # exp_fetch 가 '~ 날짜' 로 잡은 값은 쓰지 않고 8) 의 차례로 다시 읽는다
     source_used = "exp_fetch" if (company and posting) else ""
 
+    # 0) 붙여 넣은 글(제목도 화면 정보도 없음)은 근거가 뚜렷한 것만 채우고 나머지는 비운다. 아래의 어림 규칙을 타지 않는다
+    pasted = bool(fetched.get("pasted")) or not (url or title_raw or meta)
+    if pasted and not (company or posting):
+        company, posting = _extract_from_pasted(text, host_stem)
+        source_used = "pasted" if (company or posting) else ""
+
     # 1) JSON-LD JobPosting 최우선 적용
+    entity_name = False
     if jp:
         raw_jp_co = (jp.get("company") or "").strip()
+        # Workday 는 법인 번호를 붙인 이름('1530 Korea')을 주기도 한다. 회사 이름이 아니므로 버리고 아래 길로 찾는다
+        if host.endswith("myworkdayjobs.com") and re.match(r"\d{2,}[\s_\-]+\D", raw_jp_co):
+            entity_name = True
+            if company == raw_jp_co:
+                company, source_used = "", ""
+            raw_jp_co = ""
         jp_co = clean_company_name(raw_jp_co)
         jp_role = clean_role_title(jp.get("title") or "")
         if not company and jp_co and not is_invalid_company(raw_jp_co, host_stem):
@@ -710,6 +882,19 @@ def extract_posting_metadata(url: str, fetched: dict) -> dict:
             m_iso = re.match(r"^(20\d{2}-\d{2}-\d{2})", str(jp["validThrough"]).strip())
             if m_iso:
                 deadline = m_iso.group(1)
+
+    # 1-2) 화면이 담은 상태 자료(fetch.js 가 이 공고 번호의 객체만 담는다). 없으면 아래의 지금 길로 간다
+    state = meta.get("state") if isinstance(meta.get("state"), dict) else {}
+    state_co = clean_company_name(state.get("company") or "")
+    state_role = clean_role_title(state.get("title") or "")
+    if not company and state_co and not is_invalid_company(state_co, host_stem):
+        company = state_co
+        source_used = source_used or "state"
+    if not posting and state_role and not is_invalid_role(state_role, company):
+        posting = state_role
+        source_used = source_used or "state"
+    if not deadline and re.fullmatch(r"20\d{2}-\d{2}-\d{2}", str(state.get("deadline") or "")):
+        deadline = state["deadline"]
 
     # 2) 단일 기업 자체/커스텀 ATS 채용관(Greeting/Ninehire/직접 도메인)에서 og:site_name 이 확실한 회사명인 경우
     #    (예: career.hyundai-autoever.com -> og:site_name="현대오토에버", title="[SDx] Service Engineer - 스마트팩토리...")
@@ -760,18 +945,21 @@ def extract_posting_metadata(url: str, fetched: dict) -> dict:
     company, posting = validate_and_fix_pair(company, posting, host_stem=host_stem, og_site_name=og_site_name)
 
     # 4) 대기업 그룹 통합 채용관인데 company가 여전히 비었거나 일반 그룹명('SK', 'LG')뿐이면 계열사 정밀 탐색
-    if base_domain in GROUP_PORTAL_HOSTS and (not company or company in ("SK", "LG", "삼성", "한화", "롯데", "CJ", "포스코", "HD현대")):
+    if not pasted and base_domain in GROUP_PORTAL_HOSTS and (not company or company in ("SK", "LG", "삼성", "한화", "롯데", "CJ", "포스코", "HD현대")):
         aff = _extract_group_affiliate(base_domain, title_raw + "\n" + " ".join(headings) + "\n" + text[:4000] + "\n" + footer_org)
         if aff:
             company = clean_company_name(aff)
             source_used = source_used or "group_affiliate"
 
     # 5) 본문·푸터·OG·도메인·ATS 경로에서 누락된 회사명 보강
-    if not company:
+    if not pasted and not company:
         body_co = _extract_company_from_body(text, footer_org, og_site_name, host_stem, base_domain)
         if body_co:
             company = body_co
             source_used = source_used or "body"
+    if not company and entity_name:
+        company = host.split(".")[0]   # 채용관 주소의 이름. 정식 이름과 다를 수 있어 신뢰도를 high 로 두지 않는다
+        source_used = source_used or "workday_host"
     if not company and url:
         ats_co = _extract_company_from_ats_path(url)
         if ats_co and not is_invalid_company(ats_co, host_stem):
@@ -779,7 +967,7 @@ def extract_posting_metadata(url: str, fetched: dict) -> dict:
             source_used = source_used or "ats_path"
 
     # 6) DOM headings·본문 게시판 구조에서 누락된 직무명 보강
-    if not posting:
+    if not pasted and not posting:
         body_role = _extract_role_from_headings_and_body(text, headings, company)
         if body_role:
             posting = body_role
@@ -790,32 +978,28 @@ def extract_posting_metadata(url: str, fetched: dict) -> dict:
         if _matches_host_stem(company, primary_stem) or primary_stem.startswith(re.sub(r"[^a-z]", "", company.lower())):
             company = DIRECT_COMPANY_HOSTS[base_domain]
 
-    # 8) 마감일 보강
-    if not deadline and text:
-        if re.search(r"상시\s*채용|채용\s*시\s*마감|수시\s*채용", text):
-            deadline = "상시채용"
-        else:
-            m_dt = re.search(r"(?:마감일?|접수\s*기간|~)\s*[:：]?\s*(20\d{2})[.\-/년]\s*(\d{1,2})[.\-/월]\s*(\d{1,2})", text)
-            if not m_dt:
-                m_dt = re.search(r"(20\d{2})[.\-/년]\s*(\d{1,2})[.\-/월]\s*(\d{1,2})", text)
-            if m_dt:
-                y, mo, d = int(m_dt.group(1)), int(m_dt.group(2)), int(m_dt.group(3))
-                if 1 <= mo <= 12 and 1 <= d <= 31:
-                    deadline = "%04d-%02d-%02d" % (y, mo, d)
+    # 7-2) 그룹 채용관은 사이트 이름이 그룹 이름이다. 제목 앞 [ ] 가 그 이름으로 시작하는 계열사면 그쪽이 회사다
+    m_aff = re.match(r"\s*\[([^\]\s]+)\]", title_raw)
+    if m_aff and company and og_site_name:
+        aff = clean_company_name(m_aff.group(1))
+        if (_norm_plain(company) == _norm_plain(clean_company_name(og_site_name))
+                and len(aff) > len(company) and _norm_plain(aff).startswith(_norm_plain(company))
+                and not is_invalid_company(aff, host_stem) and not ROLE_KEYWORD_RE.search(aff)
+                and not POSTING_MARKER_RE.search(aff)):
+            company = aff
+
+    # 8) 마감일: JSON-LD validThrough 가 없으면 메타 설명 → 본문의 마감 자리
+    if not deadline:
+        deadline = find_posting_deadline(text, title_raw, meta.get("description") or "")
+    if re.fullmatch(r"20\d{2}-\d{2}-\d{2}", deadline):
+        deadline = _with_time(deadline, text)
 
     # 9) 본문에 자기소개서 문항이 포함된 경우 자동 추출
-    found_qs = []
-    m_qsec = re.search(r"(?:자기소개서\s*문항|자소서\s*항목|지원서\s*질문)(.{20,1800})", text, re.S)
-    if m_qsec:
-        for line in m_qsec.group(1).splitlines():
-            ln = line.strip()
-            if re.match(r"^(?:\d+[.)]|Q\d+|[①-⑥])\s*.{8,}", ln):
-                found_qs.append(ln)
-            if len(found_qs) >= 5:
-                break
+    found_qs = posting_questions(text)
 
     # 10) 신뢰도 산정
-    if company and posting and not is_invalid_company(company, host_stem) and not is_invalid_role(posting, company):
+    if (company and posting and not is_invalid_company(company, host_stem) and not is_invalid_role(posting, company)
+            and not (entity_name and source_used)):
         confidence = "high"
     elif company or posting:
         confidence = "medium"
@@ -837,3 +1021,21 @@ def extract_posting_metadata(url: str, fetched: dict) -> dict:
         "questions_detected": found_qs,
         "warn": fetched.get("warn") or [],
     }
+
+
+def posting_questions(text: str) -> list:
+    found_qs = []
+    m_qsec = re.search(r"(?:자기소개서\s*문항|자소서\s*항목|지원서\s*질문)(.{20,6000})", text, re.S)
+    if m_qsec:
+        for line in m_qsec.group(1).splitlines():
+            ln = line.strip()
+            if re.match(r"^(?:\d+[.)]|Q\d+|[①-⑳])\s*.{8,}", ln):
+                found_qs.append(ln)
+            elif found_qs and re.match(r"^\(.*(?:자|byte|바이트).*\)$", ln, re.I):
+                # 제한을 다음 줄에 적은 공고가 있다
+                found_qs[-1] += " " + ln
+            # 몇 개를 못 넣었는지는 문항을 만드는 곳(questions.py)이 알린다. 여기서는 터무니없는 길이만 막는다
+            if len(found_qs) >= 40:
+                break
+
+    return found_qs
