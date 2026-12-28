@@ -65,16 +65,6 @@ IN_RANGE_TEXT = "흔한 범위 안"
 FLOW_LABELS = ("1토막(처음)", "2토막", "3토막(가운데)", "4토막", "5토막(끝)")
 FOOTNOTE = "합격 글의 가운데 절반(25~75%)과 견준 결과예요. 범위 밖이라고 틀린 글이 아니라, 흔한 모양과 다른 곳을 보여 줄 뿐이에요."
 
-_PATS = None
-
-
-def _patterns():
-    global _PATS
-    if _PATS is None:
-        _PATS = measure.load_patterns(measure.PATTERNS)[0]
-    return _PATS
-
-
 def valid_types() -> list:
     return [ALL_TYPE] + list(measure.Q_TYPES)
 
@@ -121,7 +111,6 @@ def _fmt(v, digits: int, unit: str = "") -> str:
 def measure_essay(text: str) -> dict:
     """글 한 편을 계측기(measure.py)와 같은 함수로 잰다. 문장은 돌려주지 않는다."""
     t = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
-    pats = _patterns()
     sents, n_par = measure.split_answer(t)
     body = [s for s in sents if not s["is_subtitle"]]
     n = len(body)
@@ -137,7 +126,7 @@ def measure_essay(text: str) -> dict:
     mid_tot = mid_past = 0
 
     for i, s in enumerate(body):
-        ending, head, conns, has_num, _ = measure.measure_sentence(s["text"], pats)
+        ending, head, conns, has_num, _ = measure.measure_sentence(s["text"], ())   # 문체 패턴은 견주지 않으므로 세지 않는다
         lens.append(len(s["text"]))
         endings[ending] += 1
         run = run + 1 if ending == last_e else 1
