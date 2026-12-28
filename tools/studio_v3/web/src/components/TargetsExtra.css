@@ -55,6 +55,7 @@
   min-width: 28px;
   padding: 0 8px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--soft);
   font-size: 12px;
@@ -115,6 +116,7 @@
   gap: 4px;
   padding: 7px 9px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   font-size: 12px;
 }
@@ -200,6 +202,7 @@
   min-height: 36px;
   padding: 6px 12px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-size: 13px;
@@ -222,6 +225,7 @@
 /* 대시보드 안내 배너 (OpenDART 미연동 · 기업 포인트 연결) */
 .dash-info-banner {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 10px 14px;
   display: flex;
@@ -272,6 +276,7 @@
 /* 내가 찾은 기업 자료 더하기 패널 */
 .user-intel-box {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 12px 14px;
   display: flex;
@@ -283,6 +288,46 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 8px;
+}
+
+.user-intel-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.user-intel-results li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.user-intel-results li > svg {
+  flex-shrink: 0;
+}
+
+.user-intel-results li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.user-intel-results strong {
+  display: block;
+  font-weight: 600;
+}
+
+.user-intel-results span {
+  font-size: 12px;
+  color: var(--soft);
 }
 
 .user-intel-label {
@@ -297,6 +342,7 @@
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: 12px;
@@ -323,10 +369,152 @@
   background: var(--accent-deep);
 }
 
-.fix4b-btn:disabled {
+.fix4b-btn:disabled,
+.fix4b-btn[aria-disabled="true"],
+.fix4b-btn.primary[aria-disabled="true"]:hover {
   background: var(--deep-bg);
   border-color: var(--rule-strong);
   color: var(--faint);
   opacity: 1;
   cursor: not-allowed;
 }
+
+.studio-shell .target-steps .seg button { gap: 4px; }
+@media(max-width: 540px) {
+  .studio-shell .target-steps .seg .step-long { display: none; }
+  .studio-shell .target-steps .seg button { font-size: 13px; min-height:32px; padding: 3px 8px; }
+  .studio-shell .target-steps .seg button svg { display:none; }
+  .studio-shell .target-detail-meta > .focus-lp-compact { flex:none; }
+  .studio-shell .target-steps .focus-lp-trigger { font-size:12px; padding-inline:7px; }
+}
+
+/* 새 지원서 등록 창(320px 반응형 그리드 + 붙여넣기 재확인 전용 구역) */
+.target-register-panel {
+  padding: 22px 24px;
+  gap: 14px;
+  border-width: 1.5px;
+  border-color: var(--line);
+  min-width: 0;
+}
+
+.target-register-url-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.target-register-url-field {
+  flex: 1 1 min(360px, 100%);
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.target-manual-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.target-manual-body-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.target-manual-meta-grid > *,
+.target-manual-body-grid > * {
+  min-width: 0;
+}
+
+.target-role-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+  gap: 6px;
+}
+
+.target-paste-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.target-paste-confirm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.target-paste-confirm-hint {
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.target-paste-kept-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.45;
+}
+
+.target-paste-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 540px) {
+  .target-register-panel {
+    padding: 16px 14px;
+    gap: 12px;
+  }
+
+
+  .target-paste-confirm-actions {
+    justify-content: stretch;
+  }
+
+  .target-paste-confirm-actions > .btn { min-height: 42px; }
+  .target-paste-confirm-actions > .solid { flex: 1 1 auto; }
+}
+
+/* 모아 둔 자료 한 줄: 위는 제목과 단추, 아래는 상태와 발췌 */
+.collected-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.collected-row-main { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.collected-row.is-outdated { opacity: .78; }
+.collected-origin { color: var(--soft); font-size: 12px; }
+.collected-marks { display: flex; flex-wrap: wrap; gap: 4px; }
+.collected-excerpt > summary { min-height: 24px; display: inline-flex; align-items: center; cursor: pointer; color: var(--soft); font-weight: 600; }
+.collected-excerpt > summary:focus-visible, .collected-excerpt > p:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.collected-excerpt > p {
+  margin: 4px 0;
+  max-height: 16em;
+  overflow: auto;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.user-intel-home { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.user-intel-home label { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; font-weight: 600; cursor: pointer; }
+.user-intel-home input { width: 16px; height: 16px; margin: 0; }
+.user-intel-home label:has(input:disabled) { cursor: not-allowed; color: var(--soft); }
+.user-intel-home span { font-size: 12px; color: var(--soft); }

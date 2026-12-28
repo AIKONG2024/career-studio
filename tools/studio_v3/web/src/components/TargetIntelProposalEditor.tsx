@@ -15,12 +15,34 @@ interface Props {
   mode?: 'proposal' | 'dashboard';
 }
 
-function parseOptionalNumber(raw: string): number | string | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  // 입력 중간 상태(예: "21.", "-")는 문자열로 유지하고, 유효한 숫자면 숫자로 저장한다.
-  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
-  return trimmed;
+// 숫자로 읽을 수 있으면 숫자로, 비었거나 부호만 남았으면 없는 것으로, 나머지('약 8')는 적은 그대로
+function toNumber(raw: string): number | string | undefined {
+  const text = raw.trim().replace(/\s*%$/, '');
+  if (/^[-+.]*$/.test(text)) return undefined;
+  return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : text;
+}
+
+/**
+ * 치는 동안에는 친 그대로 두고, 저장하거나 받거나 맞춰 볼 때 이것으로 다듬는다.
+ * 칠 때마다 다듬으면 '21.' 의 점과 낱말 끝의 빈칸, 새 줄이 바로 사라져 다음 글자가 엉뚱한 데 붙는다.
+ */
+export function tidyIntel(draft: Record<string, any>): Record<string, any> {
+  const cs = draft?.company_summary;
+  if (!cs || typeof cs !== 'object') return draft;
+  const next = { ...cs };
+  for (const [list, key] of [['financial_series', 'margin_pct'], ['revenue_mix', 'share_pct']]) {
+    if (!Array.isArray(cs[list])) continue;
+    next[list] = cs[list].map((row: any) => {
+      if (typeof row?.[key] !== 'string') return row;
+      const tidied = { ...row, [key]: toNumber(row[key]) };
+      if (tidied[key] === undefined) delete tidied[key];
+      return tidied;
+    });
+  }
+  if (Array.isArray(cs.strategic_focus)) {
+    next.strategic_focus = cs.strategic_focus.map((x: any) => String(x ?? '').trim()).filter(Boolean);
+  }
+  return { ...draft, company_summary: next };
 }
 
 export const TargetIntelProposalEditor: React.FC<Props> = ({
@@ -92,7 +114,6 @@ export const TargetIntelProposalEditor: React.FC<Props> = ({
     const next = finRows.map((row, i) => {
       if (i !== idx) return row;
       const merged: Record<string, any> = { ...row, ...patch };
-      if ('margin_pct' in patch && patch.margin_pct === undefined) delete merged.margin_pct;
       if ('revenue_label' in patch && !String(patch.revenue_label || '').trim()) delete merged.revenue_num;
       if ('op_label' in patch && !String(patch.op_label || '').trim()) delete merged.op_num;
       return merged;
@@ -107,12 +128,7 @@ export const TargetIntelProposalEditor: React.FC<Props> = ({
   };
 
   const updateMixRow = (idx: number, patch: Record<string, any>) => {
-    const next = mixRows.map((row, i) => {
-      if (i !== idx) return row;
-      const merged: Record<string, any> = { ...row, ...patch };
-      if ('share_pct' in patch && patch.share_pct === undefined) delete merged.share_pct;
-      return merged;
-    });
+    const next = mixRows.map((row, i) => (i === idx ? { ...row, ...patch } : row));
     setCs({ revenue_mix: next });
   };
 
@@ -244,14 +260,7 @@ export const TargetIntelProposalEditor: React.FC<Props> = ({
               className="textarea"
               rows={2}
               value={strategicFocus.join('\n')}
-              onChange={(e) =>
-                setCs({
-                  strategic_focus: e.target.value
-                    .split('\n')
-                    .map((x) => x.trim())
-                    .filter(Boolean),
-                })
-              }
+              onChange={(e) => setCs({ strategic_focus: e.target.value.split('\n') })}
             />
           </div>
         )}
@@ -390,7 +399,7 @@ export const TargetIntelProposalEditor: React.FC<Props> = ({
                     id={`${idPrefix}-fin-m-${idx}`}
                     className="input"
                     value={row.margin_pct ?? ''}
-                    onChange={(e) => updateFinRow(idx, { margin_pct: parseOptionalNumber(e.target.value) })}
+                    onChange={(e) => updateFinRow(idx, { margin_pct: e.target.value })}
                     placeholder="비워 두면 표시하지 않아요"
                   />
                 </div>
@@ -458,7 +467,7 @@ export const TargetIntelProposalEditor: React.FC<Props> = ({
                     id={`${idPrefix}-mix-p-${idx}`}
                     className="input"
                     value={row.share_pct ?? ''}
-                    onChange={(e) => updateMixRow(idx, { share_pct: parseOptionalNumber(e.target.value) })}
+                    onChange={(e) => updateMixRow(idx, { share_pct: e.target.value })}
                     placeholder="비워 두면 빼요"
                   />
                 </div>

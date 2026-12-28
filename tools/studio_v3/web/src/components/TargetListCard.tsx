@@ -1,250 +1,251 @@
-import React from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import {
-  Archive,
-  ArchiveRestore,
-  ArrowRight,
-  CheckCircle2,
-  Circle,
-  Clock,
-  FileText,
-  PenLine,
-  RefreshCw,
-  Trash2,
-  AlertTriangle,
+  Archive, ArchiveRestore, ArrowRight, Building2, Copy, Ellipsis, PenLine, Trash2,
 } from 'lucide-react';
-import type { TargetItem } from '../types';
-import './TargetsExtra.css';
+import { enc, req } from '../api';
+import type { TargetBrief, TargetItem } from '../types';
+import {
+  applicationDeadline, applicationLevelLabel, applicationProgress, companyMonogram, isArchivedTarget,
+} from './applicationDesk';
+import { selection, type Kind } from './desk/submission';
+import { Activity } from './motion/Activity';
+import { EiBadge } from './intelligence/EiKit';
+import { decisionLabels, decisionOf, decisionTones, guidedStepOf, requirementFit, stageLabels } from './workspace/homeDesk';
+import { bindLift } from '../utils/appleGoogleMotion';
 
-export interface CoverProgressItem {
-  title: string;
-  chars: number;
-  limit_chars: number | null;
-  count_rule: string;
-  status: 'empty' | 'writing' | 'done' | 'over';
-  within_limit: boolean;
-}
-
-export interface CoverSummary {
-  total: number;
-  done: number;
-  writing: number;
-  empty: number;
-  over: number;
-}
+const DOCUMENTS = [
+  ['cover', '자소서'],
+  ['resume', '이력서'],
+  ['portfolio', '포트폴리오'],
+  ['career', '경력기술서'],
+  ['project', '프로젝트 정리'],
+] as const satisfies (readonly [Kind, string])[];
 
 interface Props {
-  target: TargetItem;
-  ddayBadge: { text: string; cls: string };
+  target: TargetBrief & {
+    cover_progress?: { status: string }[];
+  };
+  featured?: boolean;
   opening: boolean;
   anyOpening: boolean;
   archiving: boolean;
-  onOpen: (id: string) => void;
-  onArchiveToggle: (t: TargetItem, archive: boolean) => void;
-  onDelete: (t: TargetItem) => void;
+  deleting?: boolean;
+  deciding?: boolean;
+  openButtonRef?: Ref<HTMLButtonElement>;
+  /** 단계를 말하지 않으면 다음에 할 단계로 연다 */
+  onOpen: (id: string, step?: 'dashboard' | 'write') => void;
+  onArchiveToggle: (target: TargetBrief, archive: boolean) => void;
+  onDelete: (target: TargetBrief) => void;
+  onCopyUrl: (url: string) => void;
 }
 
-function statusMeta(item: CoverProgressItem): { label: string; cls: string } {
-  const lim = item.limit_chars ? `/${item.limit_chars}자` : '자';
-  if (item.status === 'empty') {
-    return { label: item.limit_chars ? `비어 있음 (0${lim})` : '비어 있음', cls: '' };
-  }
-  if (item.status === 'over') {
-    return { label: `한도 넘음 (${item.chars}${lim})`, cls: 'over' };
-  }
-  if (item.status === 'done') {
-    return { label: `다 씀 (${item.chars}${lim} · 한도 안)`, cls: 'done' };
-  }
-  return { label: `쓰는 중 (${item.chars}${lim})`, cls: '' };
-}
+export function TargetListCard({
+  target, featured = false, opening, anyOpening, archiving, deleting = false, deciding = false, openButtonRef, onOpen, onArchiveToggle, onDelete,
+  onCopyUrl,
+}: Props) {
+  const actions = useRef<HTMLDetailsElement>(null);
+  const card = useRef<HTMLLIElement>(null);
+  const summaryButton = useRef<HTMLElement>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [documentState, setDocumentState] = useState<{ key: string; filled: Set<Kind> } | null>(null);
+  const detailKey = JSON.stringify([target.id, target.updated_at]);
 
-export const TargetListCard: React.FC<Props> = ({
-  target,
-  ddayBadge,
-  opening,
-  anyOpening,
-  archiving,
-  onOpen,
-  onArchiveToggle,
-  onDelete,
-}) => {
-  const archived = Boolean((target as any).archived || target.stage === '지원완료');
-  const progress: CoverProgressItem[] = Array.isArray((target as any).cover_progress)
-    ? ((target as any).cover_progress as CoverProgressItem[])
-    : [];
-  const summary: CoverSummary | undefined = (target as any).cover_summary;
-  const isOverdue = !archived && target.dday !== null && target.dday < 0;
+  useEffect(() => card.current ? bindLift(card.current) : undefined, []);
 
-  const summaryParts: string[] = [];
-  if (summary && summary.total > 0) {
-    if (summary.done > 0) summaryParts.push(`다 씀 ${summary.done}`);
-    if (summary.writing > 0) summaryParts.push(`쓰는 중 ${summary.writing}`);
-    if (summary.over > 0) summaryParts.push(`한도 넘음 ${summary.over}`);
-    if (summary.empty > 0) summaryParts.push(`비어 있음 ${summary.empty}`);
-  }
+  // 목록 응답에는 빈 기본 서류도 들어 있어요. 화면에 들어온 카드만 본문 상태를 읽어요.
+  useEffect(() => {
+    const element = card.current;
+    if (!element) return;
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const detail = await req<TargetItem>('GET', `/targets/${enc(target.id)}`, undefined, controller.signal);
+        if (!controller.signal.aborted) {
+          setDocumentState({ key: detailKey, filled: new Set(selection(detail).filter(row => row.ready).map(row => row.kind)) });
+        }
+      } catch {
+        // 마감과 자소서 진행은 목록 응답으로 계속 볼 수 있어요.
+      }
+    };
+    if (typeof IntersectionObserver === 'undefined') {
+      void load();
+      return () => controller.abort();
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void load();
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      controller.abort();
+    };
+  }, [target.id, detailKey]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      const disclosure = actions.current;
+      if (disclosure?.open && !disclosure.contains(event.target as Node)) disclosure.open = false;
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    return () => document.removeEventListener('pointerdown', closeOnOutside);
+  }, [actionsOpen]);
+
+  const closeActions = () => {
+    if (actions.current) actions.current.open = false;
+    summaryButton.current?.focus();
+  };
+  const archived = isArchivedTarget(target);
+  const monogram = companyMonogram(target.company);
+  const deadline = applicationDeadline(target);
+  const progress = applicationProgress(target);
+  const coverSummary = target.cover_summary;
+  const hasCoverText = coverSummary
+    ? coverSummary.done + coverSummary.writing + coverSummary.over > 0
+    : Boolean(target.cover_progress?.some(({ status }) => ['done', 'writing', 'over'].includes(status)));
+  const filled = documentState?.key === detailKey ? documentState.filled : undefined;
+  const result = target.result;
+  const stage = guidedStepOf(target);
+  const decision = decisionOf(target);
+  const fit = requirementFit(target);
+  const revenue = target.intel_metrics?.revenue_label;
+  const working = deleting ? '삭제 중' : archiving ? '옮기는 중' : deciding ? '결정 저장 중' : '';
+  const busy = anyOpening || Boolean(working);
+  const cellClass = featured ? 'app-feature-value' : 'app-row-value';
+  const level = (
+    <span className={cellClass} data-field="level">
+      <span className="app-field-name">구분</span>
+      {applicationLevelLabel(target.application_level)}
+    </span>
+  );
+  const due = (
+    <span className={cellClass} data-field="deadline">
+      <span className="app-field-name">마감</span>
+      <span className="app-deadline-pill" data-tone={archived ? undefined : deadline.tone}>{deadline.label}</span>
+      {deadline.date && <span className="app-deadline-date">{deadline.date}</span>}
+    </span>
+  );
+  const status = (
+    <span className={cellClass} data-field="progress">
+      <span className="app-field-name">진행</span>
+      {working && <Activity live={false} label={working} />}
+      <span className="app-stage-line">
+        {!archived && <span className="app-stage" data-step={stage}>{stageLabels[stage]}</span>}
+        <span className="app-progress" data-tone={progress.tone}>{progress.label}</span>
+      </span>
+      {(decision || fit || revenue) && (
+        <span className="app-signals">
+          {decision && <EiBadge tone={decisionTones[decision]}>{decisionLabels[decision]}</EiBadge>}
+          {fit ? <span className="app-metric">요건 {fit.met}/{fit.total}</span> : revenue && <span className="app-metric">매출 {revenue}</span>}
+        </span>
+      )}
+      <span className="app-doc-progress">
+        {DOCUMENTS.map(([kind, title]) => {
+          const present = filled ? filled.has(kind) : kind === 'cover' ? hasCoverText : undefined;
+          const label = present === true ? '작성한 본문이 있어요' : present === false ? '비어 있어요' : '내용 확인 전';
+          return (
+            <span key={kind} className="app-doc-pill" data-present={present} title={label}>
+              {title}
+              <span className="app-sr-only"> · {label}</span>
+            </span>
+          );
+        })}
+      </span>
+    </span>
+  );
+  const identity = (
+    <span className="app-identity">
+      <span className="app-monogram" aria-hidden="true">
+        {monogram || <Building2 size={featured ? 30 : 19} />}
+      </span>
+      <span className="app-identity-text">
+        <strong>{target.company || '회사명 미입력'}</strong>
+        <span>{target.role || '직무 미입력'}</span>
+      </span>
+    </span>
+  );
 
   return (
-    <article
-      className={`source-card target-card-shell${target.has_intel ? ' confirmed' : ''}${archived ? ' is-archived' : ''}`}
-      aria-label={`${target.company} 지원 카드`}
-    >
-      {/* 카드 상단: 배지 + 독립된 동작 단추 (중첩 버튼 없음) */}
-      <div className="target-card-head">
-        <div className="target-card-badges">
-          <span className={ddayBadge.cls}>{ddayBadge.text}</span>
-          {target.job_group && <span className="pill">{target.job_group}</span>}
-          {archived ? (
-            <span className="pill pill-ok">지원 끝남</span>
-          ) : target.has_intel ? (
-            <span className="pill pill-accent">기업 분석 완료</span>
-          ) : (
-            <span className="pill">분석 대기</span>
-          )}
-        </div>
-        <div className="target-card-actions">
-          {archived ? (
-            <button
-              type="button"
-              className="target-card-action-btn"
-              disabled={archiving || anyOpening}
-              onClick={() => onArchiveToggle(target, false)}
-              title="지원 준비 목록으로 다시 꺼내요"
-            >
-              <ArchiveRestore size={13} aria-hidden="true" /> 다시 꺼내기
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="target-card-action-btn"
-              disabled={archiving || anyOpening}
-              onClick={() => onArchiveToggle(target, true)}
-              title="지원을 마쳤다면 보관함으로 옮겨요"
-            >
-              <Archive size={13} aria-hidden="true" /> 지원 끝남
-            </button>
-          )}
+    <li ref={card} className={featured ? 'app-feature lift' : 'app-row lift'}>
+      {featured ? (
+        <>
+          <p className="app-feature-caption">최근 편집한 지원서</p>
+          {identity}
+          <div className="app-feature-meta">{level}{due}{status}</div>
           <button
             type="button"
-            className="target-card-action-btn"
-            disabled={archiving || anyOpening}
-            title="기업 삭제"
-            aria-label={`${target.company} 삭제`}
-            onClick={() => onDelete(target)}
+            className="app-button app-primary app-feature-action press"
+            ref={openButtonRef}
+            disabled={busy}
+            aria-busy={opening}
+            onClick={() => onOpen(target.id)}
           >
-            <Trash2 size={13} aria-hidden="true" />
+            {opening ? <Activity variant="button" label="여는 중" /> : '이어서 하기'}
+            <span className="app-sr-only"> · {target.company}</span>
+            {!opening && <ArrowRight size={16} aria-hidden="true" />}
           </button>
-        </div>
-      </div>
-
-      {/* 카드 본문 전체가 단일 네이티브 버튼(Enter · Space 스크롤 충돌 없음, IME 안전) */}
-      <button
-        type="button"
-        className="target-card-main"
-        data-target-card-id={target.id}
-        disabled={anyOpening}
-        aria-busy={opening}
-        onClick={() => onOpen(target.id)}
-      >
-        <div>
-          <div className="display-title" style={{ fontSize: 17 }}>
-            {target.company}
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--soft)', marginTop: 2 }}>
-            {target.role || '직무 미입력'}
-          </div>
-        </div>
-
-        {target.intel?.strategy?.one_sentence && (
-          <p
-            className="clamp-2"
-            style={{
-              margin: 0,
-              fontSize: 12.5,
-              color: 'var(--soft)',
-              borderLeft: '2px solid var(--accent)',
-              paddingLeft: 8,
-            }}
-          >
-            {target.intel.strategy.one_sentence}
-          </p>
-        )}
-
-        {/* 문항마다의 진척 (다 씀 · 쓰는 중 · 비어 있음 · 글자 수 한도) */}
-        {progress.length > 0 && (
-          <div className="target-progress-box">
-            <div className="target-progress-summary">
-              <FileText size={12} aria-hidden="true" />
-              <span>문항 {progress.length}개</span>
-              {summaryParts.length > 0 && (
-                <span style={{ fontWeight: 600, color: 'var(--soft)' }}>· {summaryParts.join(' · ')}</span>
-              )}
-            </div>
-            <ul className="target-progress-rows">
-              {progress.slice(0, 3).map((p, idx) => {
-                const sm = statusMeta(p);
-                return (
-                  <li key={`${idx}-${p.title}`} className="target-progress-row">
-                    <span className="target-progress-title" title={p.title}>
-                      {p.status === 'done' ? (
-                        <CheckCircle2 size={11} aria-hidden="true" style={{ color: 'var(--ok)', marginRight: 4, verticalAlign: '-1px' }} />
-                      ) : p.status === 'over' ? (
-                        <AlertTriangle size={11} aria-hidden="true" style={{ color: 'var(--bad)', marginRight: 4, verticalAlign: '-1px' }} />
-                      ) : p.status === 'writing' ? (
-                        <PenLine size={11} aria-hidden="true" style={{ color: 'var(--accent)', marginRight: 4, verticalAlign: '-1px' }} />
-                      ) : (
-                        <Circle size={11} aria-hidden="true" style={{ color: 'var(--soft)', marginRight: 4, verticalAlign: '-1px' }} />
-                      )}
-                      {p.title}
-                    </span>
-                    <span className={`target-progress-meta${sm.cls ? ` ${sm.cls}` : ''}`}>{sm.label}</span>
-                  </li>
-                );
-              })}
-              {progress.length > 3 && (
-                <li className="target-progress-row" style={{ color: 'var(--soft)' }}>
-                  <span>그 외 문항 {progress.length - 3}개 더 있어요</span>
-                </li>
-              )}
-            </ul>
-          </div>
-        )}
-
-        <div className="target-card-foot">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <span>연결한 경험 {(target.linked_source_ids || []).length}개</span>
-            <span>·</span>
-            <span>문항 {target.cover_count ?? progress.length}개</span>
-          </span>
-          <span style={{ color: 'var(--accent)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            {opening ? (
-              <>
-                <RefreshCw size={12} className="spin" aria-hidden="true" /> 여는 중…
-              </>
-            ) : (
-              <>
-                열기 <ArrowRight size={12} aria-hidden="true" />
-              </>
-            )}
-          </span>
-        </div>
-      </button>
-
-      {/* 마감이 지난 활성 카드에 '보관할까요?' 한 줄 안내 */}
-      {isOverdue && (
-        <div className="target-overdue-bar">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <Clock size={12} aria-hidden="true" />
-            <span>마감이 지났어요. 보관함으로 옮길까요?</span>
-          </span>
-          <button
-            type="button"
-            className="fix4b-btn"
-            disabled={archiving || anyOpening}
-            onClick={() => onArchiveToggle(target, true)}
-          >
-            <Archive size={12} aria-hidden="true" /> 보관할게요
-          </button>
-        </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="app-row-main press"
+          ref={openButtonRef}
+          disabled={busy}
+          aria-busy={opening}
+          onClick={() => onOpen(target.id)}
+        >
+          {identity}{level}{due}{status}
+          {opening ? <span className="app-row-arrow"><Activity variant="icon" label="" /><span className="app-sr-only">여는 중</span></span> : <ArrowRight className="app-row-arrow" size={16} aria-hidden="true" />}
+        </button>
       )}
-    </article>
+
+      <details
+        className="app-actions"
+        ref={actions}
+        onToggle={event => setActionsOpen(event.currentTarget.open)}
+        onBlur={event => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || !event.currentTarget.open) return;
+          event.preventDefault();
+          event.stopPropagation();
+          closeActions();
+        }}
+      >
+        <summary ref={summaryButton} aria-label={`${target.company} ${working || '더보기'}`} aria-busy={Boolean(working)} title={working || '더보기'}>
+          {working ? <Activity variant="icon" label="" /> : <Ellipsis size={19} aria-hidden="true" />}
+        </summary>
+        <div className="app-actions-panel">
+          {(result?.result || result?.interview_date) && (
+            <p className="app-actions-result">
+              {result.result && <span>지원 결과 · {result.result}</span>}
+              {result.interview_date && <span>면접 · {result.interview_date}</span>}
+            </p>
+          )}
+          <button type="button" disabled={busy} onClick={() => { closeActions(); onOpen(target.id, 'dashboard'); }}>
+            <Building2 size={16} aria-hidden="true" /> 기업조사 열기
+          </button>
+          <button type="button" disabled={busy} onClick={() => { closeActions(); onOpen(target.id, 'write'); }}>
+            <PenLine size={16} aria-hidden="true" /> 서류 쓰기 열기
+          </button>
+          {/^(https?):\/\//i.test(target.url) && (
+            <button type="button" onClick={() => { closeActions(); onCopyUrl(target.url); }}>
+              <Copy size={16} aria-hidden="true" /> 공고 주소 복사
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => { closeActions(); onArchiveToggle(target, !archived); }}>
+            {archived ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
+            {archived ? '보관함에서 꺼내기' : '지원 완료로 보관'}
+          </button>
+          <button type="button" className="app-danger" disabled={busy} onClick={() => { closeActions(); onDelete(target); }}>
+            <Trash2 size={16} aria-hidden="true" /> 지원서 삭제
+          </button>
+        </div>
+      </details>
+    </li>
   );
-};
+}

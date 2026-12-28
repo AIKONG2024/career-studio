@@ -1,3 +1,4 @@
+import { Activity } from './motion/Activity';
 import React, { useEffect, useState } from 'react';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { styleTypesApi } from '../api_style_types';
@@ -86,7 +87,7 @@ export const StyleTypePicker: React.FC<PickerProps> = ({
       {isExpanded && (
         <>
           {loading && !data ? (
-            <div className="style-type-note">맞는 합격 글 호흡 참고를 찾고 있어요…</div>
+            <div className="style-type-note"><Activity label="문항에 맞는 합격 글을 찾는 중" /></div>
           ) : items.length === 0 ? (
             <div className="style-type-note">
               {data?.note || '문항을 먼저 적으면 합격 글에서 찾은 문단·문장 호흡 참고를 보여 드려요.'}
