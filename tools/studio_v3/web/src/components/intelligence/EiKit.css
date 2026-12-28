@@ -1,0 +1,528 @@
+/* Executive Intelligence Dashboard UI Kit (v5)
+ * 실측 레퍼런스: Perplexity Finance · Vercel Observability · Stripe Bento · Linear Insights · Apple/Google Liquid Glass
+ * 규칙: 주황·앰버 금지, 유리는 떠 있는 표면(툴팁·고정 막대·팝오버)에만, 카드는 1px 선과 깔끔한 면.
+ */
+@property --ei-v { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --ei-l { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+:root,
+:root[data-theme="paper"] {
+  --ei-surface: var(--surface, #ffffff);
+  --ei-raised: var(--surface-raised, #f7f9fc);
+  --ei-line: var(--rule, rgba(22, 23, 24, 0.09));
+  --ei-line-strong: var(--rule-strong, rgba(22, 23, 24, 0.16));
+  --ei-track: var(--fill-2, rgba(22, 23, 24, 0.10));
+  --ei-text: var(--ink, #0f172a);
+  --ei-text-2: var(--soft, rgba(22, 23, 24, 0.76));
+  --ei-text-3: var(--mute, rgba(22, 23, 24, 0.66));
+  /* 5단 신호 토큰: 에메랄드 · 인디고 · 바이올렛 · 자홍 · 슬레이트 (WCAG AA 4.5:1+ 검증값) */
+  --ei-ok: #047857;
+  --ei-info: #4f46e5;
+  --ei-watch: #6d28d9;
+  --ei-crit: #a21caf;
+  --ei-on-crit: #ffffff;
+  --ei-idle: #526074;
+  --ei-up: var(--ei-ok);
+  --ei-down: var(--ei-crit);
+  --ei-glass: rgba(255, 255, 255, 0.84);
+  --ei-float: inset 0 0.5px 0 rgba(255, 255, 255, 0.92),
+    0 0 0 1px var(--ei-line),
+    0 1px 2px rgba(15, 23, 42, 0.08),
+    0 16px 36px -14px rgba(15, 23, 42, 0.22);
+  --ei-card-shadow: 0 0 0 1px var(--ei-line), 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -14px rgba(15, 23, 42, 0.09);
+  --ei-tilt-sheen: rgba(79, 70, 229, 0.07);
+  --ei-tilt-edge: rgba(79, 70, 229, 0.62);
+  --ei-heat-inv: #ffffff;
+  --ei-prism-a: #0891b2;
+  --ei-prism-b: #4f46e5;
+  --ei-prism-c: #9333ea;
+}
+
+:root[data-theme="tomoshibi"],
+:root[data-theme="dark"] {
+  --ei-surface: var(--surface, #151820);
+  --ei-raised: var(--surface-raised, #1b202b);
+  --ei-line: var(--rule, rgba(226, 232, 240, 0.10));
+  --ei-line-strong: var(--rule-strong, rgba(226, 232, 240, 0.18));
+  --ei-track: rgba(226, 232, 240, 0.14);
+  --ei-text: var(--ink, #e8ecf3);
+  --ei-text-2: var(--soft, rgba(232, 236, 243, 0.78));
+  --ei-text-3: var(--mute, rgba(232, 236, 243, 0.64));
+  --ei-ok: #34d399;
+  --ei-info: #8b93f8;
+  --ei-watch: #bfa3ff;
+  --ei-crit: #f0a6fb;
+  --ei-on-crit: #1c0a21;
+  --ei-idle: #94a0b5;
+  --ei-up: var(--ei-ok);
+  --ei-down: var(--ei-crit);
+  --ei-glass: rgba(18, 21, 28, 0.84);
+  --ei-float: inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px var(--ei-line),
+    0 2px 4px rgba(0, 0, 0, 0.28),
+    0 18px 42px -14px rgba(0, 0, 0, 0.58);
+  --ei-card-shadow: 0 0 0 1px var(--ei-line), 0 2px 6px rgba(0, 0, 0, 0.24), 0 12px 28px -16px rgba(0, 0, 0, 0.45);
+  --ei-tilt-sheen: rgba(255, 255, 255, 0.08);
+  --ei-tilt-edge: rgba(139, 147, 248, 0.62);
+  --ei-heat-inv: #0b0d12;
+  --ei-prism-a: #22d3ee;
+  --ei-prism-b: #818cf8;
+  --ei-prism-c: #c084fc;
+}
+
+:root {
+  --ei-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ei-spring: linear(0, 0.0168 2.3%, 0.0727 5.1%, 0.1906 9%, 0.5296 19%, 0.6791 24.3%, 0.7926 29.3%, 0.8798 34.8%, 0.9442 40.8%, 0.9872 48.3%, 1.0089 58.8%, 1);
+}
+
+[data-ei-tone="ok"] { --ei-tone: var(--ei-ok); }
+[data-ei-tone="info"] { --ei-tone: var(--ei-info); }
+[data-ei-tone="watch"] { --ei-tone: var(--ei-watch); }
+[data-ei-tone="crit"] { --ei-tone: var(--ei-crit); }
+[data-ei-tone="idle"] { --ei-tone: var(--ei-idle); }
+
+/* 12열 컨테이너 쿼리 벤토 */
+.ei-scope {
+  container: ei / inline-size;
+  color: var(--ei-text);
+  word-break: keep-all;
+}
+.ei-scope *, .ei-scope *::before, .ei-scope *::after { box-sizing: border-box; }
+.ei-num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.ei-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ei-bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+.ei-bento > * {
+  grid-column: span var(--c, 12);
+  animation: ei-rise 0.42s var(--ei-out) calc(min(var(--i, 0), 8) * 45ms) backwards;
+}
+.ei-bento > .ei-glass { animation-name: ei-frost; }
+@container ei (max-width: 1023px) {
+  .ei-bento > * { grid-column: span var(--m, 12); }
+}
+@container ei (max-width: 639px) {
+  .ei-bento { gap: 12px; }
+  .ei-bento > * { grid-column: 1 / -1; }
+}
+
+.ei-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 20px;
+  border-radius: var(--r-tile, 16px);
+  background: var(--ei-surface);
+  box-shadow: var(--ei-card-shadow);
+}
+.ei-card.ei-kpi { gap: 8px; padding: 16px; }
+.ei-glass {
+  background: var(--ei-glass);
+  box-shadow: var(--ei-float);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+}
+.ei-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-block-size: 24px;
+}
+.ei-head h3 { margin: 0; font-size: 0.875rem; font-weight: 660; line-height: 1.4; color: var(--ei-text); }
+.ei-head small { font-size: 0.75rem; line-height: 1.35; color: var(--ei-text-2); }
+.ei-xl { margin: 0; font-size: clamp(1.375rem, 2.2vw, 1.75rem); font-weight: 700; line-height: 1.2; color: var(--ei-text); }
+
+/* 5단 신호 배지: 색 + 모양 + 무게 */
+.ei-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 24px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ei-tone, var(--ei-idle));
+  background: color-mix(in oklab, var(--ei-tone, var(--ei-idle)) 11%, transparent);
+}
+.ei-badge::before {
+  content: "";
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ei-badge[data-ei-tone="info"]::before {
+  background: linear-gradient(90deg, currentColor 50%, transparent 0);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.ei-badge[data-ei-tone="idle"]::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.ei-badge[data-ei-tone="watch"] {
+  background: color-mix(in oklab, var(--ei-tone) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ei-tone) 42%, transparent);
+}
+.ei-badge[data-ei-tone="watch"]::before {
+  border-radius: 1px;
+  rotate: 45deg;
+  scale: 0.85;
+}
+.ei-badge[data-ei-tone="crit"] {
+  font-weight: 700;
+  color: var(--ei-on-crit);
+  background: var(--ei-tone);
+}
+.ei-badge[data-ei-tone="crit"]::before {
+  border-radius: 0;
+  clip-path: polygon(50% 4%, 100% 96%, 0 96%);
+}
+
+/* Vercel 스타일 스프링 링 게이지 */
+.ei-gauge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: var(--size, 96px);
+  aspect-ratio: 1;
+  flex: none;
+}
+.ei-gauge > * { grid-area: 1 / 1; }
+.ei-gauge-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+.ei-gauge-center b {
+  font-size: calc(var(--size, 96px) * 0.24);
+  font-weight: 720;
+  line-height: 1;
+  color: var(--ei-text);
+}
+.ei-gauge-center span {
+  font-size: 0.75rem;
+  font-weight: 560;
+  color: var(--ei-text-2);
+}
+.ei-ring {
+  --gap: 5;
+  --ei-v: var(--to, 0);
+  inline-size: 100%;
+  overflow: visible;
+  transition: --ei-v 0.6s var(--ei-spring);
+  animation: ei-ring-fill 0.9s var(--ei-spring) backwards;
+}
+.ei-ring circle {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+  transform-origin: 50px 50px;
+}
+.ei-ring .val {
+  stroke: var(--ei-tone, var(--ei-info));
+  stroke-dasharray: calc(var(--ei-v) * 1px) 100px;
+  transform: rotate(-90deg);
+  opacity: clamp(0, var(--ei-v), 1);
+}
+.ei-ring.is-prism .val { stroke: var(--ei-ring-grad); }
+.ei-ring .rest {
+  --r: calc(100 - var(--ei-v) - 2 * var(--gap));
+  stroke: var(--ei-track);
+  stroke-dasharray: max(0px, var(--r) * 1px) 100px;
+  transform: rotate(calc(-90deg - var(--gap) * 3.6deg)) scaleY(-1);
+  opacity: clamp(0, var(--r), 1);
+}
+
+/* 다중 호 건강 링 (미검증은 얇은 선) */
+.ei-health { inline-size: 100%; overflow: visible; }
+.ei-health circle {
+  --ei-l: var(--to, 0);
+  fill: none;
+  stroke: var(--ei-tone, var(--ei-idle));
+  stroke-width: 10;
+  transform: rotate(-90deg);
+  transform-origin: 50px 50px;
+  stroke-dasharray: max(0px, var(--ei-l) * 1px - 1px) 100px;
+  stroke-dashoffset: calc(var(--s, 0) * -1px);
+  animation: ei-arc-fill 0.55s var(--ei-out) calc(var(--s, 0) * 4ms) backwards;
+}
+.ei-health circle[data-open="true"] { stroke-width: 4; }
+
+/* Perplexity 스타일 스파크라인 & 분할 막대 */
+.ei-spark { block-size: 30px; margin-block-start: auto; color: var(--ei-up); }
+.ei-spark[data-dir="down"] { color: var(--ei-down); }
+.ei-spark[data-dir="info"] { color: var(--ei-info); }
+.ei-spark svg { display: block; inline-size: 100%; block-size: 100%; overflow: visible; }
+
+.ei-seg {
+  --n: 5;
+  display: inline-block;
+  inline-size: calc(var(--n) * 8px - 2px);
+  block-size: 6px;
+  vertical-align: middle;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--ei-tone, var(--ei-info)) calc(var(--on, 0) * 8px - 1px), var(--ei-track) 0);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+}
+
+/* 인터랙티브 영역·추이 차트 (크로스헤어 + 플로팅 유리 툴팁) */
+.ei-plot {
+  --x: 0px;
+  --y: 0px;
+  position: relative;
+  block-size: clamp(195px, 22vw, 250px);
+  touch-action: pan-y;
+  cursor: crosshair;
+  border-radius: 10px;
+  outline: none;
+}
+.ei-plot:focus-visible { outline: 2px solid var(--ei-info); outline-offset: 2px; }
+.ei-plot svg { display: block; inline-size: 100%; block-size: 100%; }
+.ei-plot text { font-size: 12px; fill: var(--ei-text-3); font-variant-numeric: tabular-nums; }
+.ei-plot .grid { stroke: var(--ei-line); stroke-dasharray: 3 3; }
+.ei-plot .base { stroke: var(--ei-text-3); stroke-width: 0.8; stroke-dasharray: 4 4; }
+.ei-cross, .ei-dot, .ei-tip {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.ei-plot[data-on="true"] :is(.ei-cross, .ei-dot, .ei-tip) { visibility: visible; }
+.ei-cross {
+  inline-size: 1px;
+  block-size: calc(100% - 24px);
+  translate: var(--x) 0;
+  background: color-mix(in oklab, var(--ei-text) 48%, transparent);
+}
+.ei-dot {
+  inline-size: 10px;
+  block-size: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  translate: var(--x) var(--y);
+  background: var(--ei-tone, var(--ei-info));
+  box-shadow: 0 0 0 2.5px var(--ei-surface);
+}
+.ei-tip {
+  min-inline-size: 174px;
+  overflow: hidden;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  z-index: 6;
+  translate: calc(var(--x) + 12px) 6px;
+}
+.ei-tip[data-flip="true"] { translate: calc(var(--x) - 100% - 12px) 6px; }
+.ei-tip-head {
+  display: block;
+  padding: 6px 10px;
+  font-weight: 660;
+  color: var(--ei-text);
+  border-block-end: 1px solid var(--ei-line);
+  background: color-mix(in oklab, var(--ei-text) 6%, transparent);
+}
+.ei-tip dl { display: grid; gap: 4px; margin: 0; padding: 7px 10px 8px; }
+.ei-tip dl > div { display: flex; justify-content: space-between; gap: 14px; }
+.ei-tip dt { color: var(--ei-text-2); }
+.ei-tip dd { margin: 0; font-weight: 640; color: var(--ei-text); font-variant-numeric: tabular-nums; }
+
+/* 스프링 슬라이딩 캡슐 탭 */
+.ei-tabs {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--r-pill, 999px);
+  background: var(--ei-track);
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+.ei-tabs-thumb {
+  position: absolute;
+  z-index: -1;
+  inset-block: 3px;
+  inset-inline-start: 0;
+  inline-size: var(--w, 0px);
+  translate: var(--x, 0px) 0;
+  border-radius: inherit;
+  background: var(--ei-surface);
+  box-shadow: 0 0 0 0.5px var(--ei-line), 0 1px 3px rgba(15, 23, 42, 0.16);
+}
+.ei-tabs[data-ready="true"] .ei-tabs-thumb {
+  transition: translate 0.42s var(--ei-spring), inline-size 0.42s var(--ei-spring);
+}
+.ei-tabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  padding: 5px 13px;
+  border-radius: var(--r-pill, 999px);
+  font: 560 0.8125rem/1.4 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--ei-text-2);
+  transition: color 0.14s ease;
+}
+.ei-tabs button:hover,
+.ei-tabs button[aria-selected="true"] { color: var(--ei-text); }
+.ei-tabs button[aria-selected="true"] { font-weight: 660; }
+.ei-tabs button em {
+  font-style: normal;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+/* 5축 제출 전 점검 레이더 */
+.ei-radar svg {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 320px;
+  margin-inline: auto;
+  overflow: visible;
+}
+.ei-radar .grid { fill: none; stroke: var(--ei-line); }
+.ei-radar .pass { fill: none; stroke: var(--ei-text-3); stroke-dasharray: 3 3; }
+.ei-radar .area {
+  fill: color-mix(in oklab, var(--ei-info) 18%, transparent);
+  stroke: var(--ei-info);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+.ei-radar .dot { fill: var(--ei-info); }
+.ei-radar .low-mark { fill: var(--ei-watch); stroke: var(--ei-surface); stroke-width: 1.5; }
+.ei-radar .crit-mark { fill: var(--ei-crit); stroke: var(--ei-surface); stroke-width: 1.5; }
+.ei-radar .none { fill: var(--ei-surface); stroke: var(--ei-idle); stroke-width: 1.5; }
+.ei-radar text { font-size: 12px; fill: var(--ei-text-2); dominant-baseline: middle; }
+.ei-radar text.is-low { font-weight: 660; fill: var(--ei-watch); }
+.ei-radar text.is-crit { font-weight: 700; fill: var(--ei-crit); }
+.ei-radar .shape {
+  transform-box: view-box;
+  transform-origin: 160px 130px;
+  animation: ei-bloom 0.65s var(--ei-spring) backwards;
+}
+
+/* 역량 히트맵 */
+.ei-heat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+.ei-heat-cell {
+  --a: 0%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-block-size: 38px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  font: 560 0.78125rem/1.3 var(--font-ui);
+  color: var(--ei-text);
+  background: color-mix(in oklab, var(--ei-info) var(--a), var(--ei-surface));
+  box-shadow: inset 0 0 0 1px var(--ei-line);
+  cursor: pointer;
+  text-align: start;
+  transition: transform 0.16s var(--ei-out), box-shadow 0.16s ease;
+}
+.ei-heat-cell[data-l="1"] { --a: 15%; }
+.ei-heat-cell[data-l="2"] { --a: 32%; }
+.ei-heat-cell[data-l="3"] { --a: 56%; }
+.ei-heat-cell[data-l="4"] { --a: 96%; color: var(--ei-heat-inv); }
+.ei-heat-cell[data-open="true"] {
+  outline: 1.5px dashed var(--ei-text-2);
+  outline-offset: -3px;
+}
+.ei-heat-cell[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--ei-info);
+}
+.ei-heat-cell:hover { transform: translateY(-1px); }
+
+/* 대표 카드 전용 2.5도 3D 스페큘러 틸트 (차트 카드에는 절대 쓰지 않는다) */
+.ei-tilt {
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+}
+.ei-tilt::before,
+.ei-tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.ei-tilt::after {
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), var(--ei-tilt-sheen), transparent 65%);
+}
+.ei-tilt::before {
+  padding: 1px;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), var(--ei-tilt-edge), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.ei-tilt[data-lit="true"]::before,
+.ei-tilt[data-lit="true"]::after { opacity: 1; }
+
+@keyframes ei-rise { from { opacity: 0; translate: 0 10px; } }
+@keyframes ei-frost {
+  from {
+    background-color: transparent;
+    -webkit-backdrop-filter: blur(0) saturate(100%);
+    backdrop-filter: blur(0) saturate(100%);
+    translate: 0 -6px;
+    scale: 0.988;
+  }
+}
+@keyframes ei-ring-fill { from { --ei-v: 0; } }
+@keyframes ei-arc-fill { from { --ei-l: 0; } }
+@keyframes ei-bloom { from { transform: scale(0.01); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ei-bento > *, .ei-ring, .ei-health circle, .ei-radar .shape { animation: none !important; }
+  .ei-ring, .ei-tabs[data-ready="true"] .ei-tabs-thumb, .ei-heat-cell { transition: none !important; }
+  .ei-tilt { transform: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ei-glass {
+    background: var(--ei-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .ei-card, .ei-glass { border: 1px solid CanvasText; }
+  .ei-ring .val { stroke: CanvasText; }
+  .ei-ring .rest { stroke: GrayText; }
+}

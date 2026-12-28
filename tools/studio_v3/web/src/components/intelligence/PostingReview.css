@@ -1,0 +1,145 @@
+/* 공고에서 읽은 직무 고르기. 색과 유리의 값은 styles.css 의 토큰만 쓴다.
+   대화창 안에서도 쓰므로 화면이 아니라 놓인 자리의 폭을 본다. */
+.posting-review {
+  container: posting-review / inline-size;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.posting-review :is(h3, p, ul, dl, dd) { margin: 0; }
+.posting-review ul { padding: 0; list-style: none; }
+.posting-review h3 { min-width: 0; font-size: 1.1875rem; font-weight: 700; line-height: 1.4; letter-spacing: -.03em; }
+
+.pr-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.pr-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: var(--specular), var(--shadow);
+}
+.pr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.pr-tag {
+  flex: none;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--fill-1);
+  color: var(--mute);
+  font-size: .8125rem;
+  font-weight: 620;
+}
+.pr-group { background: var(--ok-soft); color: var(--ok); }
+.pr-eyebrow { padding-bottom: 6px; color: var(--accent-deep); font-size: .875rem; font-weight: 640; }
+.pr-lead, .pr-empty > p { padding-top: 6px; color: var(--mute); font-size: .9375rem; }
+.pr-missing { color: var(--mute); font-weight: 450; }
+
+.posting-review .pr-notes {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-chip);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: .875rem;
+}
+
+.pr-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-inline: 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-control);
+  color: var(--mute);
+}
+.pr-find svg { flex: none; }
+.pr-find input { flex: 1; min-width: 0; min-height: 40px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); }
+.pr-find input::placeholder { color: var(--mute); opacity: 1; }
+.pr-find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pr-found { color: var(--mute); font-size: .875rem; }
+.pr-found:not(:empty) { padding-top: 8px; }
+
+/* 안쪽 여백은 스크롤 상자가 초점 테두리를 자르지 않게 둔다 */
+.pr-roles { display: grid; gap: 10px; max-height: min(440px, 56vh); margin: 9px -5px -5px; padding: 5px; overflow-y: auto; }
+.pr-role {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 13px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-tile);
+  cursor: pointer;
+  transition: border-color var(--speed-hover) var(--ease), background-color var(--speed-hover) var(--ease);
+}
+.pr-role-text { flex: 1; min-width: 0; }
+.pr-role strong { display: block; font-size: 1.0625rem; font-weight: 680; line-height: 1.45; }
+.pr-role small {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--mute);
+  font-size: .9375rem;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pr-role input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.pr-role:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.pr-role:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pr-role input:focus-visible { outline: none; }
+.pr-role:has(:disabled) { cursor: default; opacity: .62; }
+@media (hover: hover) {
+  .pr-role:hover:not(:has(:disabled)) { border-color: var(--accent); }
+}
+
+.posting-review dl { margin-top: 8px; }
+.posting-review dl > div { display: grid; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.posting-review dt { color: var(--mute); font-size: .9375rem; font-weight: 560; }
+.posting-review dd { min-width: 0; font-weight: 560; }
+.posting-review dd li { position: relative; padding-left: 13px; }
+.posting-review dd li + li { margin-top: 4px; }
+.posting-review dd li::before { content: ''; position: absolute; left: 1px; top: .68em; width: 4px; height: 4px; border-radius: 50%; background: var(--mute); }
+
+.posting-review summary { min-height: 28px; padding-block: 3px; border-radius: 6px; color: var(--accent-deep); font-size: .9375rem; font-weight: 620; cursor: pointer; }
+.posting-review :is(summary, .pr-source):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pr-fold { margin-top: 10px; }
+.pr-rest { margin-top: 4px; }
+.pr-rest ul { margin-top: 4px; }
+.pr-fold > .pr-missing { padding-top: 4px; font-size: .9375rem; }
+.pr-source {
+  max-height: 280px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border-radius: var(--r-chip);
+  background: var(--fill-1);
+  color: var(--soft);
+  font-size: .9375rem;
+  white-space: pre-wrap;
+}
+.pr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pr-detail { position: relative; }
+
+@container posting-review (min-width: 440px) {
+  .posting-review dl > div { grid-template-columns: 82px minmax(0, 1fr); }
+}
+@container posting-review (min-width: 720px) {
+  .pr-layout { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 18px; }
+  .pr-card { padding: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-role { transition: none; }
+}
+@media (forced-colors: active) {
+  .pr-role:has(:checked) { border-color: Highlight; }
+}

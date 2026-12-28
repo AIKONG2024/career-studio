@@ -1,0 +1,227 @@
+/* 기업 조사 첫 화면. 색과 유리의 값은 styles.css 의 토큰만 쓴다.
+   놓인 자리의 폭을 보고 320px 부터 넓은 화면까지 한 벌로 맞춘다. */
+.company-brief {
+  container: company-brief / inline-size;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.company-brief :is(h3, h4, p, ul, blockquote) { margin: 0; }
+.company-brief ul { padding: 0; list-style: none; }
+
+.cb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 확인 막대: 떠 있는 유리 한 장 */
+.cb-check {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-tile);
+  background: color-mix(in srgb, var(--glass-base) var(--glass-alpha), transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--specular), var(--shadow);
+}
+.cb-site { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .9375rem; }
+.cb-site strong { font-weight: 650; }
+.cb-dot { flex: none; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--ok); }
+.cb-check[data-tone="watch"] .cb-dot { background: var(--warn); }
+.cb-check[data-tone="watch"] .cb-site strong { color: var(--warn); }
+
+.cb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  max-width: 100%;
+  color: var(--accent-deep);
+  font-size: .875rem;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+.cb-link > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cb-link > svg { flex: none; }
+.cb-link:hover { text-decoration-color: currentColor; }
+
+.company-brief summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.company-brief summary::-webkit-details-marker { display: none; }
+.company-brief summary::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline: 2px 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--spring-fade-fast);
+}
+.company-brief details[open] > summary::before { transform: rotate(45deg); }
+.company-brief :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cb-coverage > summary { color: var(--soft); font-size: .9375rem; }
+.cb-coverage > ul { display: grid; gap: 2px; margin-top: 8px; }
+.cb-coverage li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--rule);
+  font-size: .875rem;
+}
+.cb-cov-label { font-weight: 620; }
+.cb-cov-state { color: var(--ok); font-weight: 620; text-align: end; }
+.cb-coverage li:is([data-state="missing"], [data-state="previous"]) .cb-cov-state { color: var(--warn); }
+.cb-coverage li[data-state="summary"] .cb-cov-state { color: var(--soft); }
+.cb-cov-src { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; color: var(--mute); }
+.cb-coverage-none { color: var(--mute); font-size: .9375rem; }
+
+.cb-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-chip);
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: .875rem;
+}
+.cb-add p { flex: 1 1 220px; min-width: 0; }
+
+.cb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: .9375rem;
+  font-weight: 620;
+  cursor: pointer;
+  transition: background var(--speed-hover) var(--ease), transform var(--speed-press) var(--ease);
+}
+.cb-btn:hover:not(:disabled) { background: var(--fill-1); }
+.cb-btn:active:not(:disabled) { transform: scale(.98); }
+.cb-btn:disabled { opacity: .55; cursor: not-allowed; }
+.cb-primary { border-color: transparent; background: var(--accent); color: var(--accent-ink); box-shadow: var(--cta-shadow); }
+.cb-primary:hover:not(:disabled) { background: var(--accent-deep); }
+
+/* 근거의 종류: 색만이 아니라 글자로도 구분한다 */
+.cb-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--mute); font-size: .8125rem; }
+.cb-legend > span:first-child { margin-inline-end: 2px; }
+.cb-basis {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--fill-1);
+  color: var(--soft);
+  font-size: .8125rem;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.cb-basis[data-basis="posting"] { background: var(--accent-soft); color: var(--accent-deep); }
+.cb-basis[data-basis="company"] { background: var(--ok-soft); color: var(--ok); }
+.cb-basis[data-basis="interpretation"] { border: 1px dashed var(--rule-strong); background: transparent; color: var(--soft); }
+.cb-basis[data-basis="question"] { background: var(--warn-soft); color: var(--warn); }
+
+.cb-parts { display: grid; gap: 14px; }
+.cb-part {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: var(--specular), var(--shadow);
+}
+.cb-part h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; }
+.cb-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.cb-group { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.cb-group h4 { color: var(--mute); font-size: .875rem; font-weight: 640; }
+
+.cb-items { display: grid; gap: 8px; }
+.cb-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--r-chip);
+  background: var(--fill-1);
+}
+.cb-item[data-basis="interpretation"] { border: 1px dashed var(--rule-strong); background: transparent; }
+.cb-text { font-size: .9375rem; line-height: 1.65; }
+.cb-item-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cb-noproof { color: var(--bad); font-size: .8125rem; font-weight: 600; }
+
+.cb-proof > summary { color: var(--accent-deep); font-size: .875rem; font-weight: 600; }
+.cb-proof-from { min-width: 0; color: var(--mute); font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-proof > ul { display: grid; gap: 8px; margin-top: 6px; }
+.cb-cite { display: grid; gap: 3px; padding: 8px 10px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--rule); }
+.cb-cite blockquote {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--rule-strong);
+  color: var(--soft);
+  font-size: .875rem;
+  line-height: 1.6;
+}
+.cb-cite-meta { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--mute); font-size: .8125rem; }
+
+.cb-more > summary { color: var(--soft); font-size: .875rem; font-weight: 600; }
+.cb-more > ul { margin-top: 8px; }
+.cb-empty, .cb-gaps { color: var(--mute); font-size: .875rem; }
+
+.cb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cb-actions .cb-btn { flex: 1 1 160px; }
+
+@container company-brief (min-width: 560px) {
+  .cb-check { grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: start; column-gap: 16px; }
+  .cb-site { grid-column: 1; }
+  .cb-coverage, .cb-coverage-none { grid-column: 2; }
+  .cb-add { grid-column: 1 / -1; }
+  .cb-actions .cb-btn { flex: 0 0 auto; }
+}
+@container company-brief (min-width: 760px) {
+  .cb-part { padding: 20px 22px; }
+  .cb-groups { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .company-brief summary::before, .cb-btn { transition: none; }
+  .cb-btn:active:not(:disabled) { transform: none; }
+}
+@media (forced-colors: active) {
+  .cb-basis, .cb-item, .cb-part, .cb-check { border: 1px solid CanvasText; }
+}
