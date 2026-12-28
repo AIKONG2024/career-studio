@@ -11,6 +11,9 @@ import unicodedata
 import zipfile
 import zlib
 
+import doc_reference_schema
+import osutil
+
 
 PACK_DIR = "style_examples"
 LK_MEMBER = "모범/정리/LK.jsonl"
@@ -23,6 +26,7 @@ MEMBER_LIMITS = {
     QMETA_MEMBER: 8 * _MIB,
     GUIDE_MEMBER: 128 * 1024,
 }
+OPTIONAL_MEMBER_LIMITS = doc_reference_schema.PACK_OPTIONAL_MEMBERS
 DIRECTORIES = {"모범", "모범/정리", "분석"}
 ACTIVE_PHASES = {"downloading", "installing", "indexing"}
 _TRANSPORT_CODES = {"wrong", "wait", "off", "network", "damaged"}
@@ -69,7 +73,8 @@ def installed_root(db):
 def _members(archive):
     found = {}
     seen = set()
-    # 필요한 세 파일과 이를 담는 디렉터리 항목 이외에는 일절 허용하지 않는다.
+    limits = {**MEMBER_LIMITS, **OPTIONAL_MEMBER_LIMITS}
+    # 정해 둔 필수·선택 파일과 이를 담는 디렉터리만 받는다.
     for info in archive.infolist():
         name = unicodedata.normalize("NFC", info.orig_filename)
         is_dir = info.is_dir()
@@ -82,12 +87,12 @@ def _members(archive):
             if key not in DIRECTORIES or kind not in (0, stat.S_IFDIR) or info.file_size != 0:
                 raise PackError("damaged")
         else:
-            if key not in MEMBER_LIMITS or kind not in (0, stat.S_IFREG):
+            if key not in limits or kind not in (0, stat.S_IFREG):
                 raise PackError("damaged")
-            if not 0 < info.file_size <= MEMBER_LIMITS[key]:
+            if not 0 < info.file_size <= limits[key]:
                 raise PackError("damaged")
             found[key] = info
-    if found.keys() != MEMBER_LIMITS.keys():
+    if not MEMBER_LIMITS.keys() <= found.keys():
         raise PackError("damaged")
     return found
 
@@ -132,6 +137,24 @@ def _validate_jsonl(path, corpus):
         raise PackError("damaged")
 
 
+def _validate_doc_jsonl(path, kind):
+    from doc_reference_catalog import valid_record
+
+    found = set()
+    with path.open(encoding="utf-8") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not valid_record(row, kind) or row["item_key"] in found:
+                raise PackError("damaged")
+            # NaN, 무한대와 짝이 없는 surrogate는 JSON 응답으로 보낼 수 없다.
+            json.dumps(row, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            found.add(row["item_key"])
+    if not found:
+        raise PackError("damaged")
+
+
 def install(db, payload):
     """고정 멤버만 임시 폴더로 검증·복사하고, 완성 폴더를 한 번에 공개한다."""
     if not _cache_is_safe(db):
@@ -147,6 +170,7 @@ def install(db, payload):
         with tempfile.TemporaryDirectory(prefix=".style-pack-", dir=db.cache_dir) as temp:
             stage = pathlib.Path(temp) / PACK_DIR
             stage.mkdir(mode=0o700)
+            limits = {**MEMBER_LIMITS, **OPTIONAL_MEMBER_LIMITS}
             with zipfile.ZipFile(io.BytesIO(payload)) as archive:
                 for name, info in _members(archive).items():
                     path = stage / name
@@ -160,7 +184,7 @@ def install(db, payload):
                             if not chunk:
                                 break
                             size += len(chunk)
-                            if size > MEMBER_LIMITS[name] or size > info.file_size:
+                            if size > limits[name] or size > info.file_size:
                                 raise PackError("damaged")
                             dest.write(chunk)
                         if size != info.file_size:
@@ -169,6 +193,10 @@ def install(db, payload):
                         os.fsync(dest.fileno())
             _validate_jsonl(stage / LK_MEMBER, corpus=True)
             _validate_jsonl(stage / QMETA_MEMBER, corpus=False)
+            for kind, name in doc_reference_schema.DOC_FILENAMES.items():
+                path = stage / doc_reference_schema.CORPUS_DIR / name
+                if path.is_file():
+                    _validate_doc_jsonl(path, kind)
             # 완성된 다른 설치나 기존 수동 파일을 덮어쓰지 않는다. 동시 rename의
             # 경우에도 이미 공개된 비어 있지 않은 디렉터리는 교체할 수 없다.
             if installed_root(db):
@@ -176,7 +204,7 @@ def install(db, payload):
             if target.exists() or target.is_symlink() or not _cache_is_safe(db):
                 raise PackError("storage")
             try:
-                stage.rename(target)
+                osutil.rename(stage, target)
             except OSError:
                 if not installed_root(db):
                     raise

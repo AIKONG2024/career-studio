@@ -2,8 +2,8 @@
 """커리어 스튜디오 v3 합격 글 유형 분류 · 추천 · 뼈대 주입 · 초안 견줌 모듈.
 
 설계 원칙:
-1. 유형은 이 Mac 의 합격 글(문체 선별 코퍼스) 여러 편에서 만들고,
-   사용자의 좋아요 · 싫어요는 그 가운데 추천 차례를 정하는 데 쓴다.
+1. 유형은 글 쓰는 AI 가 나오기 전(2022년까지) 이 Mac 의 합격 글(문체 선별 코퍼스) 여러 편에서 만들고
+   (그런 글이 한 편도 없을 때만 있는 글 전부로 만든다), 사용자의 좋아요 · 싫어요는 그 가운데 추천 차례를 정하는 데 쓴다.
 2. 유형마다 합격 글이 20편 이상 있어야 유형으로 인정한다(최대 5개).
 3. 가르는 기준은 사람이 한 줄로 알아듣는 규칙 하나를 쓴다:
    - 기본: '무엇으로 여는가(경험·현장 / 생각·회사) × 문단 수(1~2 / 3~4 / 5문단 이상)'
@@ -11,7 +11,8 @@
      '문단 수(1~2 / 3~4 / 5문단 이상)' 1축을 쓴다(이때도 20편 이상만 인정).
 4. 남의 합격 글 문장과 표현은 어디에도 넣지 않는다(유형 목록, 캐시, 프롬프트, 견줌 결과 모두 0%).
 5. 만든 유형 목록은 career_db/cache/style_types.json 에 캐싱하고,
-   합격 글이나 내 좋아요 · 싫어요 표시가 바뀌면 자동으로 다시 만든다.
+   합격 글이나 내 좋아요 · 싫어요 표시가 바뀌면 자동으로 다시 만든다. 글마다 잰 숫자는 style_measures.json 에
+   따로 남겨, 표시만 바뀐 때에는 글을 다시 재지 않는다.
 """
 import argparse
 import collections
@@ -28,13 +29,14 @@ for _p in (ROOT / "tools", ROOT / "tools" / "analyze", ROOT / "tools" / "studio"
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-import ai as v3_ai  # noqa: E402
+import ai_guides  # noqa: E402
 import compare as cmp_mod  # noqa: E402
 import db as v3_db  # noqa: E402
-import rlhf as v3_rlhf  # noqa: E402
+import style_corpus  # noqa: E402
 
-CACHE_VERSION = "0.1"
+CACHE_VERSION = "0.2"
 CACHE_FILENAME = "style_types.json"
+MEASURES_FILENAME = "style_measures.json"
 MIN_ESSAYS_PER_TYPE = 20
 MAX_TYPES_PER_QTYPE = 5
 MAX_RECOMMEND = 3
@@ -105,8 +107,7 @@ _TYPE_LABELS = {
     ),
 }
 
-_MEASURED_LOCK = threading.Lock()
-_MEASURED_MEMO = {}
+_BUILD_LOCK = threading.Lock()
 
 
 def _classify_open_group(meta: dict) -> str:
@@ -123,38 +124,60 @@ def _classify_para_group(para_count: int) -> str:
     return "p5p"
 
 
-def _measure_item(item: dict) -> dict:
-    """합격 글 한 편을 문장 없이 5개 숫자 지표로 잰다(메모리 재사용)."""
-    ans = item.get("answer") or ""
-    ikey = item.get("item_key") or ""
-    cache_key = (ikey, len(ans))
-    if ikey:
-        with _MEASURED_LOCK:
-            got = _MEASURED_MEMO.get(cache_key)
-        if got is not None:
-            return got
-    m = cmp_mod.measure_essay(ans)
-    p_cnt = int((item.get("meta") or {}).get("para_count") or 0)
-    if p_cnt <= 0:
-        p_cnt = v3_rlhf.split_paragraphs_and_sentences(ans)["para_count"]
-    out = {
-        "paragraphs": p_cnt,
-        "sentences": m["sentences"],
-        "sent_len_avg": m["sent_len_avg"],
-        "conn_per_sent": m["conn_per_sent"],
-        "num_sent_pct": m["num_sent_pct"],
-    }
-    if ikey:
-        with _MEASURED_LOCK:
-            _MEASURED_MEMO[cache_key] = out
-    return out
+class _Measures:
+    """합격 글마다 잰 숫자 다섯. 모두 다시 재면 수십 초가 걸려 파일로 남긴다(글은 남기지 않는다).
+
+    좋아요 · 싫어요만 바뀌면 잰 숫자는 그대로 쓰고, 합격 글 파일이 바뀌면(sig) 버리고 다시 잰다.
+    """
+
+    KEYS = ("paragraphs", "sentences", "sent_len_avg", "conn_per_sent", "num_sent_pct")
+
+    def __init__(self, path, sig: str):
+        self.path, self.sig, self.rows, self.grew = path, sig, {}, False
+        try:
+            got = json.loads(path.read_text(encoding="utf-8")) if path is not None else {}
+            if got.get("version") == CACHE_VERSION and got.get("corpus_sig") == sig:
+                self.rows = {k: v for k, v in got["rows"].items() if len(v) == len(self.KEYS)}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            self.rows = {}
+
+    def of(self, item: dict) -> dict:
+        ans = item.get("answer") or ""
+        key = "%s|%d" % (item.get("item_key") or "", len(ans))
+        row = self.rows.get(key)
+        if row is None:
+            m = cmp_mod.measure_essay(ans)
+            p_cnt = int((item.get("meta") or {}).get("para_count") or 0)
+            if p_cnt <= 0:
+                p_cnt = style_corpus.split_paragraphs_and_sentences(ans)["para_count"]
+            row = [p_cnt] + [m[k] for k in self.KEYS[1:]]
+            if item.get("item_key"):
+                self.rows[key], self.grew = row, True
+        return dict(zip(self.KEYS, row))
+
+    def save(self) -> None:
+        if self.path is None or not self.grew:
+            return
+        _write_cache(self.path, json.dumps({"version": CACHE_VERSION, "corpus_sig": self.sig, "rows": self.rows},
+                                           ensure_ascii=False, separators=(",", ":")))
+
+
+def _write_cache(path: pathlib.Path, text: str) -> None:
+    """캐시는 못 써도 그만이다(다음에 다시 만든다)."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass
 
 
 def _measure_draft(text: str) -> dict:
     """초안 한 편을 유형 범위와 똑같은 잣대로 잰다."""
     t = (text or "").strip()
     m = cmp_mod.measure_essay(t)
-    p_cnt = v3_rlhf.split_paragraphs_and_sentences(t)["para_count"] if t else 0
+    p_cnt = style_corpus.split_paragraphs_and_sentences(t)["para_count"] if t else 0
     return {
         "paragraphs": p_cnt,
         "sentences": m["sentences"],
@@ -197,9 +220,9 @@ def _build_skeleton(qtype: str, open_group: str, para_group: str, dominant_endin
         else "내 경험과 회사 방향이 맞닿는 이유를 차분한 평서문으로 정리하며 마무리"
     )
     close_exp = (
-        "이 경험으로 만든 기준을 지원 직무에 어떻게 이어 갈지 짧게 마무리"
+        "직무와 연결해 달라는 문항일 때만 본인이 밝힌 일하는 기준으로 마무리"
         if is_aspiration_end
-        else "겪은 경험에서 얻은 배움과 일하는 기준을 담백하게 정리하며 마무리"
+        else "실제로 한 일에서 마무리하고, 배운 점을 물을 때만 본인의 답을 덧붙이기"
     )
 
     if qtype == "지원동기":
@@ -274,7 +297,7 @@ def _build_skeleton(qtype: str, open_group: str, para_group: str, dominant_endin
                 "1문단: 역량을 보여 줄 실제 현장·프로젝트 장면으로 바로 열기",
                 "2문단: 문제의 핵심이나 선택 기준을 짧은 단독 문단으로 짚기",
                 "3문단: 내가 직접 설계·실행한 행동 정리",
-                "4문단: 확인된 결과와 주변·현장의 변화 서술",
+                "4문단: 직접 관찰한 변화가 있다면 그 장면만 적기",
                 "5문단: " + close_exp,
             ]
         return [
@@ -302,8 +325,8 @@ def _build_skeleton(qtype: str, open_group: str, para_group: str, dominant_endin
             "1문단: 지원 직무에서 바라보는 핵심 과제로 담백하게 열기",
             "2문단: 그 과제를 풀기 위해 내가 먼저 집중할 한 가지를 짧은 문단으로 짚기",
             "3문단: 입사 초기 내 경험과 연결되는 실행 계획",
-            "4문단: 중장기 확장 방향과 협업 태도",
-            "5문단: 과장 없는 성장 다짐으로 마무리",
+            "4문단: 본인이 밝힌 다음 계획이 있다면 맡고 싶은 일과 함께 쓰기",
+            "5문단: 먼저 해 볼 일이나 판단 기준이 기록에 있다면 그 말로 마무리",
         ]
 
     if qtype == "산업 이슈":
@@ -354,7 +377,7 @@ def _build_skeleton(qtype: str, open_group: str, para_group: str, dominant_endin
     ]
 
 
-def _corpus_signature(corpus_items=None) -> str:
+def _corpus_signature(corpus_items=None, db: v3_db.CareerDB = None) -> str:
     """합격 글 코퍼스 변동 감지용 서명."""
     if corpus_items is not None:
         first_k = corpus_items[0].get("item_key", "") if corpus_items else ""
@@ -363,7 +386,7 @@ def _corpus_signature(corpus_items=None) -> str:
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
     parts = []
-    for p in (v3_rlhf.LK_PATH, v3_rlhf.QMETA_PATH):
+    for p in style_corpus._resolve_corpus_paths(db):      # 내려받은 문체 예시도 같은 자리에서 찾는다
         try:
             st = p.stat()
             parts.append("%s:%d:%d" % (p.name, st.st_mtime_ns, st.st_size))
@@ -383,9 +406,9 @@ def _rlhf_signature(reviews: dict) -> str:
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
-def _summarize_group(qtype: str, open_group: str, para_group: str, rule_label: str, group_items: list, reviews: dict) -> dict:
+def _summarize_group(qtype: str, open_group: str, para_group: str, rule_label: str, group_items: list, reviews: dict, measures) -> dict:
     """합격 글 묶음 하나에서 원문 없는 유형 요약(이름·풀이·뼈대·범위·편수·좋아요/싫어요)을 만든다."""
-    measured_list = [_measure_item(it) for it in group_items]
+    measured_list = [measures.of(it) for it in group_items]
     ranges = {}
     for key, label, unit, digits, _ in RANGE_METRICS:
         vals = [m[key] for m in measured_list if m[key] is not None]
@@ -437,32 +460,45 @@ def _summarize_group(qtype: str, open_group: str, para_group: str, rule_label: s
     }
 
 
+def _cached_catalog(cache_fp, c_sig: str, r_sig: str):
+    try:
+        cached = json.loads(cache_fp.read_text(encoding="utf-8"))
+        meta = cached.get("meta") if isinstance(cached, dict) else None
+        if (
+            isinstance(meta, dict)
+            and meta.get("version") == CACHE_VERSION
+            and meta.get("corpus_sig") == c_sig
+            and meta.get("rlhf_sig") == r_sig
+            and isinstance(cached.get("by_qtype"), dict)
+        ):
+            return cached
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def build_style_catalog(db: v3_db.CareerDB, corpus_items: list = None, force_rebuild: bool = False) -> dict:
     """문항 유형별 글의 유형 카탈로그를 만들거나 캐시에서 읽는다.
 
     합격 글이 없는 자리에서는 빈 카탈로그(by_qtype={})를 돌려준다.
     """
-    reviews = v3_rlhf.get_all_corpus_reviews(db) if db is not None else {}
-    c_sig = _corpus_signature(corpus_items)
+    reviews = style_corpus.get_all_corpus_reviews(db) if db is not None else {}
+    c_sig = _corpus_signature(corpus_items, db)
     r_sig = _rlhf_signature(reviews)
     cache_fp = (db.cache_dir / CACHE_FILENAME) if db is not None else None
+    use_cache = cache_fp is not None and not force_rebuild
+    got = _cached_catalog(cache_fp, c_sig, r_sig) if use_cache else None
+    if got is not None:
+        return got
+    with _BUILD_LOCK:      # 문항을 잇따라 열면 같은 일을 여럿이 하지 않게 한 번만 만든다
+        got = _cached_catalog(cache_fp, c_sig, r_sig) if use_cache else None
+        return got if got is not None else _make_catalog(db, corpus_items, reviews, c_sig, r_sig, cache_fp)
 
-    if (not force_rebuild) and cache_fp is not None and cache_fp.is_file():
-        try:
-            cached = json.loads(cache_fp.read_text(encoding="utf-8"))
-            meta = cached.get("meta") if isinstance(cached, dict) else None
-            if (
-                isinstance(meta, dict)
-                and meta.get("version") == CACHE_VERSION
-                and meta.get("corpus_sig") == c_sig
-                and meta.get("rlhf_sig") == r_sig
-                and isinstance(cached.get("by_qtype"), dict)
-            ):
-                return cached
-        except (OSError, ValueError):
-            pass
 
-    items = list(corpus_items) if corpus_items is not None else list(v3_rlhf._load_corpus_index())
+def _make_catalog(db, corpus_items, reviews: dict, c_sig: str, r_sig: str, cache_fp) -> dict:
+    items = list(corpus_items) if corpus_items is not None else list(style_corpus._load_corpus_index(db))
+    human = [it for it in items if style_corpus.before_ai(it.get("pass_year"))]
+    items = human or items
     if not items:
         empty = {
             "meta": {
@@ -480,6 +516,7 @@ def build_style_catalog(db: v3_db.CareerDB, corpus_items: list = None, force_reb
         }
         return empty
 
+    measures = _Measures(db.cache_dir / MEASURES_FILENAME if db is not None else None, c_sig)
     by_qt_raw = collections.defaultdict(list)
     for it in items:
         for qt in it.get("qtypes") or []:
@@ -505,7 +542,7 @@ def build_style_catalog(db: v3_db.CareerDB, corpus_items: list = None, force_reb
             m = it.get("meta") or {}
             p_cnt = int(m.get("para_count") or 0)
             if p_cnt <= 0:
-                p_cnt = v3_rlhf.split_paragraphs_and_sentences(it.get("answer") or "")["para_count"]
+                p_cnt = style_corpus.split_paragraphs_and_sentences(it.get("answer") or "")["para_count"]
             og = _classify_open_group(m)
             pg = _classify_para_group(p_cnt)
             grp2[(og, pg)].append(it)
@@ -523,7 +560,7 @@ def build_style_catalog(db: v3_db.CareerDB, corpus_items: list = None, force_reb
                 m = it.get("meta") or {}
                 p_cnt = int(m.get("para_count") or 0)
                 if p_cnt <= 0:
-                    p_cnt = v3_rlhf.split_paragraphs_and_sentences(it.get("answer") or "")["para_count"]
+                    p_cnt = style_corpus.split_paragraphs_and_sentences(it.get("answer") or "")["para_count"]
                 grp1[_classify_para_group(p_cnt)].append(it)
             valid1 = sorted(
                 [(pg, v) for pg, v in grp1.items() if len(v) >= MIN_ESSAYS_PER_TYPE],
@@ -532,7 +569,7 @@ def build_style_catalog(db: v3_db.CareerDB, corpus_items: list = None, force_reb
             if len(valid1) > len(valid2):
                 chosen = [("any", pg, RULE_LABEL_1AXIS, v) for pg, v in valid1[:MAX_TYPES_PER_QTYPE]]
 
-        built = [_summarize_group(qt, og, pg, rlbl, v, reviews) for og, pg, rlbl, v in chosen]
+        built = [_summarize_group(qt, og, pg, rlbl, v, reviews, measures) for og, pg, rlbl, v in chosen]
         by_qtype[qt] = built
         for entry in built:
             by_id[entry["id"]] = entry
@@ -544,6 +581,7 @@ def build_style_catalog(db: v3_db.CareerDB, corpus_items: list = None, force_reb
             "rlhf_sig": r_sig,
             "corpus_count": len(items),
             "corpus_available": True,
+            "until_year": style_corpus.LAST_YEAR_BEFORE_AI if human else None,
             "min_essays": MIN_ESSAYS_PER_TYPE,
             "made_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         },
@@ -552,14 +590,9 @@ def build_style_catalog(db: v3_db.CareerDB, corpus_items: list = None, force_reb
         "by_id": by_id,
     }
 
+    measures.save()
     if cache_fp is not None:
-        try:
-            cache_fp.parent.mkdir(parents=True, exist_ok=True)
-            tmp = cache_fp.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
-            tmp.replace(cache_fp)
-        except OSError:
-            pass
+        _write_cache(cache_fp, json.dumps(catalog, ensure_ascii=False, indent=2))
 
     return catalog
 
@@ -598,7 +631,7 @@ def recommend_for_question(
             "note": "이 자리에 합격 글 자료가 없어 유형을 추천할 수 없어요.",
             "items": [],
         }
-    if v3_ai.is_blank_cover_title(title):
+    if ai_guides.is_blank_cover_title(title):
         return {
             "qtype": "",
             "detected_qtypes": [],
@@ -609,7 +642,7 @@ def recommend_for_question(
             "items": [],
         }
 
-    detected = v3_ai.detect_question_types(title)
+    detected = ai_guides.detect_question_types(title)
     chosen_qt = ""
     candidates = []
     for qt in detected:
@@ -672,7 +705,7 @@ def get_style_type(db: v3_db.CareerDB, style_type_id: str, corpus_items: list = 
 
 
 def build_blueprint(db: v3_db.CareerDB, style_type_id: str, corpus_items: list = None):
-    """고른 유형의 뼈대와 범위를 ai.build_write_prompt 의 blueprint 모양으로 바꾼다(원문 문장 0%)."""
+    """고른 유형의 뼈대와 범위를 cover_prompt 가 받는 blueprint 모양으로 바꾼다(원문 문장 0%)."""
     st = get_style_type(db, style_type_id, corpus_items=corpus_items)
     if not st:
         return None
@@ -681,17 +714,17 @@ def build_blueprint(db: v3_db.CareerDB, style_type_id: str, corpus_items: list =
         "[고른 글의 유형: %s (%s · %s 합격 글 %d편 기준)]"
         % (st["name"], st["criterion"], st["qtype"], st["essay_count"]),
         "- 한 줄 특징: %s" % st["summary"],
-        "- 문단별 뼈대(차례대로 자연스럽게 따르기):",
+        "- 문단별 뼈대(실제 기록이 있고 문항에서 묻는 부분만 활용):",
     ]
     for step in st["skeleton"]:
         lines.append("  · %s" % step)
     lines.extend([
-        "- 목표 호흡 범위(합격 글 가운데 절반 25~75%):",
+        "- 참고용 분포(합격 글 가운데 절반 25~75%, 맞춰 쓸 필요 없음):",
         "  · 문단 수: %s / 문장 수: %s / 평균 문장 길이: %s"
         % (rng["paragraphs"]["text"], rng["sentences"]["text"], rng["sent_len_avg"]["text"]),
         "  · 문장 안 잇는 말: %s / 숫자가 든 문장 비율: %s"
         % (rng["conn_per_sent"]["text"], rng["num_sent_pct"]["text"]),
-        "- 주의: 없는 사실과 숫자는 절대 지어내지 말고, 내 소스 DB의 사실 안에서 위 뼈대와 호흡만 자연스럽게 따른다.",
+        "- 기록에 없는 결과, 이유, 계획, 다짐은 문단째 생략한다. 숫자와 문장 수는 참고만 한다. 문항에 대한 답과 글의 흐름이 먼저다.",
     ])
     return {
         "id": st["id"],

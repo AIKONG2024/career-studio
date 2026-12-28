@@ -3,7 +3,6 @@
 PURPOSES = ("finance", "business", "strategy")
 PURPOSE_BY_KIND = {
     "재무·실적": "finance",
-    "재무·종목": "finance",
     "사업구조·IR": "business",
     "뉴스룸·전략": "strategy",
 }
@@ -20,7 +19,7 @@ def validate_priorities(value):
 
 
 def ordered_search_specs(specs, priorities):
-    """Keep all six approved searches; only change their order."""
+    """Keep every approved search; only change their order."""
     if not priorities:
         return specs
     return sorted(specs, key=lambda spec: priorities.index(PURPOSE_BY_KIND[spec[0]])

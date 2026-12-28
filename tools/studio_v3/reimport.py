@@ -333,7 +333,7 @@ def _scan_legacy_applications(root_p: pathlib.Path) -> list:
             except (TypeError, ValueError):
                 lim = None
             raw_rule = _clean_text(qdoc.get("count_rule"))
-            count_rule = "공백 제외" if "제외" in raw_rule else "공백 포함"
+            count_rule = "바이트" if "바이트" in raw_rule else "공백 제외" if "제외" in raw_rule else "공백 포함"
             eps = [_clean_text(e) for e in (qdoc.get("episodes") or []) if _clean_text(e)]
             essays.append({
                 "essay_key": essay_key,

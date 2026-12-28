@@ -7,12 +7,12 @@ import re
 import subprocess
 import sys
 import tempfile
-import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 import osutil  # noqa: E402
+import pdf_text  # noqa: E402
 
 SAFE_IMAGE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif"})
 ALLOWED_TEXT_EXTS = frozenset({".txt", ".md", ".markdown", ".csv", ".json", ".tsv", ".log", ".yaml", ".yml"})
@@ -103,116 +103,23 @@ def looks_binary_data(raw: bytes) -> bool:
     return False
 
 
-def _decode_pdf_literal(raw_bytes: bytes) -> str:
-    """PDF 괄호 리터럴 문자열의 이스케이프를 푼다."""
-    out = bytearray()
-    i = 0
-    n = len(raw_bytes)
-    while i < n:
-        ch = raw_bytes[i]
-        if ch == 92 and i + 1 < n:  # backslash
-            nxt = raw_bytes[i + 1]
-            esc_map = {ord("n"): 10, ord("r"): 13, ord("t"): 9, ord("b"): 8, ord("f"): 12, 40: 40, 41: 41, 92: 92}
-            if nxt in esc_map:
-                out.append(esc_map[nxt])
-                i += 2
-                continue
-            if nxt in (10, 13):
-                i += 2
-                if nxt == 13 and i < n and raw_bytes[i] == 10:
-                    i += 1
-                continue
-            if 48 <= nxt <= 55:  # octal
-                oct_digits = bytes([nxt])
-                j = i + 2
-                while j < min(n, i + 4) and 48 <= raw_bytes[j] <= 55:
-                    oct_digits += bytes([raw_bytes[j]])
-                    j += 1
-                out.append(int(oct_digits, 8) & 0xFF)
-                i = j
-                continue
-            out.append(nxt)
-            i += 2
-            continue
-        out.append(ch)
-        i += 1
-    data = bytes(out)
-    if data.startswith(b"\xfe\xff"):
-        return data[2:].decode("utf-16-be", errors="replace")
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        return data.decode("latin-1", errors="replace")
+_JUNK_CONTROL = re.compile("[\x00-\x08\x0e-\x1f\x7f-\x9f]")
+_JUNK_GLYPH = re.compile("[\ue000-\uf8ff\ufffd]")
+_HANGUL = re.compile("[가-힣]")
 
 
-def _extract_pdf_text_stdlib(raw: bytes) -> str:
-    """외부 도구가 전혀 없을 때(윈도우 등) 쓰는 순수 파이썬 PDF 텍스트 스트림 추출기."""
-    streams = []
-    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.S):
-        chunk = m.group(1)
-        if not chunk:
-            continue
-        # FlateDecode 압축이면 해제 시도, 아니면 원문 스트림 사용
-        decompressed = None
-        try:
-            decompressed = zlib.decompress(chunk)
-        except zlib.error:
-            try:
-                decompressed = zlib.decompress(chunk, -15)
-            except zlib.error:
-                decompressed = None
-        streams.append(decompressed if decompressed is not None else chunk)
-
-    parts = []
-    for st in streams:
-        if b"BT" not in st or b"ET" not in st:
-            continue
-        for bt in re.finditer(rb"BT(.*?)ET", st, re.S):
-            blk = bt.group(1)
-            # (text) Tj 또는 [(text) -20 (text2)] TJ
-            for tok in re.finditer(rb"\((?:\\.|[^\\()])*\)\s*Tj|\[(.*?)\]\s*TJ|<([0-9A-Fa-f\s]+)>\s*Tj", blk, re.S):
-                full = tok.group(0)
-                if full.endswith(b"TJ"):
-                    inner = tok.group(1) or b""
-                    seg = []
-                    for sm in re.finditer(rb"\((?:\\.|[^\\()])*\)|<([0-9A-Fa-f\s]+)>", inner):
-                        sraw = sm.group(0)
-                        if sraw.startswith(b"("):
-                            seg.append(_decode_pdf_literal(sraw[1:-1]))
-                        else:
-                            hx = re.sub(rb"\s+", b"", sm.group(1) or b"")
-                            if len(hx) % 2:
-                                hx += b"0"
-                            try:
-                                bts = bytes.fromhex(hx.decode("ascii"))
-                                seg.append(bts[2:].decode("utf-16-be", errors="replace") if bts.startswith(b"\xfe\xff") else bts.decode("latin-1", errors="replace"))
-                            except ValueError:
-                                pass
-                    joined = "".join(seg).strip()
-                    if joined:
-                        parts.append(joined)
-                elif full.startswith(b"("):
-                    lit = full[: full.rfind(b")")][1:]
-                    dec = _decode_pdf_literal(lit).strip()
-                    if dec:
-                        parts.append(dec)
-                else:
-                    hx = re.sub(rb"\s+", b"", tok.group(2) or b"")
-                    if len(hx) % 2:
-                        hx += b"0"
-                    try:
-                        bts = bytes.fromhex(hx.decode("ascii"))
-                        dec = (bts[2:].decode("utf-16-be", errors="replace") if bts.startswith(b"\xfe\xff") else bts.decode("latin-1", errors="replace")).strip()
-                        if dec:
-                            parts.append(dec)
-                    except ValueError:
-                        pass
-    return "\n".join(parts).strip()
+def readable_text(text: str) -> str:
+    """글꼴 번호를 글자로 잘못 옮긴 깨진 글이면 빈 값. 깨진 글을 '읽음'으로 치지 않는다."""
+    text = (text or "").strip()
+    n = len(text)
+    if len(_JUNK_CONTROL.findall(text)) > n * 0.02 or len(_JUNK_GLYPH.findall(text)) > n * 0.2:
+        return ""
+    return text
 
 
 def extract_pdf_text(raw: bytes) -> str:
     """PDF 바이트에서 로컬로 글자를 뽑는다.
-    차례: ① pdftotext → ② macOS PDFKit(Spotlight 미사용) → ③ pypdf/PyPDF2 → ④ 순수 파이썬 스트림 파서 → ⑤ mdls.
+    차례: ① pdftotext → ② 순수 파이썬(pdf_text) → ③ macOS PDFKit(Spotlight 미사용) → ④ pypdf/PyPDF2 → ⑤ mdls.
     """
     if not raw or not is_pdf_bytes(raw):
         return ""
@@ -224,7 +131,8 @@ def extract_pdf_text(raw: bytes) -> str:
         # 1) pdftotext (있으면 가장 정확)
         try:
             p = subprocess.run(
-                ["pdftotext", tpath, "-"],
+                # Git for Windows 에 딸린 pdftotext 는 기본 글자표가 Latin-1 이라 한글만 말없이 뺀다
+                ["pdftotext", "-enc", "UTF-8", tpath, "-"],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
@@ -234,11 +142,21 @@ def extract_pdf_text(raw: bytes) -> str:
                 **osutil.no_window_kwargs(),
             )
             if p.returncode == 0 and (p.stdout or "").strip():
-                text = p.stdout.strip()
+                text = readable_text(p.stdout)
         except (OSError, subprocess.SubprocessError):
             pass
 
-        # 2) macOS 네이티브 PDFKit (poppler·Spotlight 색인 없이 한글 PDF도 직접 추출)
+        # 2) 순수 파이썬. PDFKit 보다 글자 차례 · 띄어쓰기가 pdftotext 에 가깝다(한글 문서로 잰 값)
+        #    한글이 하나도 없으면 빠뜨린 것일 수 있어 견줘 보고, 여기에 한글이 있으면 이것을 쓴다
+        if not _HANGUL.search(text):
+            try:
+                own = readable_text(pdf_text.extract(raw))
+            except Exception:
+                own = ""
+            if not text or _HANGUL.search(own):
+                text = own
+
+        # 3) macOS 네이티브 PDFKit (poppler·Spotlight 색인 없이 한글 PDF도 직접 추출)
         if not text and osutil.IS_MAC and not osutil.IS_WIN:
             try:
                 p = subprocess.run(
@@ -251,29 +169,22 @@ def extract_pdf_text(raw: bytes) -> str:
                     timeout=20,
                 )
                 if p.returncode == 0 and (p.stdout or "").strip():
-                    text = p.stdout.strip()
+                    text = readable_text(p.stdout)
             except (OSError, subprocess.SubprocessError):
                 pass
 
-        # 3) pypdf / PyPDF2 (선택 설치 시)
+        # 4) pypdf / PyPDF2 (선택 설치 시)
         if not text:
             for mod_name in ("pypdf", "PyPDF2"):
                 try:
                     mod = __import__(mod_name, fromlist=["PdfReader"])
                     rd = mod.PdfReader(io.BytesIO(raw))
-                    got = "\n\n".join((pg.extract_text() or "") for pg in rd.pages).strip()
+                    got = readable_text("\n\n".join((pg.extract_text() or "") for pg in rd.pages))
                     if got:
                         text = got
                         break
                 except Exception:
                     continue
-
-        # 4) 순수 파이썬 폴백 (윈도우·외부 도구 전무 환경)
-        if not text:
-            try:
-                text = _extract_pdf_text_stdlib(raw)
-            except Exception:
-                text = ""
 
         # 5) 최후 수단: macOS mdls
         if not text and osutil.IS_MAC and not osutil.IS_WIN:
@@ -289,7 +200,7 @@ def extract_pdf_text(raw: bytes) -> str:
                 )
                 out = (p.stdout or "").strip()
                 if p.returncode == 0 and out and out != "(null)":
-                    text = out
+                    text = readable_text(out)
             except (OSError, subprocess.SubprocessError):
                 pass
     finally:
