@@ -86,6 +86,10 @@ def _make_fake_mac_tarball(path: pathlib.Path) -> str:
         sym.type = tarfile.SYMTYPE
         sym.linkname = "python3.12"
         tf.addfile(sym)
+
+        lic = tarfile.TarInfo("python/lib/python3.12/LICENSE.txt")
+        lic.size = len(b"PYTHON-LICENSE-SAMPLE")
+        tf.addfile(lic, io.BytesIO(b"PYTHON-LICENSE-SAMPLE"))
     return rel_pythons.sha256_file(path)
 
 
@@ -93,6 +97,7 @@ def _make_fake_win_zip(path: pathlib.Path) -> str:
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("python.exe", b"MZ-fake-python")
         zf.writestr("pythonw.exe", b"MZ-fake-pythonw")
+        zf.writestr("LICENSE.txt", "PYTHON-LICENSE-SAMPLE")
         zf.writestr("python312._pth", "python312.zip\r\n.\r\n#import site\r\n")
     return rel_pythons.sha256_file(path)
 
@@ -164,6 +169,52 @@ class ReleaseUnitTests(unittest.TestCase):
         ):
             self.assertFalse((eng / forbidden).exists(), "금지 항목이 섞임: %s" % forbidden)
 
+    def test_mac_guide_tells_how_to_allow_the_first_open(self):
+        text = rel_manifest.render_getting_started_html(target="mac", version="9.9.9", with_corpus=False)
+        for words in ("열지 않음", "완료", "휴지통으로 이동", "개인정보 보호 및 보안", "그래도 열기", "1시간",
+                      "암호", "보낸 사람", "출처"):
+            self.assertIn(words, text)
+        # 막히는 것을 먼저 읽게, 여는 법보다 앞에 둔다
+        self.assertLess(text.index("그래도 열기"), text.index("화면이 자동으로 열려요"))
+        windows = rel_manifest.render_getting_started_html(target="windows", version="9.9.9", with_corpus=False)
+        self.assertNotIn("그래도 열기", windows)
+
+    def test_guide_says_where_my_data_is_and_keeps_addresses_whole(self):
+        mac = rel_manifest.render_getting_started_html(target="mac", version="9.9.9", with_corpus=False)
+        windows = rel_manifest.render_getting_started_html(target="windows", version="9.9.9", with_corpus=False)
+        for text in (mac, windows):
+            for words in ("자소서 금고", "내 자료 폴더", "폴더 열기"):
+                self.assertIn(words, text)
+            self.assertNotIn("break-all", text)
+        # 금고는 사용자 폴더의 Documents 다(tools/vault.py default_place). OneDrive 로 옮긴 '문서'가 아니다
+        self.assertIn("사용자 폴더", windows)
+        self.assertIn("OneDrive", windows)
+        self.assertNotIn("OneDrive", mac)
+
+    def test_windows_guide_unblocks_before_unzip_and_says_what_to_press(self):
+        text = rel_manifest.render_getting_started_html(target="windows", version="9.9.9", with_corpus=False)
+        for words in ("속성", "차단 해제", "파일 열기 - 보안 경고", "실행", "취소", "Enter", "비슷한", "보낸 사람", "출처",
+                      "항상 확인", "다음부터 묻지 않아요", "끄기’ 파일도 처음 한 번은"):
+            self.assertIn(words, text)
+        # 풀고 난 뒤에는 늦으므로 푸는 법보다 앞에 둔다
+        self.assertLess(text.index("차단 해제"), text.index("압축 풀기(모두 추출)"))
+        # 프로그램이 인터넷 표시를 스스로 지우게 하지 않는다. 고르는 것은 사용자다
+        self.assertNotIn("Unblock-File", rel_manifest.win_open_script())
+        mac = rel_manifest.render_getting_started_html(target="mac", version="9.9.9", with_corpus=False)
+        self.assertNotIn("차단 해제", mac)
+
+    def test_guide_is_listed_before_the_launchers(self):
+        for other in (rel_manifest.MAC_OPEN_FILENAME, rel_manifest.WIN_OPEN_FILENAME, "engine", "runtime",
+                      "라이선스 고지.txt", rel_manifest.MANIFEST_FILENAME):
+            self.assertLess(rel_manifest.GUIDE_FILENAME, other)
+
+    def test_every_shipped_web_package_has_its_license_text(self):
+        lock = json.loads((ROOT / "tools/studio_v3/web/package-lock.json").read_text(encoding="utf-8"))
+        shipped = {key.split("node_modules/")[-1] for key, value in lock["packages"].items()
+                   if key and not value.get("dev")}
+        texts = {p.stem[4:] for p in (ROOT / "tools/release/licenses").glob("npm-*.txt")}
+        self.assertEqual(shipped - texts, set())
+
     def test_owner_git_checkout_root_unchanged(self):
         sys.path.insert(0, str(ROOT / "tools" / "studio_v3"))
         import db as v3_db
@@ -198,6 +249,17 @@ class ReleaseBuildAndLaunchTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_local_version_is_embedded_only_in_installed_copy(self):
+        channel = pathlib.Path("tools/release/channel/version.json")
+        before = (ROOT / channel).read_bytes()
+        built = rel_build.build_target(
+            "mac", self.base / "trial", root=ROOT, version="2.0.0", cache_dir=self.cache,
+            allow_download=False, web_info=rel_build.ensure_web_dist(root=ROOT, cache_dir=self.cache,
+                                                                    allow_build=False), make_archive=False)
+        installed = json.loads((built["bundle_dir"] / "engine" / channel).read_text(encoding="utf-8"))
+        self.assertEqual(installed, dict(json.loads(before), version="2.0.0"))
+        self.assertEqual((ROOT / channel).read_bytes(), before)
+
     def test_build_mac_and_windows_bundles_manifest_and_zip(self):
         out = self.base / "out"
         web_info = rel_build.ensure_web_dist(root=ROOT, cache_dir=self.cache, allow_build=False)
@@ -219,6 +281,11 @@ class ReleaseBuildAndLaunchTests(unittest.TestCase):
         self.assertTrue(os.access(mac_dir / rel_manifest.MAC_OPEN_FILENAME, os.X_OK))
         self.assertFalse((mac_dir / rel_manifest.CORPUS_NOTICE_FILENAME).exists())
 
+        for bundle in (mac_res, win_res):
+            notice = (bundle["bundle_dir"] / "라이선스 고지.txt").read_text(encoding="utf-8-sig")
+            for name in ("Pretendard", "Python", "OpenSSL", "Tcl/Tk", "React", "Lucide", "PYTHON-LICENSE-SAMPLE"):
+                self.assertIn(name, notice)
+
         # 묶음 정보.json 지문 전수 확인
         mac_info = json.loads((mac_dir / rel_manifest.MANIFEST_FILENAME).read_text(encoding="utf-8"))
         self.assertEqual(mac_info["target"], "mac")
@@ -235,7 +302,8 @@ class ReleaseBuildAndLaunchTests(unittest.TestCase):
         # Mac zip 이 실행 권한과 심볼릭 링크를 보존하는지 확인
         with zipfile.ZipFile(mac_res["zip_path"], "r") as zf:
             open_zi = zf.getinfo("커리어 스튜디오 (Mac)/" + rel_manifest.MAC_OPEN_FILENAME)
-            self.assertTrue((open_zi.external_attr >> 16) & 0o111)
+            if os.name != "nt":     # Windows 에는 실행 권한이 없다. build.py 가 Mac 묶음을 거기서 만들지 않게 막는다
+                self.assertTrue((open_zi.external_attr >> 16) & 0o111)
             sym_zi = zf.getinfo("커리어 스튜디오 (Mac)/runtime/python-arm64/bin/python3")
             self.assertTrue(stat.S_ISLNK(sym_zi.external_attr >> 16))
             self.assertEqual(zf.read(sym_zi).decode("utf-8"), "python3.12")
@@ -264,6 +332,11 @@ class ReleaseBuildAndLaunchTests(unittest.TestCase):
             self.assertIn("https://developers.openai.com", g)
             self.assertIn("https://antigravity.google", g)
             self.assertIn("자소서 금고", g)
+            self.assertIn("참고 서재 → 비밀번호로 참고 글 받기", g)
+            self.assertIn("따로 받은", g)
+            self.assertIn("자료실 비밀번호", g)
+            self.assertIn("계정 비밀번호를 입력하지 마세요", g)
+            self.assertNotIn("도구 → 문체 고르기", g)
 
     def test_launchers_preserve_download_security_metadata(self):
         for script in (rel_manifest.mac_open_script(), rel_manifest.mac_stop_script()):
@@ -322,6 +395,7 @@ class ReleaseBuildAndLaunchTests(unittest.TestCase):
                 cache_dir=self.cache, allow_download=False, web_info=web_info, make_archive=False,
             )
 
+    @unittest.skipIf(os.name == "nt", "Mac 의 열기 파일(bash)을 실제로 눌러 보는 시험")
     def test_launcher_lifecycle_duplicate_port_blocked_and_unwritable_vault(self):
         out = self.base / "out_run"
         web_info = rel_build.ensure_web_dist(root=ROOT, cache_dir=self.cache, allow_build=False)

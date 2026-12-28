@@ -20,6 +20,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/release")]
 import build
 import upgrade as up
 import make_update
+import notes
 
 
 class UpgradeTests(unittest.TestCase):
@@ -217,6 +218,41 @@ class UpgradeTests(unittest.TestCase):
                 practice.run("install", self.meta["sha256"])
             self.assertEqual(fake.call_count, 2)
 
+    def test_change_note_comes_with_the_check_and_survives_reopening(self):
+        self.meta["notes"] = "  글자를 고쳤어요.\n\n더 빨라졌어요.  "
+        want = "글자를 고쳤어요. 더 빨라졌어요."
+        with patch.object(up, "_bytes", side_effect=self.supply):
+            state = up.UpdateState(root=self.base, base=self.base)
+            self.assertEqual(state.run("check", None)["notes"], want)
+            self.assertEqual(up.UpdateState(root=self.base, base=self.base).status()["notes"], want)
+
+    def test_a_bad_change_note_is_dropped_and_the_update_still_works(self):
+        for bad in (None, 3, ["글"], {"a": 1}, "", "   ", "가" * 201, "글\x00자", "거꾸로\u202e글", "\ud800"):
+            with self.subTest(bad=repr(bad)[:20]):
+                self.meta["notes"] = bad
+                with patch.object(up, "_bytes", side_effect=self.supply):
+                    found = self.request("check")
+                self.assertTrue(found["available"])
+                self.assertNotIn("notes", found)
+        with patch.object(up, "_bytes", side_effect=self.supply):
+            self.assertEqual(self.request("install", self.meta["sha256"])["pending"], self.meta["version"])
+
+    def test_saved_check_result_is_cleaned_again(self):
+        with patch.object(up, "_bytes", side_effect=self.supply):
+            up.UpdateState(root=self.base, base=self.base).run("check", None)
+        saved = up.store(self.base) / "auto.json"
+        data = json.loads(saved.read_text(encoding="utf-8"))
+        data["result"]["notes"] = ["손댄 값"]
+        saved.write_text(json.dumps(data), encoding="utf-8")
+        state = up.UpdateState(root=self.base, base=self.base).status()
+        self.assertTrue(state["available"])
+        self.assertNotIn("notes", state)
+
+    def test_the_longest_change_note_still_fits_the_version_file(self):
+        """버전 정보는 4096바이트까지만 읽는다(0.2.2~0.2.5 도). 보내는 쪽의 한도가 그 안이어야 한다."""
+        self.meta["notes"] = "가" * notes.SHORT_LIMIT
+        self.assertLessEqual(len(json.dumps(self.meta).encode()), 4096)
+
     def test_failed_auto_check_is_quiet_and_throttled(self):
         with patch.object(up, "_bytes", side_effect=up.UpdateError("offline")) as fake:
             state = up.UpdateState(root=self.base, base=self.base)
@@ -241,7 +277,8 @@ class UpgradeTests(unittest.TestCase):
             self.assertEqual(up.active_engine(self.base), self.base)
 
     def _http(self, port, path, body=None):
-        con = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+        # 받기는 새 판을 다른 프로세스에서 한 번 불러 보므로 몇 초 걸린다(부하가 높으면 더)
+        con = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
         try:
             con.request("GET" if body is None else "POST", path,
                         None if body is None else json.dumps(body),
@@ -252,7 +289,8 @@ class UpgradeTests(unittest.TestCase):
         finally:
             con.close()
 
-    def _wait_status(self, port, version=None, timeout=25):
+    def _wait_status(self, port, version=None, timeout=90):
+        # 깨진 판을 띄워 보고 이전 판을 다시 여는 데에는 서버를 세 번 띄운다. 느린 Windows에서 25초를 넘긴 적이 있다
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             try:
@@ -277,6 +315,9 @@ class UpgradeTests(unittest.TestCase):
                     out.writestr(info, payload)
             self.payload = data.getvalue()
             self.meta.update(size=len(self.payload), sha256=hashlib.sha256(self.payload).hexdigest())
+            # 깨진 판은 이제 받을 때 거절된다. 여기서는 그 검사가 없던 판이 이미 받아 둔 뒤를 본다
+            with (self.base / "tools/release/upgrade.py").open("a") as f:
+                f.write("\ndef _probe(engine):\n    pass\n")
         (self.folder / "metadata.json").write_text(json.dumps(self.meta))
         (self.folder / "package.zip").write_bytes(self.payload)
         with (self.base / "tools/release/upgrade.py").open("a") as f:
@@ -400,6 +441,8 @@ class UpgradeTests(unittest.TestCase):
 
     def test_browser_guard_blocks_unsaved_states(self):
         web = ROOT / "tools/studio_v3/web"
+        if not (web / "node_modules/typescript").is_dir():
+            self.skipTest("화면 부품을 깔지 않은 폴더예요(tools/studio_v3/web 에서 npm ci)")
         code = r"""
 const ts = require('./node_modules/typescript');
 const fs = require('fs');
@@ -410,9 +453,10 @@ const js = ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.Com
 let active = '', dialog = false, draft = false, saving = false;
 const module = {exports:{}};
 const guard = Object.fromEntries(['anyConflicted','anyDirty','anyFailed','anyProposalEdit','anyStreaming'].map(key => [key, () => key === active]));
+let place = '';
 vm.runInNewContext(js, {
   exports:module.exports,
-  require: name => name.endsWith('saveGuard') ? guard : {},
+  require: name => name.endsWith('saveGuard') ? {...guard, unsentPlace: () => place} : {},
   document:{
     querySelector: selector => selector.includes('data-save-status') ? saving : dialog,
     querySelectorAll: () => [{value:draft ? 'synthetic draft' : ''}]
@@ -435,6 +479,9 @@ draft = true;
 assert.ok(blocker());
 draft = false;
 assert.strictEqual(blocker(), '');
+active = 'anyDirty';
+place = '새로 등록하는 칸';
+assert.ok(blocker().includes(place));   // 보이지 않는 칸에 남은 글은 어디인지 알린다
 """
         result = subprocess.run(["node", "-e", code], cwd=web, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
