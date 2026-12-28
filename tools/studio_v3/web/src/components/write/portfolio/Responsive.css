@@ -1,0 +1,100 @@
+@container portfolio-workspace (min-width: 880px) {
+  .port-pane-root .port-edit-layout.is-compact {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@container portfolio-workspace (max-width: 735px) {
+  .port-pane-root .port-workbench { grid-template-columns: minmax(0, 1fr); }
+
+  .port-pane-root .port-filmstrip {
+    padding: 10px;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--rule);
+  }
+
+  .port-pane-root .port-filmstrip-head { padding: 0 5px 4px; }
+
+  .port-pane-root .port-filmstrip .port-slide-strip {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(132px, 1fr);
+    align-items: stretch;
+    max-block-size: none;
+    overflow: auto hidden;
+    scrollbar-gutter: auto;
+  }
+
+  .port-pane-root .port-slide-link {
+    grid-template-columns: 51px minmax(0, 1fr);
+    height: 100%;
+  }
+}
+
+@container portfolio-workspace (max-width: 430px) {
+  .port-pane-root .port-fields-grid { grid-template-columns: minmax(0, 1fr); }
+
+  .port-pane-root .port-stage {
+    gap: 13px;
+    padding: 12px;
+  }
+
+  .port-pane-root .port-workspace-head { gap: 7px; }
+  .port-pane-root .port-button.port-add-slide { padding-inline: 9px; }
+  .port-pane-root .port-edit-layout { gap: 15px; }
+  .port-pane-root .port-preview-toolbar { flex-wrap: wrap; }
+  .port-pane-root .port-supplement .port-tag-input { width: 100%; }
+}
+
+@container portfolio-workspace (max-width: 290px) {
+  .port-pane-root .port-workspace-head { align-items: flex-start; flex-wrap: wrap; }
+  .port-pane-root .port-workspace-head h2 { font-size: max(12px, calc(var(--font-base) + 0.6875rem)); }
+  .port-pane-root .port-stage-head { gap: 6px; }
+  .port-pane-root .port-order-actions { gap: 1px; }
+  .port-pane-root .port-button.port-icon-button { width: 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .port-pane-root :is(.port-slide-link, .port-preview-switch button, .port-fold-chevron) {
+    transition: none;
+  }
+
+  .port-pane-root .port-filmstrip .port-slide-strip { scroll-behavior: auto; }
+}
+
+@supports not (container-type: inline-size) {
+  @media (max-width: 760px) {
+    .port-pane-root .port-workbench { grid-template-columns: minmax(0, 1fr); }
+
+    .port-pane-root .port-filmstrip {
+      padding: 10px;
+      border-inline-end: 0;
+      border-block-end: 1px solid var(--rule);
+    }
+
+    .port-pane-root .port-filmstrip .port-slide-strip {
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(132px, 1fr);
+      max-block-size: none;
+      overflow: auto hidden;
+    }
+  }
+
+  @media (max-width: 470px) {
+    .port-pane-root .port-fields-grid { grid-template-columns: minmax(0, 1fr); }
+    .port-pane-root .port-stage { padding: 12px; }
+    .port-pane-root .port-workspace-head,
+    .port-pane-root .port-preview-toolbar { flex-wrap: wrap; }
+    .port-pane-root .port-order-actions { gap: 1px; }
+    .port-pane-root .port-button.port-icon-button { width: 36px; }
+  }
+}
+
+@supports not (aspect-ratio: 16 / 9) {
+  .port-pane-root .port-thumbnail { height: 31px; }
+  .port-pane-root .port-sheet::before {
+    display: block;
+    padding-top: 56.25%;
+    content: "";
+  }
+}
