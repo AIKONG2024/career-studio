@@ -214,12 +214,12 @@ jobs:
           def local_page(action):
               js = original(action)
               js = js.replace('run().catch(() => {', 'run().catch(err => {console.error(err.stack);')
-              js = js.replace('const hosts = new Map();', 'const hosts = new Map([["posting.invalid",true],["www.google.com",true]]);')
+              js = js.replace('const hosts = new Map();', 'const hosts = new Map([["posting.invalid",true]]);')
               before = 'const response = await page.goto'
               assert before in js
               return js.replace(before, r'''
                 await page.route('**/*',route => route.fulfill({contentType:'text/html; charset=utf-8',
-                  body: ARGS.q ? '<div><a href="https://posting.invalid/job"><h3>Result</h3></a></div>' :
+                  body: '<a href="/team">Team</a>' +
                     '<button onclick="document.body.append(123456)">\uacf5\uace0 \uc0c1\uc138 \ubcf4\uae30</button><iframe srcdoc="<p>Frame contains deliberately synthetic text for checking a rendered vacancy.</p>"></iframe><script>setTimeout(()=>document.body.append(789012),120)</script>'}))
                 const response = await page.goto''')
           browser_bridge.script = local_page
@@ -231,16 +231,24 @@ jobs:
               print('Testing', name, flush=True)
               try:
                   with research_browser.ResearchBrowser(name) as reader:
-                      result = reader._run('fetch', {'url':'https://posting.invalid/job','waitMs':850,'posting':True})
+                      result = reader._run('fetch', {'url':'https://posting.invalid/job','waitMs':850,'posting':True,'links':True})
                       assert all(x in result['text'] for x in ('123456','789012','Frame contains'))
                       assert not list(reader._node.parent.glob('profile-*'))
-                      assert reader.search('synthetic')[0]['title']=='Result'
+                      assert {'text':'Team','url':'https://posting.invalid/team'} in result['links']
+                      # Chrome and Edge read approved pages. Only Aside dispatches a web search.
+                      assert reader.search('synthetic') == []
                       assert not list(reader._node.parent.glob('profile-*'))
-                      print(name, 'passed dynamic content, frame, expand and search checks and profile cleanup')
+                      print(name, 'passed dynamic content, frame, expand, link and search routing checks and profile cleanup')
               except Exception as error:
                   print('Browser test failed:', name, type(error).__name__, flush=True)
                   failed.append(name)
           assert not failed, failed
+          from unittest.mock import patch
+          hit = {'title':'Result', 'url':'https://posting.invalid/job'}
+          with patch.object(research_browser.legacy, '_aside_search', return_value=[hit]) as search:
+              with research_browser.ResearchBrowser('Aside') as reader:
+                  assert reader.search('synthetic') == [hit]
+              search.assert_called_once_with('synthetic', timeout=50)
           '@
             # The launcher's synthetic home is on a different drive. Browser processes
             # require a consistent Windows account environment, plus a fresh app profile.
