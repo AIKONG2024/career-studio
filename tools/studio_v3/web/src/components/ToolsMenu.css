@@ -7,7 +7,8 @@
 .tools-menu-trigger {
   min-height: 28px;
   padding: 0 10px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: 12px;
@@ -54,9 +55,10 @@
   top: calc(100% + 6px);
   right: 0;
   min-width: 268px;
-  border: 1.5px solid var(--line);
-  background: var(--bg);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
   padding: 6px;
   z-index: 60;
   display: flex;
@@ -69,6 +71,7 @@
   min-height: 44px;
   padding: 9px 11px;
   border: 1px solid transparent;
+  border-radius: var(--r-chip);
   background: transparent;
   color: var(--ink);
   text-align: left;

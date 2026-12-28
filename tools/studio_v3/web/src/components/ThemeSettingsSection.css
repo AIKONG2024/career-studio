@@ -29,8 +29,13 @@
   gap: 8px;
 }
 
+.theme-pref-grid.is-glass {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 @media (max-width: 540px) {
-  .theme-pref-grid {
+  .theme-pref-grid,
+  .theme-pref-grid.is-glass {
     grid-template-columns: 1fr;
   }
 }
@@ -39,6 +44,7 @@
   min-height: 54px;
   padding: 9px 11px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   text-align: left;
@@ -46,6 +52,18 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+  transition: background-color 140ms ease, border-color 140ms ease, transform var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
+}
+
+.theme-pref-opt:active {
+  transform: scale(.98);
+  transition: transform 100ms ease-out;
+}
+
+/* 고른 재질과 밝기의 아이콘이 한 번 가볍게 튄다 */
+.theme-pref-opt.is-active svg {
+  color: var(--accent);
+  animation: theme-pop var(--spring-move-fast, 350ms cubic-bezier(.42, 1.67, .21, .9));
 }
 
 .theme-pref-opt:hover {
@@ -53,7 +71,7 @@
 }
 
 .theme-pref-opt.is-active {
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--accent);
   background: var(--accent-soft);
 }
 
@@ -74,4 +92,18 @@
   font-size: 12px;
   color: var(--soft);
   line-height: 1.4;
+}
+
+@keyframes theme-pop {
+  from { transform: scale(.7) rotate(-12deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-pref-opt { transition: none; }
+  .theme-pref-opt:active { transform: none; }
+  .theme-pref-opt.is-active svg { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .theme-pref-opt.is-active { outline: 2px solid Highlight; }
 }

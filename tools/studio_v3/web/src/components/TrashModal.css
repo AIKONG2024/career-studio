@@ -7,6 +7,7 @@
   font-size: 12.5px;
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -41,7 +42,7 @@
   position: fixed;
   inset: 0;
   z-index: 65;
-  background: rgba(12, 11, 10, 0.58);
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -51,10 +52,7 @@
 .trash-dialog {
   width: min(760px, 100%);
   max-height: calc(100vh - 40px);
-  background: var(--bg);
   color: var(--ink);
-  border: 1.5px solid var(--line);
-  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -111,6 +109,7 @@
   font-size: 12.5px;
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -143,6 +142,7 @@
 
 .trash-item {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 12px 14px;
   display: flex;
@@ -174,6 +174,7 @@
   font-size: 12px;
   font-weight: 700;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
 }
@@ -213,6 +214,7 @@
   font-size: 13px;
   font-weight: 600;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -255,6 +257,7 @@
 .trash-error {
   padding: 12px 14px;
   border: 1px solid var(--bad);
+  border-radius: var(--r-chip);
   background: var(--bad-soft);
   color: var(--bad);
   font-size: 13px;

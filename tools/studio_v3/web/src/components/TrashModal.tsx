@@ -1,3 +1,4 @@
+import { Activity } from './motion/Activity';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import { safetyApi, type TrashItem, type TrashRestoreResult } from '../api_safety';
@@ -31,6 +32,9 @@ export const TrashDrawerButton: React.FC<Props> = ({ watchCount, onRestored, onN
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<TrashItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const foreground = useRef(false);
+  const revision = useRef(0);
+  const restoreLock = useRef(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<FilterKind>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -39,19 +43,23 @@ export const TrashDrawerButton: React.FC<Props> = ({ watchCount, onRestored, onN
 
   const loadTrash = useCallback(async (silent = false) => {
     if (!silent) {
+      if (foreground.current) return;
+      foreground.current = true;
       setLoading(true);
       setError('');
     }
+    const request = ++revision.current;
     try {
       const res = await safetyApi.listTrash();
+      if (request !== revision.current) return;
       setItems(res.items || []);
       setError('');
     } catch (e: any) {
-      if (!silent) {
+      if (!silent && request === revision.current) {
         setError(e?.message || '휴지통을 불러오지 못했어요.');
       }
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent) { foreground.current = false; setLoading(false); }
     }
   }, []);
 
@@ -130,7 +138,8 @@ export const TrashDrawerButton: React.FC<Props> = ({ watchCount, onRestored, onN
   };
 
   const handleRestore = async (it: TrashItem) => {
-    if (busyId) return;
+    if (restoreLock.current) return;
+    restoreLock.current = true;
     setBusyId(it.bundle_id);
     try {
       const res = await safetyApi.restoreTrash(it.bundle_id);
@@ -145,6 +154,7 @@ export const TrashDrawerButton: React.FC<Props> = ({ watchCount, onRestored, onN
     } catch (e: any) {
       onNotify(e?.message || '되살리지 못했어요.', true);
     } finally {
+      restoreLock.current = false;
       setBusyId(null);
     }
   };
@@ -197,6 +207,7 @@ export const TrashDrawerButton: React.FC<Props> = ({ watchCount, onRestored, onN
                     disabled={loading}
                     onClick={() => void loadTrash(false)}
                     aria-label="휴지통 새로고침"
+                    aria-busy={loading}
                   >
                     <RefreshCw size={13} aria-hidden="true" /> 새로고침
                   </button>
@@ -235,9 +246,11 @@ export const TrashDrawerButton: React.FC<Props> = ({ watchCount, onRestored, onN
             </header>
 
             <div className="trash-body">
+              {busyId && (loading || error || !filtered.some(item => item.bundle_id === busyId)) &&
+                <Activity label="자료 되살리는 중"/>}
               {loading && (
                 <div className="trash-state" role="status">
-                  <span>휴지통 목록을 불러오는 중이에요…</span>
+                  <Activity variant="panel" label="휴지통 읽는 중" live={false}/>
                 </div>
               )}
 
@@ -287,10 +300,11 @@ export const TrashDrawerButton: React.FC<Props> = ({ watchCount, onRestored, onN
                           type="button"
                           className="trash-btn primary"
                           disabled={Boolean(busyId) || Boolean(it.parent_missing)}
+                          aria-busy={isBusy}
                           onClick={() => void handleRestore(it)}
                         >
-                          <RotateCcw size={13} aria-hidden="true" />
-                          {isBusy ? '되살리는 중…' : '되살리기'}
+                          {isBusy ? <Activity variant="button" label="자료 되살리는 중"/>
+                            : <><RotateCcw size={13} aria-hidden="true" /> 되살리기</>}
                         </button>
                       </li>
                     );
