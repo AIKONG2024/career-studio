@@ -1,0 +1,369 @@
+/* 서류 작성실. 바탕(canvas) 위에 종이 한 장만 두고, 종이 안은 상자 대신 1px 선과 여백으로 나눈다.
+   글을 읽는 폭과 그림을 편집하는 폭은 분리한다. */
+.studio-shell .compose-room {
+  --page-width:1080px;
+  --type-s:max(12px,calc(var(--font-base,15px) - 2px));
+  --type-m:max(13px,calc(var(--font-base,15px) - 1px));
+  --ease-out:var(--ease-out-quint);
+  --rail:212px; --inspector:368px;
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+  position:relative; height:100%; min-height:0; min-width:0; background:none;
+}
+.studio-shell .compose-room[data-doc=cover] { --page-width:680px; }
+.studio-shell .compose-room .compose-canvas {
+  position:relative; min-width:0; background:none; padding:12px clamp(18px,3vw,56px) 96px;
+  overscroll-behavior:contain; scroll-padding-block:14px 60px;
+}
+.studio-shell .compose-room .compose-chat {
+  min-width:0; border-right:0; border-left:1px solid var(--rule); background:var(--bg);
+}
+.studio-shell .compose-room .compose-chat[hidden] { display:none; }
+.compose-room .compose-chat .pane-head { min-height:56px; padding:9px 16px; }
+.compose-room .compose-chat .pane-head .pill { border:0; font-weight:570; }
+
+/* 작성 도구 줄 */
+.compose-tools,.compose-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0; }
+.compose-tools { height:auto; min-height:38px; max-width:var(--page-width); margin:0 auto 12px; }
+.compose-tools .compose-actions { margin-left:auto; }
+.studio-shell .compose-tools .save-pill {
+  display:inline-flex; border:0; background:transparent; padding:4px 0; gap:5px;
+  font-size:var(--type-s); font-weight:510;
+}
+.studio-shell .compose-tools .save-pill.is-saved { color:var(--mute); }
+.studio-shell .compose-tools .save-pill.is-saved svg { color:var(--ok); width:15px; height:15px; }
+.studio-shell .compose-room .compose-actions .btn.sm:not(.solid),
+.studio-shell .compose-room .compose-actions .compose-talk {
+  display:inline-flex; justify-content:center; align-items:center; min-height:36px; gap:6px;
+  padding:4px 11px; background:transparent; border:1px solid transparent; border-radius:var(--r-control);
+  color:var(--soft); font:inherit; font-size:var(--type-m); font-weight:570; cursor:pointer; box-shadow:none;
+}
+.studio-shell .compose-room .compose-actions .compose-talk {
+  background:var(--bg); border-color:var(--rule-strong); color:var(--ink); font-weight:640; box-shadow:var(--specular);
+  margin-left:4px; padding-inline:16px; border-radius:var(--r-pill);
+}
+.studio-shell .compose-room .compose-actions .btn.sm:not(.solid):hover:not(:disabled),
+.studio-shell .compose-room .compose-actions .compose-talk:hover { color:var(--ink); background:var(--deep-bg); border-color:transparent; }
+.studio-shell .compose-room .compose-actions .btn.sm:not(.solid):disabled { color:var(--faint); background:var(--deep-bg); }
+.studio-shell .compose-room .compose-actions .compose-talk[aria-expanded=true] {
+  color:var(--ink); background:var(--deep-bg); border-color:transparent;
+}
+.studio-shell .compose-room .compose-actions .compose-focus[aria-pressed=true] {
+  color:var(--accent); background:var(--accent-soft); border-color:color-mix(in srgb,var(--accent) 34%,transparent);
+}
+
+/* 원고지 */
+.studio-shell .compose-room .compose-canvas .write-paper {
+  --paper-pad:clamp(22px,5.6cqw,56px);
+  position:relative; width:100%; max-width:var(--page-width); margin:0 auto;
+  padding:clamp(22px,4.1cqw,36px) var(--paper-pad) var(--paper-pad); gap:20px;
+  border-radius:var(--r-panel); border:1px solid var(--rule); background:var(--bg); box-shadow:var(--shadow-paper);
+}
+/* 바로 아래 제목이 붙는 안내 종이는 간격을 둔다 */
+.studio-shell .compose-room .compose-canvas .write-paper.attach-empty { margin-bottom:24px; }
+/* 글을 치는 동안 종이 윗선에 프리즘 빛이 잠깐 켜진다 */
+.compose-room .compose-canvas :is(.write-paper,.rp-room .rp-sheet,.port-pane-root) { position:relative; }
+.compose-room .compose-canvas :is(.write-paper,.rp-room .rp-sheet,.port-pane-root)::before {
+  content:""; pointer-events:none; position:absolute; top:-1px; left:50%; width:min(240px,46%); height:2px; translate:-50% 0; border-radius:var(--r-pill);
+  background:linear-gradient(90deg,transparent,var(--prism-1) 18%,var(--prism-2) 50%,var(--prism-3) 82%,transparent); box-shadow:0 0 14px color-mix(in srgb,var(--prism-2) 55%,transparent); opacity:0; transform:scaleX(.3); transition:opacity .6s ease,transform .6s var(--ease-out);
+}
+.compose-room .compose-canvas[data-writing] :is(.write-paper,.rp-room .rp-sheet,.port-pane-root)::before {
+  opacity:1; transform:none; transition-duration:.2s;
+}
+
+/* 자소서: 문항 줄 · 원고 · 작업 패널. 양옆은 바탕 위에 바로 놓고 원고만 종이다. */
+.studio-shell .compose-room[data-doc=cover] { grid-template-columns:minmax(0,1fr) 0px; overflow:hidden; }
+.studio-shell .compose-room[data-doc=cover][data-chat=true] { grid-template-columns:minmax(0,1fr) var(--inspector); }
+.studio-shell .compose-room[data-doc=cover] .compose-chat {
+  overflow:hidden; background:transparent; border-left:1px solid var(--rule);
+}
+.compose-room[data-doc=cover] .compose-chat>.ci { width:calc(var(--inspector) - 1px); }
+.compose-room[data-doc=cover][data-chat=false] .compose-chat { visibility:hidden; opacity:0; border-color:transparent; }
+.cover-bench { display:grid; grid-template-columns:minmax(0,680px); justify-content:center; gap:10px 0; }
+
+.cover-rail { min-width:0; display:flex; align-items:center; gap:6px; }
+.cover-rail-list { display:flex; flex:1; gap:4px; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.cover-rail-list::-webkit-scrollbar { display:none; }
+.cover-rail-item {
+  position:relative; display:flex; flex:none; align-items:baseline; gap:7px; min-height:34px; padding:6px 12px; cursor:pointer;
+  border:0; border-radius:var(--r-pill); background:none; color:var(--soft); font:inherit; font-size:var(--type-m); text-align:left;
+}
+.cover-rail-item b { font-weight:600; letter-spacing:-.015em; white-space:nowrap; }
+.cover-rail-item>span { display:none; }
+.cover-rail-item small { color:var(--mute); font-size:var(--type-s); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.cover-rail-item small[data-over=true] { color:var(--bad); font-weight:650; }
+.cover-rail-item>i { display:none; }
+/* 고른 문항의 바탕은 단추가 아니라 줄에 하나만 두고 미끄러뜨린다. 자리는 CoverPane 이 잰다 */
+.cover-rail-list { position:relative; }
+.cover-rail-list[data-pill]::before {
+  content:""; position:absolute; top:0; left:0; width:var(--pill-w); height:var(--pill-h); translate:var(--pill-x) var(--pill-y); pointer-events:none;
+  border-radius:var(--r-pill); background:var(--bg); box-shadow:var(--specular),0 0 0 1px var(--rule),0 2px 8px -2px color-mix(in srgb,var(--ink) 14%,transparent);
+}
+.cover-rail-item:hover { background:var(--deep-bg); color:var(--ink); }
+.cover-rail-item[aria-current=true] { background:var(--bg); color:var(--ink); box-shadow:var(--specular),0 0 0 1px var(--rule),0 2px 8px -2px color-mix(in srgb,var(--ink) 14%,transparent); }
+.cover-rail-list[data-pill] .cover-rail-item[aria-current=true] { background:none; box-shadow:none; }
+.cover-rail-item[aria-current=true] b { font-weight:700; }
+.cover-rail-item:focus-visible,.cover-rail-tool:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.cover-rail-tools { position:relative; display:flex; flex:none; align-items:center; gap:2px; }
+.cover-rail-tool,.studio-shell .cover-rail-sheet .appsheet-trigger-btn {
+  display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 9px; cursor:pointer; list-style:none; white-space:nowrap;
+  border:0; border-radius:var(--r-control); background:none; color:var(--mute); font:inherit; font-size:var(--type-s); font-weight:560;
+}
+.cover-rail-tool:hover,.studio-shell .cover-rail-sheet .appsheet-trigger-btn:hover { background:var(--deep-bg); color:var(--ink); }
+.cover-rail-tool::-webkit-details-marker { display:none; }
+.cover-rail-tool.is-delete { color:var(--bad); }
+.cover-rail-order>div {
+  position:absolute; z-index:14; top:calc(100% + 4px); right:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:max-content; max-width:250px;
+  padding:8px; border:1px solid transparent; border-radius:var(--r-panel); background:var(--glass-panel); box-shadow:var(--specular),var(--shadow-raised);
+  -webkit-backdrop-filter:var(--glass-filter-thick); backdrop-filter:var(--glass-filter-thick);
+}
+
+.studio-shell .compose-room .compose-canvas .cover-leaf {
+  --paper-pad:clamp(16px,5cqw,34px); max-width:none; gap:16px; padding:clamp(18px,4cqw,30px) var(--paper-pad) 24px;
+}
+.cs-head { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.studio-shell .compose-room .cover-leaf .cover-question-title {
+  margin:0; padding:2px 0; min-height:1.6em; border:0; border-radius:0; background:none; box-shadow:none;
+  font-size:max(1.1rem,clamp(18px,3cqw,22px)); font-weight:700; line-height:1.48; letter-spacing:-.024em; word-break:keep-all; overflow-wrap:anywhere;
+}
+.studio-shell .compose-room .cover-leaf .cover-question-title:focus { outline:0; box-shadow:0 2px 0 -1px var(--accent); }
+.cs-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; color:var(--soft); font-size:var(--type-s); }
+.cs-limit { display:inline-flex; align-items:center; gap:5px; font-variant-numeric:tabular-nums; }
+.cs-limit input {
+  width:4.6em; min-height:28px; padding:2px 6px; text-align:right; border:1px solid var(--rule); border-radius:6px; background:none; color:var(--ink);
+  font:inherit; font-weight:620; font-variant-numeric:tabular-nums; appearance:textfield; -moz-appearance:textfield;
+}
+.cs-limit input::-webkit-inner-spin-button { display:none; }
+.cs-limit input::placeholder { color:var(--mute); }
+.cs-limit input:is(:hover,:focus) { border-color:var(--rule-strong); }
+.cs-rule { display:inline-flex; gap:1px; }
+.cs-rule button { min-height:28px; padding:0 6px; border:0; border-radius:6px; background:none; color:var(--mute); font:inherit; cursor:pointer; }
+.cs-rule button:hover:not(:disabled) { color:var(--ink); background:var(--deep-bg); }
+.cs-rule button[aria-pressed=true] { color:var(--ink); font-weight:660; }
+.cs-rule button:disabled { cursor:not-allowed; }
+.cs-style,.cs-chip {
+  display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; min-height:28px; padding:0 10px; cursor:pointer;
+  border:1px solid var(--rule); border-radius:var(--r-pill); background:none; color:var(--soft); font:inherit; font-size:var(--type-s); font-weight:560;
+}
+.cs-style { margin-left:auto; border-color:var(--rule-strong); color:var(--ink); }
+.cs-style>span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cs-style>i { flex:none; width:6px; height:6px; border-radius:50%; background:var(--accent); }
+.cs-style.is-on { padding-inline:4px; border-color:transparent; }
+.cs-style:hover,.cs-chip:hover { background:var(--deep-bg); color:var(--ink); }
+.cs-chip { border-color:transparent; padding-inline:7px; color:var(--mute); }
+.cs-chip.is-alert { background:var(--warn-soft); color:var(--warn); font-weight:660; }
+.cs-foot { display:flex; flex-direction:column; gap:8px; padding-top:14px; border-top:1px solid var(--rule); }
+.cs-status { display:flex; flex-wrap:wrap; gap:2px; margin-left:-7px; }
+.cs-delta { color:var(--accent); font-weight:680; font-variant-numeric:tabular-nums; }
+.cs-draft-more { border-top:1px solid var(--rule); }
+.cs-draft-more>summary { padding:10px 0; color:var(--soft); font-size:var(--type-m); font-weight:570; cursor:pointer; }
+.cs-draft-more>summary:hover { color:var(--ink); }
+.cs-draft-more[open]>:not(summary) { margin-bottom:10px; }
+
+/* AI 초안: 왼쪽 프리즘 교정선이 내가 쓴 글과 갈라 준다 */
+.studio-shell .compose-room .compose-canvas .diff-preview {
+  border:1px solid transparent; border-left-width:3px; border-radius:var(--r-tile);
+  background:linear-gradient(var(--surface-raised), var(--surface-raised)) padding-box,
+    linear-gradient(180deg, var(--prism-1), var(--prism-2), var(--prism-3)) left / 3px 100% no-repeat border-box,
+    linear-gradient(var(--rule-strong), var(--rule-strong)) border-box;
+  box-shadow:none;
+}
+.studio-shell .compose-room .compose-canvas .compose-draft {
+  position:relative; gap:16px; padding:clamp(16px,3.4cqw,26px) clamp(16px,3.6cqw,28px);
+  overflow-wrap:anywhere; word-break:keep-all;
+}
+.studio-shell .compose-room .ab-grid { gap:0; border-top:1px solid var(--rule); }
+.studio-shell .compose-room .ab-card { min-width:0; padding:16px 18px 4px 0; border:0; background:none; }
+.studio-shell .compose-room .ab-card+.ab-card { padding:16px 0 4px 18px; border-left:1px solid var(--rule); }
+@media (max-width:900px) {
+  .studio-shell .compose-room .ab-card { padding:14px 0; }
+  .studio-shell .compose-room .ab-card+.ab-card { padding:14px 0; border-left:0; border-top:1px solid var(--rule); }
+}
+.compose-draft-head,.compose-draft-head>span,.compose-draft-head strong,.compose-draft-decisions {
+  display:flex; flex-wrap:wrap; align-items:center; gap:7px;
+}
+.compose-draft-head { justify-content:space-between; padding-bottom:12px; border-bottom:1px solid var(--rule); }
+.compose-review-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; }
+.compose-draft-head>span { font-size:var(--type-s); color:var(--soft); line-height:1.5; min-width:0; font-variant-numeric:tabular-nums; }
+.compose-draft-head strong { font-weight:720; font-size:max(15px,var(--font-base,15px)); color:var(--ink); margin-right:2px; }
+.compose-draft-head strong svg { color:var(--accent); }
+.compose-draft-head .pill:not(.pill-warn) { color:var(--mute); border:0; background:transparent; padding:0; font-weight:480; }
+.compose-draft-head .ev-review-open { color:var(--ink); background:none; border:none; padding-inline:3px; }
+.compose-draft-decisions { justify-content:flex-end; }
+.studio-shell .compose-draft-decisions .btn.sm {
+  min-height:38px; padding-inline:15px; border-radius:var(--r-control); font-size:var(--type-m); border-color:var(--rule-strong); color:var(--ink);
+}
+.studio-shell .compose-draft-decisions .btn.sm.solid { background:var(--ink); border-color:var(--ink); color:var(--bg); }
+.studio-shell .compose-draft-decisions .btn.sm.solid:hover:not(:disabled) { background:var(--ink-hover); border-color:var(--ink-hover); color:var(--bg); }
+.studio-shell .compose-draft-decisions .btn.sm.compose-quiet { background:none; border-color:transparent; color:var(--mute); }
+.studio-shell .compose-draft-decisions .btn.sm.compose-quiet:hover { background:var(--deep-bg); color:var(--ink); }
+
+/* 본문 */
+.compose-room .compose-prose,.compose-room .compose-draft textarea.textarea,
+.studio-shell .compose-room .cover-body-field textarea.cover-question-body {
+  font:inherit; font-family:var(--font-ui); font-size:max(16px,1.0625rem); font-weight:430; line-height:1.7;
+  white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere; letter-spacing:0;
+  caret-color:var(--accent); color:var(--ink); font-variant-ligatures:none;
+}
+.studio-shell .compose-room .cover-body-field { position:relative; gap:4px; }
+.studio-shell .compose-room .cover-body-field .cover-field-label { color:var(--soft); font-size:var(--type-m); font-weight:640; }
+.studio-shell .compose-room .cover-body-field .cover-field-label[data-quiet=true] {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+.studio-shell .compose-room .cover-body-field textarea.cover-question-body {
+  max-width:640px; margin-inline:auto; border:0; border-radius:0; background:none; box-shadow:none; padding:4px 0 28px;
+  outline:0; min-height:clamp(260px,40vh,620px);
+}
+.studio-shell .compose-room .cover-body-field textarea.cover-question-body::placeholder { color:var(--faint); opacity:1; font-size:max(16px,1.03rem); }
+
+/* 집중 모드(⌘. · Ctrl+.): 문항 줄과 작업 패널이 물러나고 원고만 가운데 남는다.
+   저장 실패, 겹친 글, AI 초안, 글자 수와 점검 경고는 원고 안에 그대로 있다. */
+.compose-room[data-focus=true] .cover-rail { visibility:hidden; opacity:0; transform:translateX(-24px); }
+.doc-desk:has(.compose-room[data-focus=true]) .document-shelf,
+.compose-room[data-focus=true] :is(.compose-actions>:not(.compose-focus),.save-pill.is-saved,.document-example-bar,.korean-review) { opacity:.4; }
+.doc-desk:has(.compose-room[data-focus=true]) .document-shelf:is(:hover,:focus-within),
+.compose-room[data-focus=true] :is(
+  .compose-actions:hover>*,.compose-actions:focus-within>*,
+  .document-example-bar:is(:hover,:focus-within,:has([role=alert])),
+  .korean-review:is(:hover,:focus-within,:has([role=alert]))
+) { opacity:1; }
+/* 손가락으로 쓰는 화면에는 올려 두기가 없다. 읽을 수 있을 만큼만 낮춘다. */
+@media (hover:none) {
+  .doc-desk:has(.compose-room[data-focus=true]) .document-shelf:not(:focus-within),
+  .compose-room[data-focus=true] :is(.compose-actions:not(:focus-within)>:not(.compose-focus),.save-pill.is-saved) { opacity:.72; }
+}
+@media (prefers-contrast:more) {
+  .doc-desk:has(.compose-room[data-focus=true]) .document-shelf,
+  .compose-room[data-focus=true] .compose-canvas :not(.cover-rail,.cover-rail *) { opacity:1 !important; }
+}
+
+/* 양옆이 다 설 자리가 있을 때만 문항 줄을 왼쪽에 세운다 */
+@container desk (min-width:1180px) {
+  .studio-shell .compose-room[data-doc=cover] { --page-width:calc(680px + var(--rail) + 24px); }
+  .cover-bench { grid-template-columns:var(--rail) minmax(0,680px); gap:0 24px; align-items:start; }
+  .compose-room[data-focus=true] .cover-bench { grid-template-columns:0px minmax(0,708px); column-gap:0; }
+  .cover-rail { position:sticky; top:4px; z-index:2; flex-direction:column; align-items:stretch; gap:10px; width:var(--rail); }
+  .cover-rail-list { flex:none; flex-direction:column; gap:1px; max-height:62vh; overflow:hidden auto; }
+  .cover-rail-item {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1px 8px; padding:9px 12px 11px; border-radius:var(--r-control);
+  }
+  .cover-rail-item>span { display:block; grid-area:2/1/3/3; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--soft); font-size:var(--type-s); }
+  .cover-rail-item>i { position:absolute; display:block; inset:auto 12px 4px; height:2px; overflow:hidden; border-radius:1px; background:var(--rule); }
+  .cover-rail-item>i>i { display:block; height:100%; background:var(--mute); transform-origin:left; }
+  .cover-rail-item[aria-current=true],.cover-rail-list[data-pill]::before { background:color-mix(in srgb,var(--ink) 6%,transparent); box-shadow:none; }
+  .cover-rail-list[data-pill]::before { border-radius:var(--r-control); }
+  .cover-rail-item[aria-current=true]>i>i { background:var(--accent); }
+  .cover-rail-tools { flex-direction:column; align-items:stretch; }
+  .cover-rail-tool,.studio-shell .cover-rail-sheet .appsheet-trigger-btn { width:100%; padding-inline:12px; }
+  .cover-rail-order>div { position:static; margin:4px 0 0 12px; max-width:none; width:auto; padding:0; border:0; background:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; }
+}
+@container desk (max-width:1179px) {
+  .compose-room[data-focus=true] .cover-rail { display:none; }
+}
+@container desk (max-width:950px) {
+  /* 패널은 원고를 밀지 않고 위에 덮는다 */
+  .studio-shell .compose-room[data-doc=cover],.studio-shell .compose-room[data-doc=cover][data-chat=true] { grid-template-columns:minmax(0,1fr); }
+  .studio-shell .compose-room[data-doc=cover] .compose-chat {
+    --inspector:min(400px,100cqw); position:absolute; z-index:16; inset:0 0 0 auto; width:var(--inspector); border-left:0; border-radius:var(--r-frame) 0 0 var(--r-frame); background:none; box-shadow:var(--shadow-raised);
+  }
+  /* 덮는 패널은 유리라 투명도를 건드리지 않고 통째로 밀어낸다 */
+  .studio-shell .compose-room[data-doc=cover][data-chat=false] .compose-chat { opacity:1; transform:translateX(100%); box-shadow:none; }
+  /* 안에서 창이 열릴 수 있어 유리는 뒤쪽 층에 둔다 */
+  .studio-shell .compose-room[data-doc=cover] .compose-chat::before {
+    content:""; position:absolute; z-index:-1; inset:0; border-radius:inherit; pointer-events:none;
+    background:var(--glass-thick); -webkit-backdrop-filter:var(--glass-filter-thick); backdrop-filter:var(--glass-filter-thick); box-shadow:var(--specular);
+  }
+}
+@container desk (min-width:951px) {
+  .studio-shell .compose-room:not([data-doc=cover])[data-chat=true] { grid-template-columns:minmax(0,1fr) clamp(338px,30vw,444px); }
+  .studio-shell .compose-room[data-chat=true] .compose-canvas { padding-inline:clamp(16px,2vw,28px); }
+}
+@container desk (max-width:950px) {
+  .studio-shell .compose-room:not([data-doc=cover])[data-chat=true] .compose-canvas { display:none; }
+  .studio-shell .compose-room:not([data-doc=cover]) .compose-chat { border:0; }
+}
+@container desk (max-width:650px) {
+  .studio-shell .compose-room .compose-canvas { padding:6px 9px 84px; }
+  .studio-shell .compose-tools { margin:0 0 6px; gap:2px; }
+  .studio-shell .compose-tools .save-pill { padding-inline:3px; }
+  .studio-shell .compose-room .compose-actions .btn.sm:not(.solid),.studio-shell .compose-room .compose-actions .compose-talk {
+    min-height:36px; font-size:var(--type-s); padding-inline:8px; gap:4px; margin:0;
+  }
+  .studio-shell .compose-room .compose-canvas .write-paper {
+    --paper-pad:clamp(14px,4.5cqw,24px); padding-block:16px 32px; gap:16px; border-radius:var(--r-panel);
+  }
+}
+@container desk (max-width:460px) {
+  .studio-shell .compose-room .compose-focus { min-width:36px; }
+  .compose-focus>span { display:none; }
+}
+@container desk (max-width:360px) {
+  .compose-room .compose-actions { gap:0; }
+  .studio-shell .compose-room .compose-actions .btn.sm:not(.solid,.compose-focus) svg { display:none; }
+}
+@media (pointer:coarse) {
+  .studio-shell .compose-room .compose-actions :is(.btn.sm,.compose-talk),
+  .studio-shell .compose-draft-decisions .btn.sm,.cover-rail-item,.cover-rail-tool,.cs-style,.cs-chip,.cs-rule button { min-height:44px; }
+}
+@container editor (max-width:515px) {
+  .cover-rail { flex-wrap:wrap; gap:0; }
+  .cover-rail-list { flex:1 1 100%; }
+  .cover-rail-tools { width:100%; }
+  .cs-style { margin-left:0; }
+  .studio-shell .compose-room .compose-canvas .compose-draft { gap:12px; padding:13px; }
+  .compose-draft-head { gap:5px; }
+  .compose-draft-head .ev-review { margin:0; }
+  .compose-draft-head .ev-review-open { font-size:max(12px,.8rem); gap:3px; }
+  .compose-draft-decisions { justify-content:flex-start; gap:4px; }
+  .studio-shell .compose-draft-decisions .btn.sm { font-size:var(--type-s); padding-inline:10px; }
+  .compose-draft .compose-prose { font-size:max(16px,1rem); line-height:1.76; }
+  .studio-shell .compose-room .cover-leaf .cover-question-title { font-size:max(18px,1.2rem); }
+}
+@container editor (max-width:350px) {
+  .compose-draft-decisions .btn.sm svg { display:none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .document-shelf,
+  .compose-room :is(.compose-actions>*,.save-pill,.document-example-bar,.korean-review) {
+    transition:opacity .15s var(--ease),background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease);
+  }
+  .studio-shell .compose-room .write-paper { transition:box-shadow .32s var(--ease-out); }
+  .compose-tools .save-pill.is-saved svg { animation:compose-check .3s var(--ease-out); }
+  /* 집중 모드와 작업 패널은 모두 300ms 에 함께 움직인다. 패널 안쪽은 slidePanel 이 100% 로 들이고 50% 로 뺀다 */
+  .studio-shell .compose-room[data-doc=cover] { transition:grid-template-columns .3s var(--ease-standard); }
+  .cover-bench { transition:grid-template-columns .3s var(--ease-standard),column-gap .3s var(--ease-standard); }
+  .cover-rail { transition:transform .3s var(--ease-standard),opacity .2s var(--ease-standard),visibility 0s; }
+  .compose-room[data-focus=true] .cover-rail { transition-delay:0s,0s,.3s; }
+  .compose-room[data-doc=cover] .compose-chat { transition:opacity .2s var(--ease-standard),visibility 0s,transform .3s var(--ease-standard); }
+  .compose-room[data-doc=cover][data-chat=false] .compose-chat { transition-delay:0s,.3s,0s; }
+  .cover-rail-list[data-pill]::before { transition:translate var(--spring-calm-fast),width var(--spring-calm-fast),height var(--spring-calm-fast); }
+  .cover-rail-item,.cover-rail-tool,.cs-style,.cs-chip,.cs-rule button {
+    transition:background-color var(--speed-highlight-out) var(--ease-out),color var(--speed-highlight-out) var(--ease-out),transform var(--spring-move-fast);
+  }
+  :is(.cover-rail-item,.cover-rail-tool,.cs-style,.cs-chip,.cs-rule button):hover { transition-duration:0ms,0ms,350ms; }
+  :is(.cover-rail-item,.cs-style,.cs-chip,.compose-actions .btn,.compose-talk,.compose-draft-decisions .btn):active:not(:disabled) { transform:scale(.975); transition-duration:100ms; transition-timing-function:ease-out; }
+  .cover-rail-item>i>i { transition:transform var(--speed-panel) var(--ease-spring); }
+  .compose-room:not([data-doc=cover]) .compose-chat:not([hidden]) { animation:compose-drawer .3s var(--ease-standard); }
+  .compose-room .compose-draft { animation:compose-arrive .32s var(--ease-out); }
+  @keyframes compose-drawer { from { opacity:0; transform:translateX(18px); } }
+  @keyframes compose-check { from { transform:scale(.6); opacity:.2; } }
+  @keyframes compose-arrive { from { opacity:.3; transform:translateY(8px); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .compose-room .compose-canvas :is(.write-paper,.rp-room .rp-sheet,.port-pane-root)::before { transition:none; }
+}
+
+.cs-structure { background: var(--g-fill-1); border-radius: var(--r-chip); font-size: var(--t); line-height: 1.7; }
+.cs-structure summary { padding: 9px 12px; color: var(--ink); cursor: pointer; font-weight: 650; }
+.cs-structure p { color: var(--soft); margin: 0 12px 6px; }
+.cs-structure .cs-structure-note { color: var(--ink); }
+.cs-structure, .compose-draft { font-variant-ligatures: none; }
+.cs-structure .cs-tone-gaps { margin-block: 8px; padding-inline-start: 12px; border-inline-start: 2px solid var(--accent); overflow-wrap: anywhere; }
+.cs-structure .cs-tone-gaps p { margin: 4px 0; color: var(--ink); }
+.cs-structure li details > summary { padding: 4px 0; color: var(--soft); }
+.cs-structure li details p { overflow-wrap: anywhere; }
+.cs-structure ol { padding: 0 12px 12px; list-style: none; }
+.cs-structure li { border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 8px; }
+.cs-structure dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin-top: 3px; }
+.cs-structure dt { color: var(--soft); }
+.cs-structure dd { margin: 0; overflow-wrap: anywhere; }
+.cs-structure mark { background: transparent; color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: .21em; }
