@@ -1,21 +1,45 @@
+import dictionary from '../../../../../방법/사전/문항유형.json' with { type: 'json' };
 import type { TargetIntel } from '../types';
 
 export interface CompanyPoint {
   id: string;
-  category: '공고 요건' | '직무 핵심' | '재무 · 사업' | '공시 · 투자';
+  category: '회사 발표' | '공고 업무' | '전략 · 공략' | '내 조사 메모' | '공고 요건' | '직무 핵심' | '재무 · 사업' | '공시 · 투자';
   title: string;
   detail: string;
 }
 
+function cleanStrategyLine(value: unknown, sourceTitles: string[]): string {
+  if (typeof value !== 'string') return '';
+  const normalized = value.replace(/\s+/g, '').toLowerCase();
+  if (/\bsrc_[\w-]+/.test(value)) return '';
+  for (const title of sourceTitles) {
+    const clean = (title || '').trim();
+    if (clean && normalized.includes(clean.replace(/\s+/g, '').toLowerCase())) return '';
+  }
+  return value.trim();
+}
+
 /**
  * 대시보드 기업분석(TargetIntel)에서 자소서 작성 시 체크해 녹일 수 있는 핵심 포인트 목록을 추출한다.
- * 백엔드 tools/studio_v3/ai.py 의 extract_company_points 와 동일한 ID 규칙을 사용한다.
+ * 백엔드 tools/studio_v3/ai_points.py 의 extract_company_points 와 동일한 ID 규칙을 사용한다.
  */
-export function extractCompanyPoints(intel: TargetIntel | null | undefined): CompanyPoint[] {
-  if (!intel) return [];
+export function extractCompanyPoints(
+  intel: TargetIntel | null | undefined,
+  userResearchNotes = '',
+): CompanyPoint[] {
+  const safeIntel = intel && typeof intel === 'object' ? intel : ({} as TargetIntel);
   const pts: CompanyPoint[] = [];
+  if (Array.isArray(safeIntel.research_items)) safeIntel.research_items.forEach((row, i) => {
+    const citation = row?.citations?.[0];
+    if (!citation || typeof row.text !== 'string' || !row.text.trim() || citation.quote !== row.text) return;
+    const company = row.basis === 'company' && ['customer', 'solution', 'change', 'culture'].includes(row.kind);
+    if (!company && !(row.basis === 'posting' && row.kind === 'duty')) return;
+    const category = company ? '회사 발표' : '공고 업무';
+    pts.push({ id: `fact_${i}`, category, title: Array.from(row.text).slice(0, 90).join(''),
+      detail: `${Array.from(String(citation.title || category)).slice(0, 90).join('')} · ${row.text}` });
+  });
 
-  const musts = intel.posting_breakdown?.must_haves || [];
+  const musts = safeIntel.posting_breakdown?.must_haves || [];
   musts.forEach((m, i) => {
     // AI 가 요건을 글로만 줄 때도 서버(ai.py 의 extract_company_points)와 같은 규칙으로 받는다
     const raw: unknown = m;
@@ -30,7 +54,7 @@ export function extractCompanyPoints(intel: TargetIntel | null | undefined): Com
     }
   });
 
-  const roles = intel.role_must_knows || [];
+  const roles = safeIntel.role_must_knows || [];
   roles.forEach((rmRaw, i) => {
     const raw: unknown = rmRaw;
     const rm = (typeof raw === 'string' ? { title: raw } : rmRaw || {}) as { title?: string; fact?: string; how_to_use?: string };
@@ -48,7 +72,7 @@ export function extractCompanyPoints(intel: TargetIntel | null | undefined): Com
     }
   });
 
-  const cs = intel.company_summary;
+  const cs = safeIntel.company_summary;
   const sFocus = (cs?.strategic_focus || []).map((x) => String(x || '').trim()).filter(Boolean);
   if (sFocus.length > 0) {
     pts.push({
@@ -137,6 +161,47 @@ export function extractCompanyPoints(intel: TargetIntel | null | undefined): Com
     }
   });
 
+  const strategy = safeIntel.strategy;
+  const attacks = (strategy?.attack_points || [])
+    .map((ap, i) => ({ i, ap }))
+    .filter((entry) => entry.ap && typeof entry.ap === 'object');
+  const sourceTitles = attacks.map(({ ap }) => String(ap.source_title || ''));
+  const oneLine = cleanStrategyLine(strategy?.one_sentence, sourceTitles);
+  if (oneLine) {
+    pts.push({
+      id: 'pos_one_line',
+      category: '전략 · 공략',
+      title: '핵심 포지셔닝',
+      detail: oneLine.slice(0, 240),
+    });
+  }
+  attacks.slice(0, 4).forEach(({ i, ap }) => {
+    const title = cleanStrategyLine(ap.title, sourceTitles);
+    if (title) {
+      const detail = [
+        cleanStrategyLine(ap.why_company_cares, sourceTitles),
+        cleanStrategyLine(ap.how_to_frame, sourceTitles),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      pts.push({
+        id: `atk_${i}`,
+        category: '전략 · 공략',
+        title: title.slice(0, 90),
+        detail: detail.slice(0, 280),
+      });
+    }
+  });
+  const noteExcerpt = String(userResearchNotes || '').trim().replace(/\s+/g, ' ').slice(0, 260);
+  if (noteExcerpt) {
+    pts.push({
+      id: 'user_notes',
+      category: '내 조사 메모',
+      title: '내가 직접 조사한 기업 메모',
+      detail: noteExcerpt,
+    });
+  }
+
   return pts;
 }
 
@@ -151,8 +216,30 @@ export function isBlankCoverTitle(title: string | null | undefined): boolean {
   return !q || BLANK_COVER_TITLE_RE.test(q);
 }
 
+const omit = new RegExp(dictionary.writing.ignore, 'gu');
+const rules = dictionary.writing.rules.map(r => ({...r, pattern: new RegExp(r.pattern, 'iu')}));
+
+/** 저장이나 평가에 쓰지 않는 읽기 단서. 하나의 표현을 두 질문으로 세지 않는다. */
+export function questionSignals(title: string): string[] {
+  if (isBlankCoverTitle(title) || title.length > 4000) return [];
+  const q = title.normalize('NFC').replace(omit, '');
+  const found = rules.flatMap(({ name, pattern }) => {
+    const hit = pattern.exec(q);
+    if (!hit) return [];
+    return [{ name, start: hit.index, end: hit.index + hit[0].length }];
+  }).sort((a,b) => a.start - b.start || b.end - a.end);
+  const visible: string[] = [];
+  let end = 0;
+  for (const item of found) {
+    if (item.start < end) continue;
+    visible.push(item.name);
+    end = item.end;
+  }
+  return visible;
+}
+
 /**
- * 문항 제목에서 유형을 판별해 자동으로 미리 체크해 둘 핵심 기업 포인트 ID(0~3개)를 추천한다.
+ * 선택하는 사람이 참고할 기업 자료 후보를 제안한다. 적용 여부는 사용자가 결정한다.
  * 백엔드 tools/studio_v3/ai.py 의 recommend_default_point_ids 와 동일한 규칙을 사용한다.
  * 문항이 비어 있거나 플레이스홀더이거나 순수 경험·기타 문항이면 임의로 '지원동기'로 간주하지 않고 [] 를 반환한다.
  */
@@ -165,22 +252,20 @@ export function recommendDefaultPointIds(
   if (pts.length === 0) return [];
   const avail = pts.map((p) => p.id);
   const availSet = new Set(avail);
-  const q = (questionTitle || '').trim();
-
-  const isCompanyMain =
-    /지원\s*동기|지원한\s*(?:동기|이유)|지원\s*이유|지원하게|왜\s*지원|선택한\s*이유|입사\s*후|포부|기여\s*방안|목표와\s*계획|커리어\s*계획|10년|성장\s*계획|이루고\s*싶은|이슈|트렌드|시장\s*변화|미래|전망|산업/i.test(q);
-  const isPureExp =
-    /문제\s*해결|문제를\s*(?:직접\s*)?(?:발견|분석|파악|정의|해결|찾아|스스로)|비효율.*(?:개선|해결)|개선한\s*경험|난관|장애|병목|오류|협업|갈등|팀워크|소통|설득|의견\s*차이|도전|높은\s*목표|성취|열정|실패|좌절|한계|단점|약점|극복|실수|성장\s*과정|가치관|생활\s*신조|원칙|신념|직업관|성격의\s*장단점/i.test(q);
-  const isCompetency =
-    /(?:핵심|직무|본인의|자신\s*있는)\s*역량|역량과|역량\s*한\s*가지|핵심\s*강점|강점|전문성|적합성|경쟁력|준비해\s*온|프로젝트\s*경험|개발\s*경험|직무\s*경험/i.test(q);
+  const q = questionTitle.normalize('NFC').replace(omit, '');
+  const relevance = new Set(rules.filter(rule => rule.pattern.test(q)).map(rule => rule.points));
+  const isCompanyMain = relevance.has('company');
+  const isCompetency = relevance.has('role');
+  const company = pts.filter(p => p.category === '회사 발표').slice(0, 1).map(p => p.id);
+  const duty = pts.filter(p => p.category === '공고 업무').slice(0, 1).map(p => p.id);
 
   if (isCompanyMain) {
-    const pref = ['mkt_risk', 'strat_focus', 'disc_0', 'role_0', 'mkt_edge', 'fin_trend', 'req_0'];
+    const pref = [...company, ...duty, 'atk_0', 'pos_one_line', 'mkt_risk', 'strat_focus', 'role_0', 'disc_0', 'mkt_edge', 'fin_trend', 'req_0'];
     const picked = pref.filter((id) => availSet.has(id)).slice(0, 3);
     return picked.length > 0 ? picked : avail.slice(0, 2);
   }
-  if (isCompetency && !isPureExp) {
-    const pref = ['role_0', 'req_0', 'strat_focus', 'mkt_risk', 'role_1'];
+  if (isCompetency) {
+    const pref = [...duty, ...company, 'atk_0', 'pos_one_line', 'role_0', 'req_0', 'strat_focus', 'mkt_risk', 'role_1'];
     const picked = pref.filter((id) => availSet.has(id)).slice(0, 2);
     return picked.length > 0 ? picked : avail.slice(0, 2);
   }

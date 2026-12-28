@@ -1,23 +1,48 @@
 import { useEffect, useRef } from 'react';
-import type { OutputItem, SourceItem, TargetItem } from '../types';
+import type { OutputItem, SourceItem, TargetBrief } from '../types';
 
-export type StudioSpace = 'sources' | 'targets' | 'style';
-export type TargetStep = 'dashboard' | 'write';
+export type StudioSpace = 'home' | 'sources' | 'targets' | 'style';
+export type TargetStep = 'dashboard' | 'match' | 'write';
 export type DocTab = 'cover' | 'resume' | 'portfolio';
+export type DeskTab = DocTab | 'career' | 'project' | 'submit';
 
 export interface StudioLocationState {
   space: StudioSpace;
   sourceId: string | null;
   targetId: string | null;
   targetStep: TargetStep;
-  docTab: DocTab;
+  docTab: DeskTab;
   coverIdByTarget: Record<string, string>;
+}
+
+export interface ReferenceCoverOpening {
+  targetId: string;
+  coverId: string;
+}
+
+// 서재에서 이번에 고른 문항은 현재 창의 이동에만 쓴다.
+let referenceCoverOpening: ReferenceCoverOpening | undefined;
+
+export function setReferenceCoverOpening(opening?: ReferenceCoverOpening): void {
+  referenceCoverOpening = opening;
+  if (opening) restoringCover = undefined;
+}
+
+export function getReferenceCoverOpening(): ReferenceCoverOpening | undefined {
+  return referenceCoverOpening;
+}
+
+export function hasReferenceOpeningCover(
+  opening: ReferenceCoverOpening, targetId: string, outputs: OutputItem[] = []
+): boolean {
+  return opening.targetId === targetId && outputs.some(output =>
+    output.kind === 'cover' && output.target_id === targetId && output.id === opening.coverId);
 }
 
 const STORAGE_KEY = 'jaso_studio_v3_location_v1';
 
 const DEFAULT_LOCATION: StudioLocationState = {
-  space: 'sources',
+  space: 'home',
   sourceId: null,
   targetId: null,
   targetStep: 'dashboard',
@@ -26,15 +51,15 @@ const DEFAULT_LOCATION: StudioLocationState = {
 };
 
 function validSpace(v: any): StudioSpace {
-  return v === 'sources' || v === 'targets' || v === 'style' ? v : 'sources';
+  return v === 'sources' || v === 'targets' || v === 'style' ? v : 'home';
 }
 
 function validStep(v: any): TargetStep {
-  return v === 'dashboard' || v === 'write' ? v : 'dashboard';
+  return v === 'dashboard' || v === 'match' || v === 'write' ? v : 'dashboard';
 }
 
-function validDocTab(v: any): DocTab {
-  return v === 'cover' || v === 'resume' || v === 'portfolio' ? v : 'cover';
+function validDocTab(v: any): DeskTab {
+  return v === 'cover' || v === 'resume' || v === 'portfolio' || v === 'career' || v === 'project' || v === 'submit' ? v : 'cover';
 }
 
 export function loadLocation(): StudioLocationState {
@@ -66,29 +91,70 @@ export function loadLocation(): StudioLocationState {
   }
 }
 
-function writeLocation(next: StudioLocationState): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // ignore storage quota/privacy errors
+// 창 사이의 공용 '마지막 위치'와 별도로, 이 창에서 마지막으로 본 자리만 기억한다.
+// 탭을 처음 열 때는 공용 값, 다녀올 때는 이 창에서 보던 자료/지원서·문항이 우선이다.
+let lastTarget: StudioLocationState | undefined;
+let lastSource: StudioLocationState | undefined;
+let windowLocation: StudioLocationState | undefined;
+
+export function loadWindowLocation(): StudioLocationState {
+  return windowLocation ?? loadLocation();
+}
+
+const onCoverRestore = new Set<(targetId: string, coverId: string | null) => void>();
+let restoringCover: { targetId: string; coverId: string | null } | undefined;
+
+export function restoreHistoryLocation(patch: Partial<StudioLocationState>, coverId?: string | null): void {
+  restoringCover = patch.space === 'targets' && patch.targetStep === 'write' && patch.docTab === 'cover'
+    && patch.targetId && coverId !== undefined ? { targetId: patch.targetId, coverId } : undefined;
+  saveLocationPatch(patch);
+  if (!restoringCover) return;
+  const question = restoringCover;
+  saveCoverIdForTarget(question.targetId, question.coverId);
+  for (const restore of onCoverRestore) restore(question.targetId, question.coverId);
+}
+
+export function resumeSpace(space: StudioSpace): void {
+  if (space === 'targets' && lastTarget) {
+    const { targetId, targetStep, docTab, coverIdByTarget } = lastTarget;
+    const coverId = targetId && coverIdByTarget[targetId];
+    const covers = targetId && coverId ? { ...loadLocation().coverIdByTarget, [targetId]: coverId } : undefined;
+    saveLocationPatch({ space, targetId, targetStep, docTab, ...(covers && { coverIdByTarget: covers }) });
+  } else if (space === 'sources' && lastSource) {
+    saveLocationPatch({ space, sourceId: lastSource.sourceId });
+  } else {
+    saveLocationPatch({ space });
   }
 }
 
+function writeLocation(next: StudioLocationState, sharedCovers = next.coverIdByTarget): void {
+  if (typeof window === 'undefined') return;
+  windowLocation = next;
+  if (next.space === 'targets') lastTarget = next;
+  if (next.space === 'sources') lastSource = next;
+  if (restoringCover && (next.space !== 'targets' || next.targetId !== restoringCover.targetId || next.targetStep !== 'write' || next.docTab !== 'cover')) {
+    restoringCover = undefined;
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, coverIdByTarget: sharedCovers }));
+  } catch {
+    // ignore storage quota/privacy errors
+  }
+  window.dispatchEvent(new Event('jaso:location'));
+}
+
 export function saveLocationPatch(patch: Partial<StudioLocationState>): void {
-  const cur = loadLocation();
+  const cur = loadWindowLocation();
   const next: StudioLocationState = {
     ...cur,
     ...patch,
     coverIdByTarget: patch.coverIdByTarget ? { ...patch.coverIdByTarget } : cur.coverIdByTarget,
   };
-  writeLocation(next);
+  writeLocation(next, patch.coverIdByTarget ?? loadLocation().coverIdByTarget);
 }
 
-export function saveCoverIdForTarget(targetId: string, coverId: string | null): void {
-  if (!targetId) return;
-  const cur = loadLocation();
-  const nextMap = { ...cur.coverIdByTarget };
+function withCover(covers: Record<string, string>, targetId: string, coverId: string | null): Record<string, string> {
+  const nextMap = { ...covers };
   if (coverId) {
     nextMap[targetId] = coverId;
   } else {
@@ -99,15 +165,23 @@ export function saveCoverIdForTarget(targetId: string, coverId: string | null): 
   if (keys.length > 60) {
     for (const k of keys.slice(0, keys.length - 60)) delete nextMap[k];
   }
-  writeLocation({ ...cur, coverIdByTarget: nextMap });
+  return nextMap;
+}
+
+export function saveCoverIdForTarget(targetId: string, coverId: string | null): void {
+  if (!targetId) return;
+  if (restoringCover?.targetId === targetId && restoringCover.coverId !== coverId) restoringCover = undefined;
+  const cur = loadWindowLocation();
+  writeLocation({ ...cur, coverIdByTarget: withCover(cur.coverIdByTarget, targetId, coverId) },
+    withCover(loadLocation().coverIdByTarget, targetId, coverId));
 }
 
 export function useTargetLocationSync(params: {
-  targets: TargetItem[];
+  targets: TargetBrief[];
   activeId: string | null;
   step: TargetStep;
   setStep: (s: TargetStep) => void;
-  loadDetail: (id: string) => Promise<void>;
+  loadDetail: (id: string, opening?: ReferenceCoverOpening) => Promise<void>;
   onReloadActive?: () => Promise<void>;
 }): void {
   const { targets, activeId, step, setStep, loadDetail, onReloadActive } = params;
@@ -130,24 +204,23 @@ export function useTargetLocationSync(params: {
 
   useEffect(() => {
     if (hydratedRef.current || restoringRef.current) return;
-    const saved = loadLocation();
-    if (!saved.targetId) {
+    const opening = getReferenceCoverOpening();
+    const saved = loadWindowLocation();
+    const desiredId = opening?.targetId ?? saved.targetId;
+    if (!desiredId) {
       hydratedRef.current = true;
       return;
     }
-    const exists = targets.some((t) => t.id === saved.targetId);
-    if (!exists) {
+    if (!opening && !targets.some((t) => t.id === desiredId)) {
       // 지워진 지원할 곳을 가리키면 조용히 처음으로
       saveLocationPatch({ targetId: null, targetStep: 'dashboard' });
       hydratedRef.current = true;
       return;
     }
     restoringRef.current = true;
-    const desiredStep = saved.targetStep;
-    const desiredId = saved.targetId;
-    setStep(desiredStep);
+    if (!opening) setStep(saved.targetStep);
     void loadDetailRef
-      .current(desiredId)
+      .current(desiredId, opening)
       .catch(() => {
         saveLocationPatch({ targetId: null, targetStep: 'dashboard' });
       })
@@ -167,13 +240,20 @@ export function useTargetLocationSync(params: {
   }, [activeId, step]);
 }
 
-export function getInitialDocTab(): DocTab {
-  return loadLocation().docTab;
+export function getInitialDocTab(): DeskTab {
+  return referenceCoverOpening ? 'cover' : loadWindowLocation().docTab;
+}
+
+function availableCoverId(covers: OutputItem[], coverId: string | null): string | null {
+  return covers.find(c => c.id === coverId)?.id ?? covers[0]?.id ?? null;
 }
 
 export function resolveSavedCoverId(targetId: string, covers: OutputItem[]): string | null {
   if (!covers || covers.length === 0) return null;
   if (!targetId) return covers[0]?.id || null;
+  const opening = getReferenceCoverOpening();
+  if (opening && hasReferenceOpeningCover(opening, targetId, covers)) return opening.coverId;
+  if (restoringCover?.targetId === targetId) return availableCoverId(covers, restoringCover.coverId);
   const saved = loadLocation();
   const savedId = saved.coverIdByTarget[targetId] || null;
   if (savedId && covers.some((c) => c.id === savedId)) {
@@ -193,12 +273,50 @@ export function useWriteLocationSync(params: {
   activeCoverId: string | null;
   setActiveCoverId: (id: string | null) => void;
 }): void {
-  const { targetId, docTab, activeCoverId } = params;
+  const { targetId, covers, docTab, activeCoverId, setActiveCoverId } = params;
+  const current = useRef(params);
+  current.current = params;
+  useEffect(() => {
+    const restore = (id: string, coverId: string | null) => {
+      const editor = current.current;
+      if (id !== editor.targetId) return;
+      const next = availableCoverId(editor.covers, coverId);
+      if (next !== editor.activeCoverId) editor.setActiveCoverId(next);
+      else if (editor.docTab === 'cover') {
+        restoringCover = undefined;
+        saveCoverIdForTarget(id, next);
+      }
+    };
+    onCoverRestore.add(restore);
+    return () => { onCoverRestore.delete(restore); };
+  }, []);
+  const next = availableCoverId(covers, restoringCover?.targetId === targetId ? restoringCover.coverId : activeCoverId);
   useEffect(() => {
     if (!targetId) return;
-    saveLocationPatch({ docTab });
-    saveCoverIdForTarget(targetId, activeCoverId);
-  }, [targetId, docTab, activeCoverId]);
+    let historyFallback = false;
+    if (restoringCover) {
+      if (restoringCover.targetId !== targetId || docTab !== 'cover') return;
+      if (activeCoverId !== next) {
+        setActiveCoverId(next);
+        return;
+      }
+      historyFallback = restoringCover.coverId !== next;
+      restoringCover = undefined;
+    }
+    const opening = getReferenceCoverOpening();
+    const place = loadWindowLocation();
+    if (place.space === 'targets' && place.targetId === targetId && place.targetStep === 'write') {
+      saveLocationPatch({ docTab });
+    } else if (docTab === 'cover' && opening?.targetId === targetId && opening.coverId === activeCoverId) {
+      saveLocationPatch({ space: 'targets', targetId, targetStep: 'write', docTab });
+    }
+    saveCoverIdForTarget(targetId, next);
+    // 상세를 늦게 받아도 지워진 문항은 이번 방문 기록에서만 고친다.
+    if (historyFallback) window.dispatchEvent(new Event('jaso:history-cover-resolved'));
+    if (docTab === 'cover' && opening?.targetId === targetId && opening.coverId === activeCoverId) {
+      setReferenceCoverOpening();
+    }
+  }, [targetId, docTab, activeCoverId, next]);
 }
 
 export function useSourceLocationSync(params: {

@@ -1,77 +1,66 @@
 import type { CoverPlanData, PlanAskAnswer } from '../types_decisions';
 
-const INLINE_Q_SPLIT_RE = /\s+(?=(?:\d+[.)]|[①-⑩]|Q\d+[.:]?)\s*)/;
-const LEADING_Q_MARKER_RE = /^\s*(?:[-·•*]\s+|\d+[.)]\s*|[①-⑩]\s*|Q\d+[.:]?\s*)/;
+// decisions.py와 동일하게 날짜·소수점은 물음 번호로 읽지 않는다.
+const MARKER = String.raw`(?:[0-9]{1,2}(?:\)|\.(?![0-9]))|[①-⑩]|Q[0-9]{1,2}(?:[.:)]|(?=\s))|\([0-9]{1,2}\)(?![가-힣0-9])|[0-9]{1,2}\s*번\s*질문\s*[:：])`;
+const INLINE_Q_SPLIT_RE = new RegExp(String.raw`\s+(?=${MARKER})`);
+const LEADING_Q_MARKER_RE = new RegExp(String.raw`^(?:(?:[-·•*]\s+|${MARKER})\s*)+`);
 
-/**
- * '나에게 물어볼 것' 문자열을 줄바꿈이나 번호 기준으로 개별 물음 배열로 나눈다.
- * 나누지 못하면 원문 하나를 그대로 돌려준다. (tools/studio_v3/decisions.py 와 동일 규칙)
- */
-export function splitAskMeQuestions(askMe: string | null | undefined): string[] {
-  const raw = String(askMe || '').trim();
-  if (!raw) return [];
-  const parts: string[] = [];
-  for (const line of raw.split(/\r?\n/)) {
-    const ln = line.trim();
-    if (!ln) continue;
-    for (const sub of ln.split(INLINE_Q_SPLIT_RE)) {
-      const cleaned = sub.trim().replace(LEADING_Q_MARKER_RE, '').trim();
-      if (cleaned) parts.push(cleaned);
-    }
-  }
-  return parts.length > 0 ? parts : [raw];
+export function questionLabel(value: string): string {
+  return value.trim().replace(LEADING_Q_MARKER_RE, '').trim();
 }
 
+function questionKey(value: string): string {
+  return questionLabel(value).normalize('NFC')
+    .replace(/\s+/g, ' ').replace(/[?？]+$/, '').trim();
+}
+
+export function splitAskMeQuestions(askMe: string | null | undefined): string[] {
+  const parts = new Map<string, string>();
+  for (const line of String(askMe || '').split(/[\r\n]+/)) {
+    for (const sub of line.trim().split(INLINE_Q_SPLIT_RE)) {
+      const cleaned = questionLabel(sub);
+      const key = questionKey(cleaned);
+      if (key && !parts.has(key)) parts.set(key, cleaned);
+    }
+  }
+  return [...parts.values()];
+}
+
+/** 기존 답은 적은 순서대로, 아직 답하지 않은 물음은 그 뒤에 한 번씩만 둔다. */
 export function buildAnswerRows(
   askMe: string | null | undefined,
   existing: PlanAskAnswer[] | null | undefined
 ): PlanAskAnswer[] {
   const questions = splitAskMeQuestions(askMe);
-  const rawList = Array.isArray(existing) ? existing : [];
-  const byQuestion = new Map<string, string>();
-  for (const item of rawList) {
-    const q = String(item?.question || '').trim();
-    if (q && !byQuestion.has(q)) {
-      byQuestion.set(q, String(item?.answer || ''));
-    }
-  }
-
   const rows: PlanAskAnswer[] = [];
-  const used = new Set<string>();
-  questions.forEach((q, idx) => {
-    let ans = byQuestion.get(q);
-    if (ans === undefined && idx < rawList.length && !String(rawList[idx]?.question || '').trim()) {
-      ans = String(rawList[idx]?.answer || '');
+  const seen = new Set<string>();
+  const filled = new Set<string>();
+  (Array.isArray(existing) ? existing : []).forEach((item, idx) => {
+    const answer = String(item?.answer || '');
+    if (!answer.trim()) return;
+    const question = String(item?.question || '').trim() || questions[idx] || '';
+    const key = questionKey(question);
+    const pair = JSON.stringify([key, answer.trim()]);
+    if (!seen.has(pair)) {
+      rows.push({ question, answer });
+      filled.add(key);
+      seen.add(pair);
     }
-    rows.push({ question: q, answer: ans ?? '' });
-    used.add(q);
   });
-
-  // 기존에 적어 둔 답이 ask_me 문구와 다를 때도 유실하지 않고 함께 보여 준다
-  for (const item of rawList) {
-    const q = String(item?.question || '').trim();
-    const a = String(item?.answer || '').trim();
-    if (a && !used.has(q)) {
-      rows.push({ question: q || '추가로 적은 답', answer: String(item?.answer || '') });
-      if (q) used.add(q);
-    }
+  for (const question of questions) {
+    if (!filled.has(questionKey(question))) rows.push({ question, answer: '' });
   }
-
   return rows;
 }
 
+/** 직접 더한 회사 근거와 계획은 AI 확인 질문에 답한 것으로 세지 않는다. */
+export function activeQuestion(rows: PlanAskAnswer[]): number {
+  if (rows.some(row => row.answer.trim() && !/^(?:회사를 고른 근거|입사 후 계획) · /.test(row.question))) return -1;
+  return rows.findIndex(row => !row.answer.trim());
+}
+
 export function countUnansweredQuestions(plan: CoverPlanData | null | undefined): number {
-  if (!plan) return 0;
-  const questions = splitAskMeQuestions(plan.ask_me);
-  if (questions.length === 0) return 0;
-  const rows = buildAnswerRows(plan.ask_me, plan.ask_answers);
-  let unanswered = 0;
-  for (let i = 0; i < questions.length; i++) {
-    if (!String(rows[i]?.answer || '').trim()) {
-      unanswered += 1;
-    }
-  }
-  return unanswered;
+  return activeQuestion(buildAnswerRows(plan?.ask_me, plan?.ask_answers)) === -1 ? 0 : 1;
 }
 
 export function hasAnyAnswerText(rows: PlanAskAnswer[]): boolean {
@@ -84,5 +73,6 @@ export function serializeAnswers(rows: PlanAskAnswer[]): PlanAskAnswer[] {
       question: String(r.question || '').trim(),
       answer: String(r.answer || '').trim(),
     }))
-    .filter((r) => Boolean(r.question || r.answer));
+    // 묻기만 한 항목은 ask_me에 이미 있다. 이전 답을 편집할 때 빈 답을 덧붙이지 않는다.
+    .filter((r) => Boolean(r.answer));
 }
