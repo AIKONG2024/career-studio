@@ -213,6 +213,9 @@
   max-width:640px; margin-inline:auto; border:0; border-radius:0; background:none; box-shadow:none; padding:4px 0 28px;
   outline:0; min-height:clamp(260px,40vh,620px);
 }
+.studio-shell .compose-room .cover-body-field textarea.cover-question-body:focus-visible {
+  outline:2px solid var(--accent); outline-offset:3px;
+}
 .studio-shell .compose-room .cover-body-field textarea.cover-question-body::placeholder { color:var(--faint); opacity:1; font-size:max(16px,1.03rem); }
 
 /* 집중 모드(⌘. · Ctrl+.): 문항 줄과 작업 패널이 물러나고 원고만 가운데 남는다.
