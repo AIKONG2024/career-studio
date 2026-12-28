@@ -1,0 +1,192 @@
+/* 홈: 지금 할 일 하나, 진행 중인 지원서, 그리고 1단계 기업조사로 여는 유리 독.
+   유리는 studio.css 의 .glass 가 주고, 그 안의 누르는 것은 채움색만 쓴다(유리 위에 유리를 겹치지 않는다). */
+.studio-shell.space-home { background: var(--canvas); }
+.home-desk {
+  --prism: conic-gradient(from var(--ang, 0deg), var(--prism-1), var(--prism-2) 110deg, var(--prism-3) 200deg, var(--prism-2) 290deg, var(--prism-1));
+  position: relative; isolation: isolate; min-height: 100%; overflow-x: clip;
+  padding: clamp(20px, 4vh, 52px) clamp(16px, 2.8vw, 40px) 64px;
+  color: var(--ink); letter-spacing: -0.012em; word-break: keep-all; overflow-wrap: anywhere;
+}
+/* 유리 뒤의 빛. 장식이라 글자 대비를 해치지 않게 옅게 눌러 둔다. */
+.home-desk::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: min(860px, 100%); z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(44% 300px at 30% 160px, var(--aurora-1), transparent 74%),
+    radial-gradient(34% 260px at 78% 300px, var(--aurora-2), transparent 74%),
+    radial-gradient(36% 240px at 50% 560px, var(--aurora-3), transparent 74%);
+}
+.desk-space { display: grid; gap: clamp(20px, 3vh, 32px); width: 100%; max-width: 1160px; min-width: 0; margin: 0 auto; }
+.desk-space > * { min-width: 0; }
+
+.home-desk button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 0; border: 0; background: transparent;
+  color: inherit; font: inherit; letter-spacing: inherit; line-height: 1.4; cursor: pointer;
+  transition: background-color var(--speed-hover) var(--ease), color var(--speed-hover) var(--ease), transform var(--spring-move-fast);
+}
+.home-desk button svg { flex: none; }
+.home-desk button:active:not(:disabled) { transform: scale(0.975); transition-duration: 100ms; }
+.home-desk button:disabled { cursor: default; color: var(--faint); }
+.home-desk h1, .home-desk h2, .home-desk p, .home-desk ul { margin: 0; }
+
+.home-desk .desk-primary {
+  min-height: 48px; padding: 10px 20px; border-radius: var(--r-tile); background: var(--ink); color: var(--bg);
+  box-shadow: var(--cta-shadow); font-size: 0.9375rem; font-weight: 680;
+}
+.home-desk .desk-primary:hover:not(:disabled) { background: var(--ink-hover); }
+.home-desk .desk-primary:active:not(:disabled) { background: var(--ink-active); }
+.home-desk .desk-primary:disabled { background: var(--fill-2); color: var(--soft); box-shadow: none; }
+.desk-primary kbd { margin-left: 4px; padding: 2px 7px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; font: inherit; font-size: 0.8125rem; font-weight: 600; }
+.home-desk .desk-link { min-height: 34px; padding: 4px 10px; border-radius: var(--r-control); color: var(--soft); font-size: 0.875rem; font-weight: 620; }
+.home-desk .desk-link:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
+
+/* 지원 현황 네 칸. 배치와 카드 면은 EiKit 이 준다. */
+.home-desk .desk-tile { justify-content: flex-start; align-items: stretch; gap: 10px; min-height: 124px; padding: 16px 18px; background: var(--ei-surface); text-align: left; }
+.home-desk button.desk-tile { transition: box-shadow 160ms var(--ease), transform var(--spring-move-fast); }
+.home-desk button.desk-tile:hover { box-shadow: 0 0 0 1px var(--ei-line-strong), 0 14px 30px -16px rgba(15, 23, 42, 0.28); }
+.desk-tile-name { color: var(--ei-text-2); font-size: 0.8125rem; font-weight: 640; line-height: 1.4; }
+.desk-tile-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; min-height: 34px; }
+.desk-tile-main small { margin-left: 2px; color: var(--ei-text-2); font-size: 0.875rem; font-weight: 600; }
+.desk-tile-main > .desk-tile-note { flex: 1 1 84px; min-width: 0; }
+.desk-tile-company { min-width: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
+.desk-tile-pill { padding: 2px 9px; border-radius: 8px; background: color-mix(in oklab, var(--ei-ok) 11%, transparent); color: var(--ei-ok); font-size: 0.75rem; font-weight: 640; line-height: 1.6; }
+.desk-tile-note { color: var(--ei-text-2); font-size: 0.8125rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.desk-tile-note b { color: var(--ei-text); font-weight: 700; }
+.desk-tile > :is(.desk-flow, .desk-tile-note) { margin-top: auto; }
+.desk-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.desk-flow > span { padding-top: 6px; border-top: 3px solid var(--ei-track); color: var(--ei-text-3); font-size: 0.75rem; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.desk-flow > span[data-on="true"] { border-color: var(--ei-info); color: var(--ei-text); }
+@container ei (max-width: 639px) {
+  .desk-scope .ei-bento > .desk-tile { grid-column: span 6; padding: 14px; }
+  .desk-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 지금 할 일. 유리의 재질과 테두리 빛은 ::before · ::after 에 있어 기울기의 빛이 덮지 않게 되돌린다(빛은 .desk-glint 가 준다). */
+.desk-now.glass.ei-tilt::before {
+  padding: 0; opacity: 1; -webkit-mask: none; mask: none;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--ei-tilt-sheen), transparent 70%), var(--_fill);
+}
+.desk-now.glass.ei-tilt::after { opacity: 1; background: var(--rim); }
+.desk-now { --r: var(--r-dock); display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; padding: clamp(22px, 3.4vw, 38px); }
+.desk-now > div:first-of-type { flex: 1 1 380px; min-width: 0; }
+.home-desk .desk-eyebrow { margin-bottom: 6px; color: var(--accent); font-size: 0.875rem; font-weight: 700; }
+.desk-now h1 { font-size: clamp(1.5rem, 3vw, 2.125rem); font-weight: 680; letter-spacing: -0.034em; line-height: 1.24; text-wrap: balance; }
+.desk-now h1 + p { margin-top: 10px; max-width: 58ch; color: var(--soft); font-size: 0.9375rem; line-height: 1.65; }
+.desk-now-actions { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+/* 진행 중인 지원서 */
+.desk-active > header { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin-bottom: 8px; }
+.desk-active h2 { font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; }
+.desk-active h2 span { margin-left: 3px; color: var(--mute); font-weight: 600; font-variant-numeric: tabular-nums; }
+.home-desk .desk-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; padding: 0; list-style: none; }
+.desk-strip li { min-width: 0; }
+.home-desk .desk-card { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 12px; width: 100%; height: 100%; padding: 15px 16px 14px; text-align: left; }
+.desk-card-name { min-width: 0; }
+.desk-card-name > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.45; }
+.desk-card-name strong { font-size: 0.969rem; font-weight: 700; letter-spacing: -0.018em; }
+.desk-card-name small { color: var(--mute); font-size: 0.8125rem; }
+.desk-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.desk-fit { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--soft); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.desk-stage { padding: 2px 9px; border-radius: var(--r-pill); font-size: 0.78rem; font-weight: 660; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.desk-stage { background: var(--fill-1); color: var(--soft); }
+.desk-stage[data-step="research"] { background: var(--accent-soft); color: var(--accent); }
+.desk-stage[data-step="submit"] { background: var(--ok-soft); color: var(--ok); }
+
+/* 새 지원서 독 */
+.desk-dock { --r: var(--r-dock); --pad: clamp(16px, 2.6vw, 30px); padding: var(--pad); }
+.desk-dock > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.desk-dock h2 { font-size: 1.125rem; font-weight: 720; letter-spacing: -0.026em; }
+.desk-dock h2 span { margin-left: 6px; color: var(--mute); font-size: 0.875rem; font-weight: 580; }
+/* 고른 방식의 알약이 미끄러진다 */
+.desk-modes, .desk-level { position: relative; isolation: isolate; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; border-radius: var(--r-pill); background: var(--fill-1); }
+.desk-modes::before, .desk-level::before {
+  content: ""; position: absolute; z-index: -1; grid-area: 1 / 1 / 2 / 2; inset: 0; border-radius: var(--r-pill);
+  background: var(--bg); box-shadow: var(--specular), 0 0 0 0.5px var(--rule-strong), 0 2px 8px rgba(15, 23, 42, 0.1);
+  transform: translateX(calc(var(--mode-idx, 0) * 100%)); transition: transform var(--spring-calm-fast), opacity 150ms linear;
+}
+.desk-level::before { transform: translateX(calc(var(--level-idx, 0) * 100%)); }
+.desk-level[data-on="false"]::before { opacity: 0; }
+:root[data-theme="tomoshibi"] :is(.desk-modes, .desk-level)::before { background: var(--fill-3); box-shadow: var(--specular); }
+.home-desk :is(.desk-modes, .desk-level) button { min-height: 36px; padding: 5px 15px; border-radius: var(--r-pill); color: var(--soft); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.home-desk :is(.desk-modes, .desk-level) button:hover:not(:disabled) { color: var(--ink); }
+.home-desk :is(.desk-modes, .desk-level) button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
+.desk-modes button[aria-pressed="true"] svg { color: var(--accent); }
+.desk-level { justify-self: start; }
+
+.desk-fields { display: grid; gap: 14px; min-width: 0; margin: 18px 0 0; padding: 0; border: 0; }
+.desk-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
+.desk-field { display: grid; gap: 6px; min-width: 0; }
+.desk-field > label { font-size: 0.875rem; font-weight: 680; }
+.desk-field small { margin-left: 3px; color: var(--mute); font-size: 0.8125rem; font-weight: 520; }
+.desk-dock :is(input, textarea) {
+  display: block; width: 100%; min-width: 0; min-height: 46px; margin: 0; padding: 10px 14px; border: 1px solid var(--rule-strong); border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--bg) 72%, transparent); color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 1rem; line-height: 1.6;
+}
+.desk-dock :is(input, textarea)::placeholder { color: var(--faint); opacity: 1; }
+.desk-dock :is(input, textarea):focus { outline: none; border-color: var(--accent); box-shadow: var(--studio-focus); }
+.desk-dock textarea { resize: vertical; max-height: 44vh; }
+.home-desk .desk-more { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: -8px; color: var(--mute); font-size: 0.875rem; line-height: 1.6; }
+.home-desk .desk-more .desk-link { color: var(--accent); }
+.desk-notes > summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 34px; border-radius: 6px; color: var(--soft); font-size: 0.875rem; font-weight: 600; list-style: none; cursor: pointer; }
+.desk-notes > summary::-webkit-details-marker { display: none; }
+.desk-notes > summary:hover { color: var(--ink); }
+.desk-notes > summary svg { flex: none; transform: rotate(-90deg); transition: transform var(--spring-move-fast); }
+.desk-notes[open] > summary svg { transform: none; }
+.desk-notes em { color: var(--accent); font-style: normal; font-size: 0.8125rem; font-weight: 660; }
+.desk-notes > textarea { margin-top: 6px; }
+.desk-notes[open] > textarea { animation: desk-drop 320ms var(--ease-soft) backwards; }
+
+.desk-dock > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.desk-state { flex: 1 1 260px; min-width: 0; color: var(--mute); font-size: 0.844rem; line-height: 1.6; }
+.desk-state b { color: var(--ink); font-weight: 680; }
+.home-desk .desk-state .desk-link { min-height: 28px; padding: 2px 8px; color: var(--accent); font-size: 0.844rem; }
+.desk-dock > footer > [role="alert"] { flex-basis: 100%; color: var(--bad); font-size: 0.875rem; font-weight: 600; }
+
+.desk-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 6px; color: var(--mute); font-size: 0.875rem; }
+.desk-foot p { margin-right: auto; font-variant-numeric: tabular-nums; }
+.desk-foot b { color: var(--ink); font-weight: 680; }
+
+/* 포인터를 따라가는 빛. 유리 위, 글 아래에 놓인다 */
+.desk-glint { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 350ms ease; }
+[data-lit] > .desk-glint { opacity: 1; transition-duration: 150ms; }
+.desk-glint::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: conic-gradient(from var(--glow-angle, 0deg), var(--prism-2), transparent 76deg, transparent 284deg, var(--prism-2));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.desk-glint::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 0px), var(--fill-1), transparent 70%); }
+
+/* 적는 중에는 프리즘 테두리가 한 바퀴, 만드는 중에는 테두리와 바깥 후광이 돈다 */
+.desk-dock:is(:focus-within, [data-busy="true"])::after { padding: 1.5px; background: var(--prism); }
+.desk-dock:focus-within::after { animation: desk-turn 1.4s var(--ease-soft); }
+.desk-dock[data-busy="true"]::after { animation: desk-turn 6s linear infinite; }
+.desk-halo {
+  position: absolute; z-index: -1; inset: -28px; padding: 28px; border-radius: calc(var(--r-dock) + 28px); pointer-events: none;
+  background: var(--prism) content-box; filter: blur(14px); opacity: 0; visibility: hidden; transition: opacity 350ms ease, visibility 0s 350ms;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.desk-dock[data-busy="true"] > .desk-halo { opacity: 60%; visibility: visible; transition: opacity 350ms ease; animation: desk-turn 6s linear infinite; }
+@keyframes desk-turn { to { --ang: 360deg; } }
+@keyframes desk-drop { from { opacity: 0; transform: translateY(-10px); } }
+
+@media (max-width: 760px) {
+  .home-desk :is(.desk-link, .desk-modes button, .desk-level button), .home-desk .desk-state .desk-link, .desk-notes > summary { min-height: 44px; }
+}
+@media (max-width: 620px) {
+  .home-desk { padding: 16px 12px 48px; }
+  .desk-now-actions, .home-desk .desk-primary { width: 100%; }
+  .desk-modes { width: 100%; }
+  .home-desk .desk-modes button { padding-inline: 4px; font-size: 0.8125rem; white-space: normal; line-height: 1.25; }
+  .desk-modes svg, .desk-primary kbd { display: none; }
+  .desk-foot p { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-desk, .home-desk *, .home-desk *::before, .home-desk *::after { transition: none !important; animation: none !important; }
+  .home-desk button:active:not(:disabled) { transform: none; }
+}
+@media (forced-colors: active) {
+  .home-desk button[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .desk-halo, .desk-glint { display: none; }
+}
+@media (prefers-reduced-transparency: reduce) { .desk-glint::after { display: none; } }

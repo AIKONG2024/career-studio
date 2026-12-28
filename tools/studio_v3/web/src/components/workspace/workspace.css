@@ -1,0 +1,330 @@
+/* 스튜디오 상단: 오로라 위에 떠 있는 Liquid Glass 조작부. 막대 자체는 투명하고 유리는 캡슐마다 따로 선다
+   (막대에 backdrop-filter 를 걸면 안쪽 유리가 탁해진다). 좁은 화면에서는 하단 독으로 바뀐다. */
+.studio-horizon {
+  --row: 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: var(--row);
+  padding: 0 clamp(18px, 3vw, 40px);
+  background: none;
+  border-bottom: 1px solid var(--rule);
+  flex: none;
+  position: relative;
+  z-index: 30;
+}
+.horizon-logo, .horizon-tools, .horizon-logo button, .horizon-tools > button, .horizon-account > button,
+.horizon-menu > button, .studio-navigation button, .quick-find button, .choose-doc button:not(.btn) {
+  display: flex; align-items: center; gap: 9px;
+}
+.studio-horizon :is(.horizon-logo button, .horizon-search, .horizon-theme, .horizon-account > button, .horizon-menu > button, .nav-link),
+.quick-find button, .choose-doc button:not(.btn) {
+  text-align: left; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; font: inherit;
+}
+.studio-horizon svg { flex: none; stroke-width: 1.8; }
+.studio-horizon .horizon-logo button {
+  font-size: 15.5px; font-weight: 720; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap;
+  padding: 4px 6px 4px 0; border-radius: var(--r-control);
+  transition: opacity 0.15s var(--ease);
+}
+.studio-horizon .horizon-logo button:hover { opacity: 0.82; }
+.studio-horizon .studio-mark { flex: none; transition: transform 0.22s var(--ease); }
+.studio-horizon .horizon-logo button:hover .studio-mark { transform: scale(1.04); }
+.horizon-logo small {
+  padding: 3px 9px; border-radius: var(--r-pill); font-size: 12px; font-weight: 660;
+  color: var(--accent); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  white-space: nowrap;
+}
+
+/* 글이 바 밑으로 들어갈 때만 켜지는 서리. 바가 아니라 뒤쪽 층에 걸어 캡슐의 유리를 흐리지 않는다. */
+.studio-horizon::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 -14px; pointer-events: none;
+  background: color-mix(in srgb, var(--canvas) 78%, transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  -webkit-mask: linear-gradient(#000 calc(100% - 26px), rgb(0 0 0 / .8) calc(100% - 14px), rgb(0 0 0 / .35) calc(100% - 7px), transparent);
+  mask: linear-gradient(#000 calc(100% - 26px), rgb(0 0 0 / .8) calc(100% - 14px), rgb(0 0 0 / .35) calc(100% - 7px), transparent);
+  opacity: 0; transition: opacity 240ms var(--ease-nav);
+}
+.studio-horizon[data-scrolled]::before { opacity: 1; }
+.theme-mark { display: inline-flex; }
+.theme-mark[data-turned] { animation: theme-turn var(--spring-move); }
+@keyframes theme-turn { from { opacity: 0; transform: rotate(-120deg) scale(.4); } }
+
+/* 떠 있는 캡슐 내비: 46px 안에 38px 항목, 여백 4px. ::before 가 서리 유리, ::after 가 135도 테두리 빛이다. */
+.nav-track {
+  --pad: 4px;
+  display: grid; position: relative; grid-template-columns: repeat(4, 1fr);
+  box-sizing: border-box; width: clamp(376px, 33vw, 448px); height: 46px;
+  padding: var(--pad);
+  border-radius: var(--r-pill);
+  isolation: isolate;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+.nav-sheen { position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; }
+.nav-track::before, .nav-track::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+}
+.nav-track::before {
+  z-index: -2;
+  background: color-mix(in srgb, var(--glass-base) var(--glass-alpha), transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--edge), var(--shadow-float);
+}
+.nav-track::after {
+  padding: 1px; background: var(--rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+/* 고른 자리로 미끄러지는 안쪽 캡슐 */
+.nav-thumb {
+  position: absolute; z-index: -1; inset-block: var(--pad); left: var(--pad);
+  width: calc((100% - 2 * var(--pad)) / 4);
+  transform: translateX(calc(var(--position, 0) * 100%));
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  box-shadow: var(--specular), 0 0 0 0.5px var(--rule-strong), 0 2px 8px rgba(15, 23, 42, 0.10);
+  transition: transform var(--spring-calm-fast), scale var(--spring-move-fast);
+}
+/* 스프링이 자리를 직접 옮긴다(utils/appleGoogleMotion.ts). 끄는 동안 알약이 살짝 눌려 퍼진다. */
+.nav-track.is-spring .nav-thumb { transition: scale var(--spring-move-fast); }
+.nav-track.is-dragging, .nav-track.is-dragging .nav-link { cursor: grabbing; }
+.nav-track.is-dragging .nav-thumb { scale: 1 .93; } /* 가로로 늘리면 옮긴 거리까지 함께 늘어 끝 칸에서 튀어나간다 */
+.studio-horizon .nav-track.is-dragging .nav-link:not([aria-current]) { background: none; transform: none; }
+:root[data-theme="tomoshibi"] .nav-thumb {
+  background: var(--fill-3);
+  box-shadow: var(--specular), 0 2px 8px rgba(0, 0, 0, 0.30);
+}
+.studio-horizon .nav-link {
+  justify-content: center; min-height: 38px; color: var(--soft);
+  font-size: 13.5px; font-weight: 560; letter-spacing: -0.018em; white-space: nowrap;
+  border-radius: var(--r-pill); gap: 6px;
+  transition: color 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+.studio-horizon .nav-link:hover { color: var(--ink); }
+.studio-horizon .nav-link:hover:not([aria-current]) { background: var(--fill-1); }
+.studio-horizon .nav-link:focus-visible { outline-offset: -2px; }
+.studio-horizon .nav-link[aria-current] { font-weight: 680; color: var(--ink); }
+.studio-horizon .nav-link[aria-current] svg { color: var(--accent); stroke-width: 2.1; }
+
+/* 오른쪽 도구: 저마다 작은 유리 캡슐이다. 재질은 studio.css 의 .glass 가 준다. */
+.horizon-tools { justify-content: flex-end; gap: 8px; color: var(--soft); }
+.studio-horizon .horizon-search,
+.studio-horizon .horizon-theme,
+.studio-horizon .horizon-account > button {
+  --r: var(--r-pill);
+  --_shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+  justify-content: center; min-width: 38px; height: 38px; border-radius: var(--r-pill); gap: 8px; flex: none;
+  color: var(--soft);
+}
+.studio-horizon .horizon-tools > .horizon-search { padding: 0 7px 0 13px; }
+.studio-horizon :is(.horizon-search, .horizon-theme):hover { color: var(--ink); --_fill: color-mix(in srgb, var(--glass-base) 92%, var(--ink)); }
+.horizon-search kbd {
+  color: var(--soft);
+  border-radius: var(--r-pill);
+  padding: 5px 8px;
+  background: var(--fill-2);
+  font: 600 12px/1.1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.horizon-account { position: relative; margin-left: 2px; }
+.studio-horizon .horizon-account > button {
+  position: relative;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 13.5px; font-weight: 680;
+  box-shadow: var(--cta-shadow);
+  transition: box-shadow var(--speed-hover) var(--ease);
+}
+.studio-horizon .horizon-account > button:hover {
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--cta-shadow);
+}
+.horizon-account > button i {
+  width: 10px; height: 10px; position: absolute; bottom: -1px; right: -1px;
+  border: 2px solid var(--canvas); background: var(--mute); border-radius: 50%;
+}
+.horizon-account > button i.connected { background: var(--ok); }
+
+/* 재질은 .glass--thick 의 ::before 가 맡는다. 이 안에서 휴지통 같은 창이 열리므로 판 자체에는
+   backdrop-filter 를 걸지 않는다(걸면 창이 화면이 아니라 이 판에 갇힌다). */
+.studio-horizon .horizon-menu {
+  --r: var(--r-panel);
+  position: absolute; z-index: 95; right: 0; top: calc(100% + 10px);
+  padding: 8px; width: min(256px, calc(100vw - 24px));
+  transform-origin: top right;
+  transition: display 125ms allow-discrete;
+}
+/* 닫힐 때는 크기를 두고 투명도만 100ms 에 뺀다. 판에 걸면 서리가 꺼지므로 층마다 건다. */
+.horizon-menu::before, .horizon-menu::after, .horizon-menu > * { transition: opacity 100ms linear; }
+.horizon-menu[hidden] { pointer-events: none; }
+.horizon-menu[hidden]::before, .horizon-menu[hidden]::after, .horizon-menu[hidden] > * { opacity: 0; }
+.studio-horizon .horizon-menu > button {
+  font-size: 13.5px; line-height: 1.45; letter-spacing: -0.015em; font-weight: 550;
+  min-height: 38px; padding: 8px 12px; width: 100%; border-radius: var(--r-chip);
+  color: var(--soft); justify-content: flex-start;
+  transition: background 0.14s var(--ease), color 0.14s var(--ease), opacity 100ms linear;
+}
+.studio-horizon .horizon-menu > button.account-line {
+  margin-bottom: 4px; justify-content: space-between; color: var(--ink);
+  background: var(--fill-1);
+}
+.account-line span { min-width: 0; }
+.account-line b, .account-line small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.account-line small { color: var(--mute); font-size: 12px; margin-top: 2px; }
+.studio-horizon .horizon-menu > button:hover { background: var(--fill-2); color: var(--ink); }
+
+.studio-body > .rtw-wrap { flex: none; max-width: calc(100% - 24px); margin: 8px auto; }
+.studio-body > .notice-stack[data-brief] {
+  position: fixed; bottom: auto; top: 72px; right: 18px; z-index: 76;
+  max-height: 50vh; max-width: min(430px, calc(100% - 24px)); padding: 0;
+  border-radius: var(--r-tile); overflow: visible;
+}
+.studio-body > .notice-stack[data-brief] .notice-card {
+  padding: 8px 10px 8px 14px; min-height: 42px; color: var(--ink);
+  background: var(--glass-panel); border-radius: var(--r-tile); border: 1px solid transparent; box-shadow: var(--specular), var(--shadow-raised);
+}
+.studio-body > .notice-stack[data-brief] .notice-brief-list { top: 100%; right: 0; max-height: 38dvh; }
+.studio-home-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+
+@media (max-width: 1090px) {
+  .studio-horizon { padding: 0 16px; gap: 8px; --row: 60px; }
+  .nav-track { width: 356px; }
+  .horizon-search kbd { display: none; }
+  .studio-horizon .horizon-tools > .horizon-search { padding: 0; width: 38px; }
+  .studio-horizon .horizon-logo button { font-size: 15px; gap: 7px; }
+  .horizon-tools { gap: 6px; }
+  .studio-horizon .nav-link { font-size: 13px; }
+}
+@media (max-width: 890px) {
+  .studio-horizon .horizon-logo button span, .horizon-tools .bg-runs-pill .bg-runs-caption { display: none; }
+  .studio-horizon .studio-mark { width: 28px; height: 28px; }
+  .horizon-account { margin-left: 2px; }
+  .studio-horizon .nav-track { width: 328px; }
+  .horizon-tools .bg-runs-pill { min-width: 44px; gap: 4px; padding: 0 6px; justify-content: center; }
+}
+@media (max-width: 740px) {
+  .studio-shell { --dock-h: calc(60px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--dock-h); }
+  .studio-horizon {
+    --row: 52px; display: flex; justify-content: space-between; padding: 0 14px;
+  }
+  .studio-horizon .horizon-logo button span { display: inline; }
+  .studio-navigation {
+    position: fixed; inset: auto 0 0; z-index: 32;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--glass-thick);
+    -webkit-backdrop-filter: var(--glass-filter-thick);
+    backdrop-filter: var(--glass-filter-thick);
+    box-shadow: inset 0 1px 0 var(--rule), 0 -10px 40px -16px rgba(15, 23, 42, 0.18);
+    height: var(--dock-h);
+    padding: 4px 10px env(safe-area-inset-bottom, 0px);
+  }
+  .studio-horizon .nav-track { width: 100%; max-width: 440px; height: auto; --pad: 0px; border-radius: 0; }
+  /* 독이 이미 유리다. 안쪽 캡슐은 재질을 벗고 채움만 남긴다 */
+  .nav-track::before, .nav-track::after, .nav-sheen { content: none; display: none; }
+  .nav-thumb, :root[data-theme="tomoshibi"] .nav-thumb { inset-block: 1px; border-radius: var(--r-tile); background: var(--fill-2); box-shadow: none; }
+  .studio-horizon .nav-link { min-height: 48px; border-radius: var(--r-tile); flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.2; }
+  .studio-horizon .nav-link svg { width: 18px; height: 18px; }
+  .studio-body > .notice-stack[data-brief] { top: 58px; right: 12px; }
+  .studio-shell > .notice-stack:not([data-brief]) { bottom: calc(var(--dock-h) + 6px); }
+  .horizon-tools .horizon-account > button { min-width: 36px; height: 36px; }
+  .studio-horizon .horizon-tools > :is(.horizon-search, .horizon-theme) { min-width: 36px; width: 36px; height: 36px; }
+}
+@media (max-width: 440px) {
+  .studio-horizon .horizon-logo { gap: 5px; }
+  .studio-horizon .horizon-logo button span { font-size: 14.5px; }
+  .studio-horizon .studio-mark { width: 26px; height: 26px; }
+  .studio-horizon .horizon-logo small { padding: 2px 7px; }
+}
+@media (max-width: 390px) {
+  .studio-horizon:has(.bg-runs-pill) .horizon-logo button span { display: none; }
+  .studio-horizon { padding-inline: 10px; }
+}
+@media (max-height: 480px) and (max-width: 740px) {
+  .studio-horizon { --row: 44px; }
+  .studio-shell { --dock-h: 44px; }
+  .studio-horizon .nav-link { flex-direction: row; min-height: 36px; }
+  .studio-horizon .nav-link svg { width: 15px; height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-horizon *, .studio-horizon::before, .nav-thumb { transition: none; }
+  .theme-mark[data-turned] { animation: none; }
+  .nav-track.is-dragging .nav-thumb { scale: none; }
+}
+@media (forced-colors: active) {
+  .nav-track { border: 1px solid CanvasText; }
+  .nav-track::after, .studio-horizon::before { display: none; }
+  .nav-thumb { background: Highlight; opacity: .35; }
+}
+
+/* ⌘K 빠른 찾기. 두꺼운 유리는 studio.css 의 '떠 있는 판'이 준다. 안쪽 반경 = 24 - 8 */
+.quick-find, .choose-doc {
+  padding: 0; width: min(640px, calc(100% - 28px)); max-height: min(74vh, 660px); max-width: none;
+  margin: 11vh auto auto; overflow: hidden; outline: none; color: var(--ink);
+}
+.quick-find header, .choose-doc header {
+  display: flex; align-items: center; gap: 12px; padding: 16px 20px;
+  border-bottom: 1px solid var(--rule); color: var(--mute);
+}
+.quick-find header input {
+  flex: 1; min-width: 0; padding: 4px 0; border: 0; outline: none;
+  font-size: 16px; font-weight: 500; background: transparent; color: var(--ink); caret-color: var(--accent);
+}
+.quick-find header input:focus-visible { outline: none; }
+.quick-find .qf-esc,
+.quick-find footer kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 24px; padding: 4px 7px; border-radius: 8px;
+  background: var(--fill-2);
+  color: var(--soft); font: 600 12px/1.15 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.quick-find footer span { display: inline-flex; align-items: center; gap: 4px; }
+.quick-find header button, .choose-doc header button {
+  justify-content: center; width: 32px; height: 32px; border-radius: var(--r-pill); color: var(--mute);
+}
+.quick-find header button:hover, .choose-doc header button:hover { background: var(--fill-2); color: var(--ink); }
+.find-label {
+  padding: 12px 18px 6px; color: var(--mute); font-size: 12px; font-weight: 650; letter-spacing: 0.01em;
+}
+#find-results, .choose-existing { max-height: 46vh; overflow-y: auto; padding: 4px 8px 8px; }
+#find-results button, .choose-existing button:not(.btn) {
+  display: flex; width: 100%; align-items: center; gap: 12px; border-radius: var(--r-tile); padding: 10px 12px;
+  min-height: 48px; color: var(--mute);
+  transition: background var(--speed-highlight-out, 150ms) var(--ease-out-quint), color var(--speed-highlight-out, 150ms) var(--ease-out-quint);
+}
+#find-results button[aria-selected="true"], .choose-existing button:hover:not(.btn) {
+  background: var(--fill-2); color: var(--ink);
+  transition-duration: var(--speed-highlight-in, 0ms);
+}
+#find-results button[aria-selected="true"] svg { color: var(--accent); }
+#find-results span, .choose-existing span { flex: 1; min-width: 0; }
+#find-results b, #find-results small, .choose-existing b {
+  display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#find-results b, .choose-existing b { color: var(--ink); font-weight: 640; font-size: 14.5px; }
+#find-results em, #find-results small, .choose-existing span { font-size: 12.5px; font-style: normal; }
+#find-results em {
+  padding: 2px 8px; border-radius: var(--r-pill); background: var(--fill-1);
+  color: var(--mute); font-weight: 600;
+}
+.quick-find footer {
+  display: flex; padding: 11px 20px; font-size: 12px; gap: 16px;
+  border-top: 1px solid var(--rule); background: var(--fill-1); color: var(--mute);
+}
+.quick-find p { margin: 24px 18px 32px; color: var(--mute); text-align: center; }
+
+.choose-doc { max-height: 82vh; width: min(470px, calc(100% - 28px)); margin: auto; overflow-y: auto; }
+.choose-doc header { justify-content: space-between; color: var(--accent); font-size: 14px; font-weight: 660; }
+.choose-doc h2 { margin: 20px 22px 6px; font-size: 20px; letter-spacing: -0.025em; }
+.choose-existing { margin: 6px 0 12px; max-height: 31vh; }
+.choose-doc form { padding: 20px 22px 22px; background: var(--fill-1); border-top: 1px solid var(--rule); }
+.choose-doc h2 + form { margin-top: 18px; }
+.choose-doc form > div:not(.focus-lp) { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0 18px; }
+.choose-doc label { display: block; flex: 1 1 140px; font-size: 13.5px; color: var(--soft); }
+.choose-doc .input { display: block; width: 100%; margin-top: 6px; font-size: 15px; }
+.choose-doc form .btn { width: 100%; }
