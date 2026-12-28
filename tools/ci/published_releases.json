@@ -20,6 +20,10 @@
     "0.2.5": {
       "Studio-Mac.zip": "30dad21ff69bb9ffa1db15ae58ef2596366ebf41bd27778b90b149e4c661fdc5",
       "Studio-Windows.zip": "334ce7c94564f85b198d9fa5ef0653aa68fa200b8a1100ed69aab819937c926a"
+    },
+    "0.5.0": {
+      "Studio-Mac.zip": "b09e8e25392f9a417fe7ba6b43ccaed43476e4fb3876a55d81af458a8b1f1d53",
+      "Studio-Windows.zip": "bf8151f72b1a609a5a0d02cdea4c1af373771acd132a636f20e1ce75819da6cb"
     }
   }
 }
