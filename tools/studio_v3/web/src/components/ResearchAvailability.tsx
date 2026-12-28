@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info } from 'lucide-react';
+import { Info, Link2 } from 'lucide-react';
 import { req } from '../api';
 
 export type BrowserName = 'Aside' | 'Chrome' | 'Edge' | '';
@@ -13,19 +13,37 @@ export async function checkResearchBrowser(signal?: AbortSignal): Promise<Browse
   return browserName(await req<{browser?: string; aside_available: boolean}>('GET', '/targets/from-url', undefined, signal));
 }
 
-export const ResearchAvailability: React.FC<{ manualEntry?: boolean }> = ({ manualEntry = false }) => (
-  <section className="panel" role="status" style={{ background: 'var(--soft-bg)', gap: 6, padding: '12px 14px' }}>
+const box: React.CSSProperties = { background: 'var(--soft-bg)', gap: 6, padding: '12px 14px' };
+const line: React.CSSProperties = { fontSize: 12.5, color: 'var(--soft)', lineHeight: 1.6 };
+
+/** 브라우저가 하나도 없는 컴퓨터에서 회사 자료를 넣는 방법 */
+export const NO_BROWSER_HELP = '이 컴퓨터에서 Chrome이나 Edge를 찾지 못해 웹 페이지는 읽지 못해요. 글을 복사해 넣거나 PDF 주소를 넣어 주세요. Chrome이나 Edge를 설치하면 회사 소개나 IR 주소도 읽어 와요.';
+
+/** 웹 검색을 대신 해 주는 Aside 가 없는 컴퓨터에서, 지금 할 수 있는 방법을 알려요. onAddUrl 이 없으면 공고를 넣는 화면이에요. */
+export const ResearchAvailability: React.FC<{ browser?: BrowserName; hasDartKey?: boolean; onAddUrl?: () => void }> = ({ browser = '', hasDartKey, onAddUrl }) => (
+  <section className="panel" role="status" style={box}>
     <strong style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-      <Info size={14} aria-hidden="true" /> 공고를 읽을 브라우저를 찾지 못했어요
+      <Info size={14} aria-hidden="true" />
+      {!onAddUrl ? '공고를 읽을 브라우저를 찾지 못했어요' : browser ? '연결한 AI 웹검색과 브라우저로 자료를 모아요' : '연결한 AI 웹검색과 직접 추가 자료로 조사해요'}
     </strong>
-    <div style={{ fontSize: 12.5, color: 'var(--soft)', lineHeight: 1.6 }}>
-      {manualEntry ? '아래 직접 입력을 열고 회사 이름과 공고 본문을 넣어 주세요. 입력한 공고 주소도 함께 저장돼요.' :
-        '공고 원문이나 공개 기업 자료를 직접 붙여 넣어 분석할 수 있어요. OpenDART를 연결하면 공시와 재무 자료도 받을 수 있어요.'}
+    <div style={line}>
+      {onAddUrl
+        ? `${browser ? 'Aside가 없어도 연결한 AI의 웹 검색 도구로 공개 기업 자료를 대신 찾고, 회사 소개나 IR 주소를 붙여 넣으면 브라우저로 원문까지 읽어 와요.' : `Aside가 없어도 연결한 AI의 웹 검색 도구로 공개 기업 자료를 대신 찾아요. ${NO_BROWSER_HELP}`} ${
+          hasDartKey ? '공시는 넣어 둔 OpenDART 인증키로 받아요.' : '공시는 ‘⚙ 설정’에 무료 OpenDART 인증키를 넣으면 받아요.'}`
+        : '아래 직접 입력을 열고 회사 이름과 공고 본문을 넣어 주세요. 입력한 공고 주소도 함께 저장돼요.'}
     </div>
-    <details style={{ fontSize: 12.5, color: 'var(--soft)', lineHeight: 1.6 }}>
-      <summary style={{ cursor: 'pointer' }}>링크로 공고를 읽고 기업 자료를 자동으로 찾으려면</summary>
-      Aside와 명령줄 도구(aside), Chrome, Edge 중 하나를 설치한 뒤 다시 시도해 주세요.
-      Aside를 설치했는데도 이 안내가 뜨면 PATH에 실행 폴더를 추가하거나 JASO_ASIDE에 실행 파일 경로를 지정하고 스튜디오를 다시 여세요.
+    {onAddUrl && (
+      <div>
+        <button type="button" className="fix4b-btn" onClick={onAddUrl}>
+          <Link2 size={13} aria-hidden="true" /> {browser ? '주소로 읽어 오기' : '내가 찾은 자료 더하기'}
+        </button>
+      </div>
+    )}
+    <details style={line}>
+      <summary style={{ cursor: 'pointer', minHeight: 24 }}>{browser ? '더 깊은 브라우저 자동 수집을 쓰려면' : '링크로 공고를 읽고 더 깊은 브라우저 자동 수집을 쓰려면'}</summary>
+      {!browser && 'Chrome이나 Edge를 설치하면 공고 링크와 넣은 주소를 읽어요. '}
+      Aside와 명령줄 도구(aside)를 설치하면 DART·KIND·공식 IR 원문까지 브라우저로 직접 심층 수집해요.
+      Aside를 설치했는데도 이 안내가 뜨면 PATH에 실행 폴더를 추가하거나 JASO_ASIDE에 명령줄 도구의 경로(앱 본체가 아니에요)를 지정하고 스튜디오를 다시 여세요.
     </details>
   </section>
 );

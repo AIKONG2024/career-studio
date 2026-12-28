@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, RefreshCw, SearchCheck, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, RefreshCw, SearchCheck, X } from 'lucide-react';
+import { Activity } from './motion/Activity';
 import { checkOverlap } from '../api_overlap';
 import { styleTypesApi } from '../api_style_types';
 import type { OverlapCheckResult, OverlapSpan } from '../types_overlap';
@@ -9,7 +10,7 @@ export interface OverlapCheckerProps {
   outputId: string;
   text: string;
   savedText?: string;
-  docKind?: 'cover' | 'resume' | 'portfolio';
+  docKind?: 'cover' | 'resume' | 'portfolio' | 'career' | 'project';
   editorRef?: React.RefObject<HTMLTextAreaElement | null>;
 }
 
@@ -87,6 +88,7 @@ export const OverlapChecker: React.FC<OverlapCheckerProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
 
   const reqSeqRef = useRef(0);
+  const checkingRef = useRef(false);
   const mountedRef = useRef(true);
   const prevOutputIdRef = useRef<string>(outputId);
   const prevTextRef = useRef<string>(text);
@@ -121,7 +123,8 @@ export const OverlapChecker: React.FC<OverlapCheckerProps> = ({
 
   const runCheck = useCallback(
     async (targetText: string, autoTriggered = false) => {
-      if (cachedCorpusAvailable === false) return;
+      if (cachedCorpusAvailable === false || (checkingRef.current && !autoTriggered)) return;
+      checkingRef.current = true;
       const seq = ++reqSeqRef.current;
       setChecking(true);
       setErrorMsg('');
@@ -144,6 +147,7 @@ export const OverlapChecker: React.FC<OverlapCheckerProps> = ({
         setErrorMsg(e?.message || '겹침 검사를 끝내지 못했어요. 잠시 뒤 다시 눌러 주세요.');
       } finally {
         if (mountedRef.current && reqSeqRef.current === seq) {
+          checkingRef.current = false;
           setChecking(false);
         }
       }
@@ -158,6 +162,7 @@ export const OverlapChecker: React.FC<OverlapCheckerProps> = ({
       prevOutputIdRef.current = outputId;
       prevTextRef.current = text;
       hydratedRef.current = text === savedText;
+      checkingRef.current = false;
       setChecking(false);
       setResult(null);
       setCheckedText('');
@@ -254,10 +259,10 @@ export const OverlapChecker: React.FC<OverlapCheckerProps> = ({
         <div className="ov-status" aria-live="polite">
           {checking ? (
             <span className="ov-checking">
-              <Loader2 size={14} className="ov-spin" aria-hidden="true" />
+              <Activity variant="icon" label="" />
               <span>
-                합격 글과 겹치는 곳을 찾고 있어요… 처음 검사할 때는 색인을 만드느라 10초쯤 걸릴 수 있어요.
-                {elapsedSec >= 1 ? ` (${elapsedSec}초째)` : ''}
+                합격 글과 겹치는 곳을 찾고 있어요.
+                {elapsedSec >= 1 && <span aria-hidden="true"> ({elapsedSec}초째)</span>}
               </span>
             </span>
           ) : errorMsg ? (
@@ -324,12 +329,11 @@ export const OverlapChecker: React.FC<OverlapCheckerProps> = ({
             type="button"
             className={`ov-btn ${isStale ? 'is-stale' : ''}`}
             disabled={!canCheck}
+            aria-busy={checking}
             title={corpusMissing ? '이 컴퓨터에 견줄 합격 글이 없어 검사할 수 없어요.' : undefined}
             onClick={() => runCheck(text, false)}
           >
-            {checking ? (
-              <Loader2 size={13} className="ov-spin" aria-hidden="true" />
-            ) : isStale ? (
+            {checking ? null : isStale ? (
               <RefreshCw size={13} aria-hidden="true" />
             ) : (
               <SearchCheck size={13} aria-hidden="true" />

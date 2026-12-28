@@ -5,7 +5,8 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 9px 12px;
-  border: 1.5px solid var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  border-radius: var(--r-chip);
   background: var(--accent-soft);
   color: var(--ink);
   font-size: max(12px, 0.86rem);
@@ -14,8 +15,9 @@
 
 .prop-undo-msg {
   display: block;
-  flex: 1;
-  min-width: 200px;
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .prop-undo-btn {
@@ -30,6 +32,7 @@
   background: var(--accent);
   color: var(--accent-ink);
   border: 1px solid var(--accent);
+  border-radius: var(--r-chip);
   cursor: pointer;
   white-space: nowrap;
 }

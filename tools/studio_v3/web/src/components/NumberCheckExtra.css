@@ -17,6 +17,7 @@
   align-items: center;
   padding: 2px 8px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -34,6 +35,7 @@
 
 .intel-ctx-item {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 9px 11px;
   display: flex;
@@ -81,6 +83,7 @@
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -122,6 +125,7 @@
 
 .intel-editor-sec {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 10px 12px;
   display: flex;
@@ -152,6 +156,7 @@
 
 .intel-editor-row {
   border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 10px;
   display: flex;
@@ -166,7 +171,8 @@
 }
 
 .intel-dash-edit-panel {
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 14px 16px;
   display: flex;

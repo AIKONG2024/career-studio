@@ -5,6 +5,7 @@
   min-height: 24px;
   padding: 2px 8px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--soft);
   font-size: max(12px, 0.8rem);

@@ -34,6 +34,7 @@
 .res-exp-empty {
   padding: 14px 14px;
   border: 1.5px dashed var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   display: flex;
   flex-direction: column;
@@ -91,6 +92,7 @@
   min-height: 28px;
   padding: 0 9px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -134,6 +136,7 @@
 
 .res-exp-excluded {
   border: 1px dashed var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 10px 12px;
   display: flex;
@@ -168,10 +171,49 @@
   overflow-wrap: anywhere;
 }
 
+.resume-skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.resume-skill-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 210px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.resume-skill-input {
+  flex: 1 1 130px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: max(12.5px, 0.82rem);
+}
+
+.resume-skill-add-btn {
+  flex: none;
+  min-height: 32px;
+  padding: 0 11px;
+  white-space: nowrap;
+}
+
+.resume-skill-pending-hint {
+  margin: 6px 0 0;
+  font-size: max(12px, 0.8rem);
+  color: var(--soft);
+  line-height: 1.45;
+}
+
 .resume-skill-chip {
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-size: max(12px, 0.82rem);
@@ -180,6 +222,17 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+@media (max-width: 540px) {
+  .resume-skill-entry {
+    flex: 1 0 100%;
+  }
+
+  .resume-skill-input,
+  .resume-skill-add-btn {
+    min-height: 38px;
+  }
 }
 
 .resume-skill-chip:hover {
@@ -203,6 +256,7 @@
   min-height: 28px;
   padding: 0 9px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);

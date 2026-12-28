@@ -15,11 +15,9 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 9px 12px;
-  border: 1.5px solid var(--accent);
-  background: var(--soft-bg);
+  padding: 9px 14px;
+  border-radius: var(--r-tile);
   color: var(--ink);
-  box-shadow: var(--shadow);
   font-size: max(12px, 0.86rem);
   line-height: 1.45;
 }
@@ -37,8 +35,9 @@
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: max(12px, 0.8rem);
   font-weight: 700;
   white-space: nowrap;
@@ -56,14 +55,15 @@
 }
 
 .proposal-arrival-btn {
-  min-height: 28px;
+  min-height: 30px;
   min-width: 64px;
   padding: 0 12px;
-  border: 1.5px solid var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: var(--r-chip);
   background: var(--ink);
   color: var(--bg);
   font-size: max(12px, 0.82rem);
-  font-weight: 700;
+  font-weight: 660;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -73,7 +73,8 @@
 }
 
 .proposal-arrival-btn:hover {
-  opacity: 0.9;
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
 }
 
 .proposal-arrival-btn:focus-visible {
@@ -83,9 +84,14 @@
 
 .proposal-anchor-wrap {
   scroll-margin-top: 16px;
+  border-radius: var(--r-tile);
 }
 
 .proposal-anchor-wrap:focus {
+  outline: none;
+}
+
+.proposal-anchor-wrap:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }

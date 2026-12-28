@@ -1,12 +1,11 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, EyeOff, PlusCircle, RotateCcw } from 'lucide-react';
-import type { SourceItem } from '../types';
+import type { ResumeExcludedRow, ResumeExperienceRow } from '../utils/resumeRows';
 import './ResumeExperienceSection.css';
 
 interface Props {
-  activeSources: SourceItem[];
-  excludedSources: SourceItem[];
-  resBullets: Record<string, string[]>;
+  activeRows: ResumeExperienceRow[];
+  excludedRows: ResumeExcludedRow[];
   resetBusy: boolean;
   extraHeaderActions?: React.ReactNode;
   onMoveSource: (sourceId: string, delta: -1 | 1) => void;
@@ -18,10 +17,25 @@ interface Props {
   onResetResume: () => void;
 }
 
+function rowNoticeText(row: ResumeExperienceRow): string {
+  if (row.bulletOrigin === 'legacy_unavailable') {
+    return '예전 방식으로 저장된 경험이에요. 공개할 수 있는 문장만 PDF·Word에 실리며, 여기에 직접 적으면 적은 내용이 저장돼요.';
+  }
+  if (!row.willPrint) {
+    if (row.hasExportFilteredBullets) {
+      return '비공개·확인 전 수치나 메모만 남아 있어 지금 상태로는 PDF·Word에 실리지 않아요.';
+    }
+    return '아직 비어 있어요. 적을 때까지 PDF에는 실리지 않아요.';
+  }
+  if (row.hasExportFilteredBullets) {
+    return '비공개·확인 전 수치나 메모가 든 줄은 PDF·Word 출력에서 빠져요.';
+  }
+  return '';
+}
+
 export const ResumeExperienceSection: React.FC<Props> = ({
-  activeSources,
-  excludedSources,
-  resBullets,
+  activeRows,
+  excludedRows,
   resetBusy,
   extraHeaderActions,
   onMoveSource,
@@ -35,7 +49,7 @@ export const ResumeExperienceSection: React.FC<Props> = ({
   return (
     <div className="res-exp-section">
       <div className="res-exp-head">
-        <span className="res-exp-title">핵심 경험 · 프로젝트 (한 줄에 불릿 1개씩 바로 수정 · PDF에 이 차례대로 실려요)</span>
+        <span className="res-exp-title">핵심 경험 · 프로젝트</span>
         <div className="res-exp-head-actions">
           {extraHeaderActions}
           <button
@@ -49,36 +63,28 @@ export const ResumeExperienceSection: React.FC<Props> = ({
         </div>
       </div>
 
-      {activeSources.length === 0 && excludedSources.length === 0 && (
-        <div className="res-exp-empty" role="status">
-          <strong>연결한 경험이 아직 없어요.</strong>
-          <span>
-            위쪽 <strong>1. 기업 분석</strong>에서 이 지원할 곳에 쓸 경험을 연결하면 이력서에 자동으로 채워져요.
-          </span>
-        </div>
-      )}
-
-      {activeSources.length === 0 && excludedSources.length > 0 && (
+      {activeRows.length === 0 && excludedRows.length > 0 && (
         <div className="res-exp-empty" role="status">
           <strong>모든 경험을 이력서에서 뺐어요.</strong>
           <span>아래 &apos;이력서에서 뺀 경험&apos;에서 &apos;다시 넣기&apos;를 누르면 바로 다시 실려요.</span>
         </div>
       )}
 
-      {activeSources.map((s, idx) => {
-        const blts: string[] =
-          resBullets[s.id] || [s.blocks.action, s.blocks.result_metric || s.blocks.result_qual].filter(Boolean);
+      {activeRows.map((row, idx) => {
+        const s = row.source;
+        const blts = row.bullets;
         const textVal = blts.join('\n');
         const taId = `resume-bullets-${s.id}`;
+        const notice = rowNoticeText(row);
         return (
           <div key={s.id} className="sub-card res-exp-card">
             <div className="res-exp-card-head">
               <div className="res-exp-card-meta">
                 <strong className="res-exp-card-name">
-                  {idx + 1}. {s.title}
+                  {idx + 1}. {row.displayTitle}
                 </strong>
-                {[s.org, s.period].filter(Boolean).length > 0 && (
-                  <span className="res-exp-card-sub">{[s.org, s.period].filter(Boolean).join(' · ')}</span>
+                {row.displayMeta && (
+                  <span className="res-exp-card-sub">{row.displayMeta}</span>
                 )}
               </div>
               <div className="res-exp-card-controls">
@@ -86,7 +92,7 @@ export const ResumeExperienceSection: React.FC<Props> = ({
                   type="button"
                   className="res-exp-ctrl-btn"
                   disabled={idx === 0}
-                  aria-label={`${s.title} 경험을 위로 옮기기`}
+                  aria-label={`${row.displayTitle} 경험을 위로 옮기기`}
                   onClick={() => onMoveSource(s.id, -1)}
                 >
                   <ArrowUp size={12} aria-hidden="true" /> 위로
@@ -94,8 +100,8 @@ export const ResumeExperienceSection: React.FC<Props> = ({
                 <button
                   type="button"
                   className="res-exp-ctrl-btn"
-                  disabled={idx === activeSources.length - 1}
-                  aria-label={`${s.title} 경험을 아래로 옮기기`}
+                  disabled={idx === activeRows.length - 1}
+                  aria-label={`${row.displayTitle} 경험을 아래로 옮기기`}
                   onClick={() => onMoveSource(s.id, 1)}
                 >
                   <ArrowDown size={12} aria-hidden="true" /> 아래로
@@ -103,7 +109,7 @@ export const ResumeExperienceSection: React.FC<Props> = ({
                 <button
                   type="button"
                   className="res-exp-ctrl-btn is-exclude"
-                  aria-label={`${s.title} 경험을 이력서에서 빼기`}
+                  aria-label={`${row.displayTitle} 경험을 이력서에서 빼기`}
                   onClick={() => onExcludeSource(s.id)}
                 >
                   <EyeOff size={12} aria-hidden="true" /> 빼기
@@ -111,8 +117,12 @@ export const ResumeExperienceSection: React.FC<Props> = ({
               </div>
             </div>
 
+            {notice && (
+              <p style={{ margin: 0, fontSize: 'max(12px, 0.8rem)', color: 'var(--mute)' }}>{notice}</p>
+            )}
+
             <label htmlFor={taId} className="res-exp-sr-label">
-              {s.title} 핵심 성과 불릿 (한 줄에 하나씩)
+              {row.displayTitle} 핵심 성과 불릿 (한 줄에 하나씩)
             </label>
             <textarea
               id={taId}
@@ -129,25 +139,25 @@ export const ResumeExperienceSection: React.FC<Props> = ({
         );
       })}
 
-      {excludedSources.length > 0 && (
+      {excludedRows.length > 0 && (
         <div className="res-exp-excluded" aria-label="이력서에서 뺀 경험">
           <div className="res-exp-excluded-head">
-            이력서에서 뺀 경험 ({excludedSources.length}개 · PDF에는 실리지 않아요)
+            이력서에서 뺀 경험 ({excludedRows.length}개 · PDF에는 실리지 않아요)
           </div>
           <div className="res-exp-excluded-list">
-            {excludedSources.map((s) => (
-              <div key={s.id} className="res-exp-excluded-row">
+            {excludedRows.map((row) => (
+              <div key={row.source.id} className="res-exp-excluded-row">
                 <span className="res-exp-excluded-name">
-                  <strong>{s.title}</strong>
-                  {[s.org, s.period].filter(Boolean).length > 0 && (
-                    <span className="res-exp-card-sub"> · {[s.org, s.period].filter(Boolean).join(' · ')}</span>
+                  <strong>{row.displayTitle}</strong>
+                  {row.displayMeta && (
+                    <span className="res-exp-card-sub"> · {row.displayMeta}</span>
                   )}
                 </span>
                 <button
                   type="button"
                   className="res-exp-ctrl-btn"
-                  aria-label={`${s.title} 경험을 이력서에 다시 넣기`}
-                  onClick={() => onRestoreSource(s.id)}
+                  aria-label={`${row.displayTitle} 경험을 이력서에 다시 넣기`}
+                  onClick={() => onRestoreSource(row.source.id)}
                 >
                   <PlusCircle size={12} aria-hidden="true" /> 다시 넣기
                 </button>

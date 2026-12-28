@@ -1,11 +1,16 @@
+import { Activity } from './motion/Activity';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ShieldCheck, X } from 'lucide-react';
 import { api } from '../api';
+import { editorFor } from '../utils/aiChoice';
+import { ApprovalAiPicker } from './ScopedAiPicker';
+import type { AiChoice } from './AiChoiceControl';
 import type { OutboundPreview } from '../types_outbound';
 import './OutboundApprovalModal.css';
-import { RequestMaterialList } from './RequestMaterialsPreview';
+import { RequestMaterialList, RequestNotes } from './RequestMaterialsPreview';
 
 interface Props {
+  signal?: AbortSignal;
   preview: OutboundPreview | null;
   onApproved: () => void;
   onDeclined: () => void;
@@ -16,18 +21,26 @@ const FOCUSABLE_SELECTOR =
 
 function summarizeNotSent(lines: string[]): string {
   if (!lines || lines.length === 0) {
-    return '남의 합격 글 원문과 다른 지원할 곳의 글은 보내지 않아요.';
+    return '다른 지원서의 본문은 보내지 않아요.';
   }
   const shortParts = lines.slice(0, 3).map((ln) => ln.replace(/\([^)]*\)/g, '').trim());
   const tail = lines.length > 3 ? ` 외 ${lines.length - 3}가지` : '';
   return `${shortParts.join(' · ')}${tail}`;
 }
 
-export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, onDeclined }) => {
+export const OutboundApprovalModal: React.FC<Props> = ({ preview, signal, onApproved, onDeclined }) => {
   const [current, setCurrent] = useState<OutboundPreview | null>(preview);
   const [submitting, setSubmitting] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [notice, setNotice] = useState<{ text: string; isErr?: boolean } | null>(null);
+  const sendingRef = useRef(false);
+  const declineRef = useRef(onDeclined);
+  declineRef.current = onDeclined;
+  const [editing, setEditing] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [retry, setRetry] = useState<{ value: AiChoice | null }>();
+  const checkingRef = useRef<AbortController | null>(null);
+  const editor = editorFor(preview);
   const boxRef = useRef<HTMLDivElement>(null);
   const firstBtnRef = useRef<HTMLButtonElement>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
@@ -37,10 +50,17 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
     setSubmitting(false);
     setShowDetails(false);
     setNotice(null);
+    setChecking(false);
+    setRetry(undefined);
+    setEditing(false);
+    return () => {
+      checkingRef.current?.abort();
+      checkingRef.current = null;
+    };
   }, [preview]);
 
   useEffect(() => {
-    if (!current) return;
+    if (!preview) return;
     prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusTimer = window.setTimeout(() => {
       const target =
@@ -53,7 +73,7 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (!submitting) onDeclined();
+        if (!sendingRef.current) declineRef.current();
         return;
       }
       if (e.key === 'Tab' && boxRef.current) {
@@ -85,33 +105,68 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
         prevFocusRef.current.focus();
       }
     };
-  }, [current, submitting, onDeclined]);
+  }, [preview]);
 
   if (!current) return null;
 
+  const recheck = async (value: AiChoice | null) => {
+    if (!editor || signal?.aborted) return;
+    checkingRef.current?.abort();
+    const controller = new AbortController();
+    checkingRef.current = controller;
+    const cancel = () => controller.abort();
+    signal?.addEventListener('abort', cancel, { once: true });
+    setChecking(true);
+    setRetry(undefined);
+    setNotice(null);
+    try {
+      const next = await editor.preview(value, controller.signal);
+      if (!controller.signal.aborted) setCurrent(next);
+    } catch (err: any) {
+      if (!controller.signal.aborted) {
+        setNotice({ text: err?.message || '고른 AI로 보낼 자료를 확인하지 못했어요.', isErr: true });
+        setRetry({ value });
+      }
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+      if (controller === checkingRef.current) {
+        checkingRef.current = null;
+        setChecking(false);
+      }
+    }
+  };
+  const blocked = !!(checking || submitting || retry || editing || current.too_long || current.transport_notice ||
+    (editor?.required && !current.destination.installed));
   const handleApprove = async () => {
-    if (submitting) return;
+    if (sendingRef.current || checkingRef.current || signal?.aborted || blocked) return;
+    sendingRef.current = true;
     setSubmitting(true);
     setNotice(null);
     try {
-      const res = await api.approveOutbound(current.approve_payload);
+      const res = await api.approveOutbound(current.approve_payload, signal);
+      if (signal?.aborted) return;
       if (res.changed && res.preview) {
-        setCurrent(res.preview);
-        setNotice({
+        if (editor) await recheck(current.approve_payload.ai_choice ?? null);
+        else setCurrent(res.preview);
+        setNotice(old => old?.isErr ? old : {
           text: res.error || '보낼 곳이나 보내는 범위가 바뀌었어요. 바뀐 내용을 확인한 뒤 다시 승인해 주세요.',
         });
         setSubmitting(false);
         return;
       }
       if (res.approved) {
+        editor?.accepted(current);
         onApproved();
         return;
       }
       setNotice({ text: res.error || '승인을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', isErr: true });
       setSubmitting(false);
     } catch (e: any) {
+      if (signal?.aborted) return;
       setNotice({ text: e?.message || '승인을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', isErr: true });
       setSubmitting(false);
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -119,8 +174,7 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
   const visibleSends = current.sends.filter((item) => !((item as any).hide_when_empty && item.chars === 0));
   const whereParts: string[] = [];
   if (dest.uses_ai !== false) {
-    const modelPart = dest.model_label ? ` (${dest.model_label})` : '';
-    whereParts.push(`${dest.agent_name}${modelPart}`);
+    whereParts.push(dest.agent_name);
   }
   if (current.external_sites.length > 0) {
     whereParts.push(`바깥 사이트 ${current.external_sites.length}곳`);
@@ -145,7 +199,7 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
     >
       <div
         ref={boxRef}
-        className="outbound-modal-box"
+        className="outbound-modal-box glass-materialize"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="outbound-modal-head">
@@ -168,23 +222,30 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
           </button>
         </div>
 
-        <div className="outbound-modal-body">
+        <div className="outbound-modal-body scroll-edge">
           {notice && (
             <div className={`outbound-notice ${notice.isErr ? 'is-err' : ''}`} role="alert">
               {notice.text}
+              {retry && <button type="button" className="btn" disabled={submitting} onClick={() => void recheck(retry.value)}>다시 확인</button>}
             </div>
           )}
 
+          {editor && dest.uses_ai !== false && (
+            <div className="outbound-ai" aria-busy={checking}>
+              <ApprovalAiPicker scopeKey={editor.scopeKey} destination={dest}
+                custom={!!current.approve_payload.ai_choice} disabled={submitting || checking}
+                onEditing={setEditing} onChange={value => void recheck(value)} />
+              {editing && <p role="status">입력한 모델 이름을 적용하거나 목록에서 골라 주세요.</p>}
+            </div>
+          )}
           {/* 세 줄 핵심 요약: 어디로 · 몇 자 · 안 나가는 것 */}
           <dl className="outbound-summary-list" aria-label="전송 핵심 요약">
             <div className="outbound-summary-row">
               <dt>어디로</dt>
               <dd>
                 <span className="outbound-summary-strong">{whereSummary}</span>
-                {dest.uses_ai !== false && (
-                  <span className={`outbound-badge ${dest.installed ? 'is-ok' : 'is-bad'}`}>
-                    {dest.installed ? '설치됨' : '설치 확인 필요'}
-                  </span>
+                {dest.uses_ai !== false && !dest.installed && (
+                  <span className="outbound-badge is-bad">설치 확인 필요</span>
                 )}
               </dd>
             </div>
@@ -194,11 +255,13 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
                 <span className="outbound-summary-strong">
                   {current.request_total_chars !== undefined ? `이번 요청 약 ${current.request_total_chars.toLocaleString()}자` : `약 ${current.total_chars.toLocaleString()}자`}
                 </span>
-                {sendLabelSummary && (
-                  <span className="outbound-summary-sub">
-                    {current.request_items && `이 작업 승인 범위 약 ${current.total_chars.toLocaleString()}자 · `}({sendLabelSummary}{sendExtraCount})
-                  </span>
-                )}
+                {/* 승인하는 것은 이번 요청이 아니라 이 작업 전체다: 그 글자 수와 '다시 묻지 않음'은 숨기지 않는다 */}
+                <span className="outbound-summary-sub">
+                  {current.request_total_chars !== undefined && `이 작업 전체는 약 ${current.total_chars.toLocaleString()}자예요. `}
+                  {current.scope === 'posting_read'
+                    ? '공고 주소만 열어요. 같은 주소와 브라우저면 다시 묻지 않아요.'
+                    : '같은 AI와 전송 범위로 이 작업을 이어갈 때는 다시 묻지 않아요.'}
+                </span>
               </dd>
             </div>
             <div className="outbound-summary-row">
@@ -207,14 +270,20 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
             </div>
           </dl>
 
-          {(current.browser === 'Chrome' || current.browser === 'Edge') && (
+          {current.reference_question_chars ? (
             <p className="outbound-once-hint">
-              공개 페이지는 {current.browser}의 임시 창에서 읽어요. 내 로그인 정보와 방문 기록은 쓰지 않아요.
-              처음 사용하거나 도구를 복구할 때는 PyPI에서 Playwright를 받아요(약 40~51MB).
+              개인정보를 가린 합격 글의 문항({current.reference_question_chars.toLocaleString()}자)과 문단별 답변 방식을 보내요.
+              {current.reference_chars ? ` 고른 답변 한 편(${current.reference_chars.toLocaleString()}자)도 함께 보내고 문장 복제를 검사해요.` : ' 답변 원문은 보내지 않아요.'}
             </p>
+          ) : current.reference_chars ? (
+            <p className="outbound-once-hint">
+              이번 작업에 고른 비식별 참고 원문 한 편({current.reference_chars.toLocaleString()}자)과 구조 설계도가 함께 들어가요(개인정보 제외 · 문장 복제 차단).
+            </p>
+          ) : current.scope === 'target' && dest.uses_ai !== false && (
+            <p className="outbound-once-hint">나중에 자소서·이력서·포트폴리오에 참고 문서를 고르면 개인정보를 가린 원문 한 편도 함께 들어가요.</p>
           )}
-          {current.research_note && <p className="outbound-once-hint">{current.research_note}</p>}
-          <p className="outbound-once-hint">{current.once_note}</p>
+          {current.answer_only && <p>이번에는 답변만 받고 초안 카드는 만들지 않아요.</p>}
+          <RequestNotes preview={current} />
 
           {/* 실행 명령과 자세한 목록은 '자세히' 뒤에 배치 */}
           <div className="outbound-details-wrap">
@@ -226,11 +295,24 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
               onClick={() => setShowDetails((v) => !v)}
             >
               {showDetails ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
-              <span>{showDetails ? '자세히 접기' : '자세히 보기 (실행 명령 · 항목별 글자 수 · 안 나가는 것 전체)'}</span>
+              <span>{showDetails ? '자세히 접기' : '자세히'}</span>
             </button>
 
             {showDetails && (
               <div id="outbound-details-panel" className="outbound-details-panel">
+                {sendLabelSummary && (
+                  <p className="outbound-once-hint">
+                    {current.request_items && `이 작업 승인 범위 약 ${current.total_chars.toLocaleString()}자 · `}({sendLabelSummary}{sendExtraCount})
+                  </p>
+                )}
+                {(current.browser === 'Chrome' || current.browser === 'Edge') && (
+                  <p className="outbound-once-hint">
+                    공개 페이지는 {current.browser}의 임시 창에서 읽어요. 내 로그인 정보와 방문 기록은 쓰지 않아요.
+                    처음 사용하거나 도구를 복구할 때는 PyPI에서 Playwright를 받아요(약 40~51MB).
+                  </p>
+                )}
+                {current.research_note && <p className="outbound-once-hint">{current.research_note}</p>}
+                <p className="outbound-once-hint">{current.once_note}</p>
                 {current.request_items && <section className="outbound-sec" aria-label="이번에 보내는 것">
                   <div className="outbound-sec-head">
                     <h3 className="outbound-sec-h">이번에 보내는 것</h3>
@@ -364,10 +446,11 @@ export const OutboundApprovalModal: React.FC<Props> = ({ preview, onApproved, on
           <button
             type="button"
             className="btn accent outbound-btn"
-            disabled={submitting}
+            disabled={blocked}
             onClick={handleApprove}
           >
-            {submitting ? '승인하는 중…' : '승인하고 보내기'}
+            {checking ? <Activity variant="button" label="전송 범위 확인 중" />
+              : submitting ? <Activity variant="button" label="승인하는 중" /> : current.scope === 'posting_read' ? '승인하고 읽기' : '승인하고 보내기'}
           </button>
         </div>
       </div>

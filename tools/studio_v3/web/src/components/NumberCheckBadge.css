@@ -1,5 +1,6 @@
 .num-check-box {
   border: 1px solid var(--warn);
+  border-radius: var(--r-chip);
   background: var(--warn-soft);
   padding: 8px 11px;
   display: flex;
@@ -30,6 +31,7 @@
   min-height: 28px;
   padding: 0 9px;
   border: 1px solid var(--warn);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -92,6 +94,7 @@
   min-height: 26px;
   padding: 0 8px;
   border: 1px solid var(--warn);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -123,6 +126,7 @@
   align-items: center;
   padding: 2px 8px;
   border: 1px solid var(--warn);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);

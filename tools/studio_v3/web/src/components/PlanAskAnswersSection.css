@@ -53,25 +53,33 @@
   flex-wrap: wrap;
 }
 
-.ask-ans-num {
-  color: var(--accent);
-  font-weight: 800;
-  flex-shrink: 0;
+.ask-ans-saved {
+  min-width: 0;
+  border-radius: var(--r-chip);
+  background: var(--deep-bg);
 }
-
-.ask-ans-done-tag {
-  font-size: max(12px, 0.8rem);
-  font-weight: 700;
-  padding: 0 6px;
-  border: 1px solid var(--ok);
-  background: var(--ok-soft);
-  color: var(--ok);
+.ask-ans-saved summary {
+  cursor: pointer;
+  padding: 9px 10px;
+  font-size: max(12px, 0.84rem);
+  font-weight: 650;
+  color: var(--ink);
 }
-
+.ask-ans-saved summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ask-ans-saved .ask-ans-list {
+  padding: 0 10px 10px;
+}
+.ask-ans-box .ask-ans-q {
+  overflow-wrap: anywhere;
+}
 .ask-ans-input {
   width: 100%;
   padding: 7px 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.86rem);
@@ -91,7 +99,8 @@
   gap: 6px;
   padding: 6px 8px;
   border: 1px solid var(--bad);
-  background: var(--bad-soft, rgba(192, 57, 43, 0.1));
+  border-radius: var(--r-chip);
+  background: var(--bad-soft);
   color: var(--bad);
   font-size: max(12px, 0.82rem);
   font-weight: 700;
@@ -107,7 +116,8 @@
 .ask-ans-btn {
   min-height: 28px;
   padding: 4px 10px;
-  border: 1.5px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -123,20 +133,8 @@
   background: var(--deep-bg);
 }
 
-.ask-ans-btn.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.ask-ans-btn.primary:hover:not(:disabled) {
-  border-color: var(--accent-deep);
-  background: var(--accent-deep);
-}
-
 /* 꺼진 단추도 글자가 읽히게(대비 3:1 이상): 흐리게 하지 않고 다른 꺼진 단추와 같은 색을 쓴다 */
-.ask-ans-btn:disabled,
-.ask-ans-btn.primary:disabled {
+.ask-ans-btn:disabled {
   background: var(--deep-bg);
   border-color: var(--rule-strong);
   color: var(--faint);
@@ -153,5 +151,4 @@
   font-size: max(12px, 0.8rem);
   line-height: 1.45;
   color: var(--soft);
-  flex: 1 1 240px;
 }

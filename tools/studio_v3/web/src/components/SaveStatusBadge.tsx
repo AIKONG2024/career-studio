@@ -1,6 +1,8 @@
 import React from 'react';
-import { AlertTriangle, Check, RefreshCw } from 'lucide-react';
+import { Activity } from './motion/Activity';
+import { AlertTriangle, Check } from 'lucide-react';
 import type { SaveStatus } from '../utils/saveGuard';
+import { useServerDown } from '../utils/serverAlive';
 
 interface Props {
   status: SaveStatus;
@@ -9,6 +11,16 @@ interface Props {
 }
 
 export const SaveStatusBadge: React.FC<Props> = ({ status, onRetry, errorHint }) => {
+  const down = useServerDown();
+  // 서버가 꺼져 있으면 눌러도 저장되지 않는다: 누르는 곳을 두지 않고 켜지면 스스로 저장한다
+  if (status === 'failed' && down) {
+    return (
+      <span data-save-status="failed" className="save-pill is-failed">
+        <AlertTriangle size={12} aria-hidden="true" />
+        <span>저장 기다리는 중</span>
+      </span>
+    );
+  }
   if (status === 'failed') {
     return (
       <button
@@ -27,7 +39,7 @@ export const SaveStatusBadge: React.FC<Props> = ({ status, onRetry, errorHint })
   if (status === 'saving') {
     return (
       <span data-save-status="saving" className="save-pill is-saving" aria-live="polite">
-        <RefreshCw size={11} className="spin" aria-hidden="true" />
+        <Activity variant="icon" label="" />
         <span>저장 중…</span>
       </span>
     );

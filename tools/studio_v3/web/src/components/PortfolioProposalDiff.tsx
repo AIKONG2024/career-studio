@@ -2,10 +2,11 @@ import React, { useMemo } from 'react';
 import { ArrowRightLeft, MinusCircle, Pencil, PlusCircle } from 'lucide-react';
 import {
   buildPortfolioSlideDiff,
-  type PortfolioSlideLike,
   type SlideDiffStatus,
   type SlideFieldDiff,
 } from '../utils/portfolioDiff';
+import { visiblePicture } from '../utils/portfolioImageScope';
+import { portfolioProjection } from '../utils/portfolioProjection';
 import './PortfolioProposalDiff.css';
 
 interface Props {
@@ -64,7 +65,9 @@ export const PortfolioProposalDiff: React.FC<Props> = ({
   sourceTitleMap,
   attachmentNameMap,
 }) => {
+  const projection = useMemo(()=>portfolioProjection(currentContent, proposedData), [currentContent, proposedData]);
   const metaRows = useMemo(() => {
+    if (projection.hasCover) return [];
     const out: { key: string; label: string; before: string; after: string }[] = [];
     if (proposedData.title !== undefined && String(proposedData.title) !== String(currentContent.title || '')) {
       out.push({
@@ -77,19 +80,18 @@ export const PortfolioProposalDiff: React.FC<Props> = ({
     if (proposedData.subtitle !== undefined && String(proposedData.subtitle) !== String(currentContent.subtitle || '')) {
       out.push({
         key: 'psub',
-        label: '포트폴리오 부제',
+        label: '문서 부제 · 표지가 없어 제출할 때는 보이지 않아요',
         before: String(currentContent.subtitle || ''),
         after: String(proposedData.subtitle || ''),
       });
     }
     return out;
-  }, [currentContent, proposedData]);
+  }, [currentContent, proposedData, projection.hasCover]);
 
-  const slideDiff = useMemo(() => {
-    const curSlides: PortfolioSlideLike[] = Array.isArray(currentContent.slides) ? currentContent.slides : [];
-    const nextSlides: PortfolioSlideLike[] = Array.isArray(proposedData.slides) ? proposedData.slides : [];
-    return buildPortfolioSlideDiff(curSlides, nextSlides, sourceTitleMap, attachmentNameMap);
-  }, [currentContent, proposedData, sourceTitleMap, attachmentNameMap]);
+  const slideDiff = useMemo(() =>
+    buildPortfolioSlideDiff(projection.before.map(s => visiblePicture(s, attachmentNameMap)),
+      projection.next.map(s => visiblePicture(s, attachmentNameMap)), sourceTitleMap, attachmentNameMap),
+    [projection, sourceTitleMap, attachmentNameMap]);
 
   if (metaRows.length === 0 && slideDiff.items.length === 0) {
     return (
@@ -103,6 +105,9 @@ export const PortfolioProposalDiff: React.FC<Props> = ({
 
   return (
     <div className="port-diff-wrap">
+      {projection.hasCover && !projection.before.some(s => s.kind === 'cover') && (
+        <p>받으면 첫 장에 표지가 추가돼요.</p>
+      )}
       {slideDiff.items.length > 0 && (
         <div className="port-diff-summary" role="status" aria-label="슬라이드 바뀜 요약">
           <strong>슬라이드 바뀜 요약</strong>

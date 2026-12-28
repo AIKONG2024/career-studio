@@ -5,7 +5,15 @@
   background: var(--bg);
   font-size: 12px;
 }
+.request-material-review:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.request-material-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .request-material-summary {
+  min-width: 0;
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -25,6 +33,7 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+.request-material-error { margin: 0; padding: 0 12px 6px; overflow-wrap: anywhere; }
 .request-material-panel {
   max-height: min(30vh, 220px);
   overflow: auto;
@@ -41,8 +50,7 @@
   color: var(--ink);
 }
 .request-material-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.request-material-chars { flex: none; color: var(--soft); }
-.request-material-required { flex: none; color: var(--soft); }
+.request-material-chars { display: block; color: var(--soft); font-variant-numeric: tabular-nums; font-size: 12px; }
 .request-material-toggle.btn { flex: none; min-height: 25px; font-size: 12px; padding: 3px 6px; }
 .request-material-actions {
   display: flex;
@@ -54,3 +62,49 @@
 }
 .request-material-actions .btn { min-height: 28px; font-size: 12px; }
 .request-material-shortcut { font-weight: 600; overflow-wrap: anywhere; }
+
+.request-material-review { min-width: 0; line-height: 1.5; }
+.request-material-summary > svg { flex: none; }
+.request-material-summary strong {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+}
+.request-material-panel { overscroll-behavior: contain; scrollbar-gutter: stable; }
+.request-material-panel[hidden] { display: none; }
+.request-material-count { margin: 0 12px 6px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.request-material-notes {
+  background: var(--soft-bg);
+  border-inline-start: 2px solid var(--accent);
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  margin-block: 4px 8px;
+}
+.request-material-notes p { margin: 0; color: var(--ink); }
+.request-material-notes p + p { margin-top: 4px; }
+.request-material-notes p[role=alert] { font-weight: 650; }
+.request-material-error button, .request-overflow-more {
+  background: transparent; font: inherit; font-weight: 600; color: var(--accent);
+  border: none; cursor: pointer; padding: 3px; min-height: 30px;
+}
+.request-material-row.is-excluded .request-material-label { color: var(--soft); }
+.request-material-toggle.btn { min-height: 30px; }
+.request-material-review :is(summary, button, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .request-material-toggle.btn, .request-material-summary, .request-material-actions .btn, .request-overflow-more { min-height: 38px; }
+}
+
+.request-material-summary > span { overflow-wrap: anywhere; word-break: keep-all; }
+.request-material-history { display: inline-flex; align-items: center; gap: 5px; }
+
+/* 분량이 실제로 넘쳤을 때만 입력칸 위에 뜨는 안내 */
+.request-overflow { flex: none; border-top: 1px solid var(--rule); font-size: 12.5px; line-height: 1.5; }
+p.request-overflow { padding: 7px 14px; color: var(--soft); }
+.request-overflow-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px 4px 14px; }
+.request-overflow-line p { flex: 1 1 200px; margin: 0; color: var(--ink); font-weight: 600; word-break: keep-all; }
+.request-overflow-more { display: inline-flex; align-items: center; gap: 5px; margin: 0 11px 4px; }
+.request-overflow button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

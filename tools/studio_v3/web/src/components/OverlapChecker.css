@@ -1,6 +1,7 @@
 /* 합격 글 겹침 검사 패널 (styles.css 변수 사용 · 글자 12px 이상 · 버튼 24px 이상 · 대비 4.5:1 이상) */
 .ov-wrap {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--soft-bg);
   padding: 10px 12px;
   display: flex;
@@ -32,6 +33,7 @@
   min-height: 28px;
   padding: 4px 10px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.82rem);
@@ -87,7 +89,8 @@
 .ov-btn {
   min-height: 28px;
   padding: 0 11px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -150,6 +153,7 @@
 
 .ov-card {
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   padding: 10px 12px;
   display: flex;
@@ -220,19 +224,20 @@
   color: var(--ink);
   font-weight: 700;
   padding: 0 2px;
-  border-bottom: 1.5px solid var(--warn);
+  border-bottom: 1px solid var(--warn);
 }
 
 .ov-snippet.is-overlap mark {
   background: var(--bad-soft);
   color: var(--ink);
-  border-bottom: 1.5px solid var(--bad);
+  border-bottom: 1px solid var(--bad);
 }
 
 .ov-jump-btn {
   min-height: 26px;
   padding: 2px 9px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
   background: var(--bg);
   color: var(--ink);
   font-size: max(12px, 0.8rem);
@@ -255,24 +260,4 @@
   font-size: max(12px, 0.8rem);
   font-weight: 700;
   color: var(--ink);
-}
-
-.ov-spin {
-  flex-shrink: 0;
-  animation: ov-rotate 1s linear infinite;
-}
-
-@keyframes ov-rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ov-spin {
-    animation: none;
-  }
 }

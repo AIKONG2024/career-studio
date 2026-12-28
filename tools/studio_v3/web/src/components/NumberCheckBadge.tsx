@@ -8,13 +8,16 @@ import { IntelCheckBadge } from './IntelCheckBadge';
 interface Props {
   report: NumberCheckReport | null | undefined;
   compact?: boolean;
-  onOpenSource?: (sourceTitle: string, shownNumber?: string) => void;
+  forDraft?: boolean;
+  onOpenSource?: (sourceTitle: string, shownNumber?: string, sourceId?: string) => void;
+  /** 무엇과 견줬는지가 다른 자리에서 '기록에 없는 숫자' 아래에 보일 말 */
+  unrecordedHint?: string;
 }
 
 const SCOPE_HONESTY_NOTE =
   '숫자만 맞춰 봐요. 숫자가 아닌 사실(직함, 기간, 도구 이름, 상)은 직접 확인해 주세요. 받기나 저장은 막지 않아요.';
 
-export const NumberCheckBadge: React.FC<Props> = ({ report, compact = false, onOpenSource }) => {
+export const NumberCheckBadge: React.FC<Props> = ({ report, compact = false, forDraft = false, onOpenSource, unrecordedHint }) => {
   const [open, setOpen] = useState(false);
 
   if (report && report.basis === 'intel') return <IntelCheckBadge report={report} />;
@@ -64,12 +67,12 @@ export const NumberCheckBadge: React.FC<Props> = ({ report, compact = false, onO
                       {item.source_title ? ` — ${item.source_title}` : ''}
                       {item.meaning ? ` (${item.meaning})` : ''}
                     </span>
-                    {onOpenSource && item.source_title && (
+                    {onOpenSource && (item.source_title || item.source_id) && (
                       <button
                         type="button"
                         className="num-check-jump"
-                        aria-label={`${item.source_title} 경험에서 ${item.shown} 확인하기`}
-                        onClick={() => onOpenSource(item.source_title, item.shown)}
+                        aria-label={`${item.source_title || '이 수치가 나온'} 경험에서 ${item.shown} 확인하기`}
+                        onClick={() => onOpenSource(item.source_title, item.shown, item.source_id)}
                       >
                         <ExternalLink size={12} aria-hidden="true" /> 경험에서 확인
                       </button>
@@ -78,7 +81,9 @@ export const NumberCheckBadge: React.FC<Props> = ({ report, compact = false, onO
                 ))}
               </ul>
               <div className="num-check-hint">
-                {compact
+                {forDraft
+                  ? '초안을 부탁할 때의 자료로 확인했어요. 나중에 숫자를 고쳤다면 최신 경험으로 다시 부탁하거나 본문에서 확인해 주세요.'
+                  : compact
                   ? '경험 카드에서 ‘확인됨’으로 바꾸거나 글에서 빼면 사라져요.'
                   : '경험 카드에서 숫자를 ‘확인됨’으로 바꾸거나 글에서 빼면 표시가 사라져요.'}
               </div>
@@ -97,7 +102,7 @@ export const NumberCheckBadge: React.FC<Props> = ({ report, compact = false, onO
               </div>
               {!compact && (
                 <div className="num-check-hint">
-                  고른 경험의 글과 숫자, 공고·기업 분석 어디에도 없는 값이에요. 실제 숫자가 맞는지 확인하거나 글에서 빼면 사라져요.
+                  {unrecordedHint || '고른 경험의 글과 숫자, 공고·기업 분석 어디에도 없는 값이에요. 실제 숫자가 맞는지 확인하거나 글에서 빼면 사라져요.'}
                 </div>
               )}
             </div>
